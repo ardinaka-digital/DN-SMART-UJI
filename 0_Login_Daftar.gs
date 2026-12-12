@@ -1,4 +1,7 @@
 // =====================================================================
+// FILE: 0_Login_Daftar.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 2 (TAHAP 1 - UPGRADE A+) : 0_Login_Daftar.gs
 // FUNGSI                        : Setup Drive, DB_GLOBAL_AUTH (22 Kolom),
 //                                 Daftar Notaris + Alamat/Email/WA(0)/Logo,
@@ -8,16 +11,66 @@
 function getDefaultOwnerPermissions() {
   return {
     isOwner: true,
+    rolePreset: 'Owner',
     menus: { menu1: true, menu2: true, menu3: true, menu4: true },
-    actions: { canView: true, canEdit: true, canDeletePermanent: true, canPrintPdf: true }
+    actions: {
+      canView: true,
+      canEdit: true,
+      canFinalizePending: true,
+      canUploadFile: true,
+      canDownloadFile: true,
+      canManageBox: true,
+      canDeletePermanent: true,
+      canPrintPdf: true
+    }
   };
 }
 
 function getDefaultStaffPermissions() {
   return {
     isOwner: false,
+    rolePreset: 'Custom',
     menus: { menu1: true, menu2: true, menu3: true, menu4: false },
-    actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true }
+    actions: {
+      canView: true,
+      canEdit: true,
+      canFinalizePending: true,
+      canUploadFile: true,
+      canDownloadFile: true,
+      canManageBox: true,
+      canDeletePermanent: false,
+      canPrintPdf: true
+    }
+  };
+}
+
+function normalizePermissions(rawPerms, isOwner) {
+  if (isOwner) return getDefaultOwnerPermissions();
+  const base = getDefaultStaffPermissions();
+  const p = rawPerms && typeof rawPerms === 'object' ? rawPerms : {};
+  const m = p.menus || {};
+  const a = p.actions || {};
+  const canView = a.canView !== undefined ? Boolean(a.canView) : base.actions.canView;
+  const canEdit = a.canEdit !== undefined ? Boolean(a.canEdit) : base.actions.canEdit;
+  return {
+    isOwner: false,
+    rolePreset: String(p.rolePreset || 'Custom'),
+    menus: {
+      menu1: m.menu1 !== undefined ? Boolean(m.menu1) : base.menus.menu1,
+      menu2: m.menu2 !== undefined ? Boolean(m.menu2) : base.menus.menu2,
+      menu3: m.menu3 !== undefined ? Boolean(m.menu3) : base.menus.menu3,
+      menu4: false
+    },
+    actions: {
+      canView: canView,
+      canEdit: canEdit,
+      canFinalizePending: a.canFinalizePending !== undefined ? Boolean(a.canFinalizePending) : canEdit,
+      canUploadFile: a.canUploadFile !== undefined ? Boolean(a.canUploadFile) : canEdit,
+      canDownloadFile: a.canDownloadFile !== undefined ? Boolean(a.canDownloadFile) : canView,
+      canManageBox: a.canManageBox !== undefined ? Boolean(a.canManageBox) : canEdit,
+      canDeletePermanent: a.canDeletePermanent !== undefined ? Boolean(a.canDeletePermanent) : false,
+      canPrintPdf: a.canPrintPdf !== undefined ? Boolean(a.canPrintPdf) : canView
+    }
   };
 }
 
@@ -331,12 +384,11 @@ function loginUser(payload) {
       const emailNotaris = String(r[20] || parentInfo.emailNotaris || '');
       const noWa = String(r[21] || parentInfo.noWa || '');
 
-      let permissions = isOwner ? getDefaultOwnerPermissions() : getDefaultStaffPermissions();
-      if (!isOwner && r[18]) {
-        try {
-          permissions = JSON.parse(String(r[18]));
-          permissions.isOwner = false;
-        } catch (e) {}
+      let permissions = getDefaultOwnerPermissions();
+      if (!isOwner) {
+        let parsed = null;
+        if (r[18]) { try { parsed = JSON.parse(String(r[18])); } catch (e) {} }
+        permissions = normalizePermissions(parsed, false);
       }
 
       const token = Utilities.getUuid();

@@ -1,4 +1,7 @@
 // =====================================================================
+// FILE: 4_Pengaturan_Staf.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 1 (TAHAP UPGRADE B) : 4_Pengaturan_Staf.gs
 // FUNGSI                   : Menu 4 (Khusus Owner Notaris) - Profil Kantor
 //                            & Logo, CRUD + Hapus Permanen Akun Karyawan,
@@ -39,10 +42,9 @@ function getStaffAndOfficeMenu4GAS(token) {
         hasLogo: Boolean(r[17])
       };
     } else if (String(r[5]) === session.notarisId) {
-      let perms = getDefaultStaffPermissions();
-      if (r[18]) {
-        try { perms = JSON.parse(String(r[18])); } catch (e) {}
-      }
+      let parsedPerms = null;
+      if (r[18]) { try { parsedPerms = JSON.parse(String(r[18])); } catch (e) {} }
+      const perms = typeof normalizePermissions === 'function' ? normalizePermissions(parsedPerms, false) : (parsedPerms || getDefaultStaffPermissions());
       staffList.push({
         staffId: String(r[0]),
         nama: String(r[1]),
@@ -190,7 +192,9 @@ function saveStaffAccountMenu4GAS(token, payload) {
     const email = String(payload.email || '').trim().toLowerCase();
     const noWa = String(payload.noWa || '').replace(/[^\d+]/g, '');
     const status = payload.status === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
-    const perms = payload.permissions || getDefaultStaffPermissions();
+    const perms = typeof normalizePermissions === 'function'
+      ? normalizePermissions(payload.permissions, false)
+      : (payload.permissions || getDefaultStaffPermissions());
     perms.isOwner = false;
     perms.menus.menu4 = false;
 
@@ -245,6 +249,10 @@ function saveStaffAccountMenu4GAS(token, payload) {
     const actLabels = [
       perms.actions.canView ? 'Cek/Lihat' : '',
       perms.actions.canEdit ? 'Edit' : '',
+      perms.actions.canFinalizePending ? 'Finalkan Pending' : '',
+      perms.actions.canUploadFile ? 'Upload Berkas' : '',
+      perms.actions.canDownloadFile ? 'Download Watermark' : '',
+      perms.actions.canManageBox ? 'Kelola Box' : '',
       perms.actions.canDeletePermanent ? 'Hapus Permanen' : '',
       perms.actions.canPrintPdf ? 'Cetak PDF' : ''
     ].filter(Boolean).join(', ') || 'Terbatas';
@@ -260,6 +268,7 @@ function saveStaffAccountMenu4GAS(token, payload) {
           { label: 'Nama Karyawan', value: nama },
           { label: 'Username Login', value: username },
           { label: 'Kata Sandi', value: password ? password : '(Tetap menggunakan sandi lama)' },
+          { label: 'Role / Jabatan', value: perms.rolePreset || 'Custom' },
           { label: 'Status Akun', value: status },
           { label: 'Akses Menu', value: menuLabels },
           { label: 'Hak Aksi', value: actLabels }

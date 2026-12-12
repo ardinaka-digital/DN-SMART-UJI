@@ -1,4 +1,7 @@
 <!-- =====================================================================
+     FILE: V_0_Login_Daftar.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 4 (TAHAP 1 - UPGRADE A+) : V_0_Login_Daftar.html
      FUNGSI                        : Login & Daftar Kantor Notaris/PPAT
                                      (Alamat, Email, No WA 08.., Logo PDF)
@@ -184,8 +187,8 @@
       .withFailureHandler(function(err) {
         btn.disabled = false;
         btn.textContent = 'Masuk ke Ruang Kerja';
-        if (typeof showToast === 'function') showToast(err.message || 'Login gagal.', 'error');
-        else alert(err.message);
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Masuk', err.message || 'Login gagal.', 'error');
+        else if (typeof showToast === 'function') showToast(err.message || 'Login gagal.', 'error');
       })
       .loginUser(payload);
   }
@@ -211,8 +214,8 @@
       .withSuccessHandler(function(res) {
         btn.disabled = false;
         btn.textContent = 'Daftar, Buat Workspace & Kirim Email';
+        if (typeof showAppAlert === 'function') showAppAlert('Pendaftaran Berhasil', res.message, 'success');
         if (typeof showToast === 'function') showToast(res.message, 'success');
-        else alert(res.message);
         document.getElementById('register-form').reset();
         regLogoPayload = null;
         document.getElementById('reg-logo-preview').classList.add('hidden');
@@ -221,8 +224,8 @@
       .withFailureHandler(function(err) {
         btn.disabled = false;
         btn.textContent = 'Daftar, Buat Workspace & Kirim Email';
-        if (typeof showToast === 'function') showToast(err.message || 'Pendaftaran gagal.', 'error');
-        else alert(err.message);
+        if (typeof showAppAlert === 'function') showAppAlert('Pendaftaran Gagal', err.message || 'Pendaftaran gagal.', 'error');
+        else if (typeof showToast === 'function') showToast(err.message || 'Pendaftaran gagal.', 'error');
       })
       .registerNotaris(payload);
   }

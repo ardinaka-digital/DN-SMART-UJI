@@ -1,4 +1,7 @@
 <!-- =====================================================================
+     FILE: V_4_Pengaturan_Staf.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 2 (TAHAP UPGRADE B) : V_4_Pengaturan_Staf.html
      FUNGSI                   : Menu 4 (Khusus Owner) - Profil Kantor & Logo,
                                 Pengaturan Akun Karyawan (Izin Akses, Cek,
@@ -40,7 +43,7 @@
         <input type="email" id="m4-off-email" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
       </div>
       <div>
-        <label class="block font-bold mb-1">Ganti Logo Kantor (PNG/JPG, Maks 1 MB)</label>
+        <label class="block font-bold mb-1">Ganti Logo Kantor (PNG/JPG, Maks 10 MB)</label>
         <div class="flex items-center gap-2">
           <img id="m4-off-logo-prev" src="" alt="Logo" class="hidden w-9 h-9 rounded-lg object-contain border bg-white p-0.5 shrink-0" />
           <input type="file" id="m4-off-logo-file" accept="image/png, image/jpeg" onchange="handleM4OfficeLogoChange(event)" class="w-full text-[11px]" />
@@ -115,18 +118,33 @@
 
       <!-- MATRIKS IZIN AKSES -->
       <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+          <span class="font-extrabold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">Preset Role Karyawan</span>
+          <select id="m4-stf-preset" onchange="applyRolePresetM4(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold text-xs outline-none">
+            <option value="Custom">Custom (Atur Manual)</option>
+            <option value="Admin Order">Admin Order &amp; Input</option>
+            <option value="Staf Lapangan">Staf BPN &amp; Lapangan</option>
+            <option value="Arsiparis Box">Arsiparis &amp; Dokumen Box</option>
+            <option value="Viewer">Viewer / Magang (Read-Only)</option>
+            <option value="Full Staf">Full Staf (Semua Menu 1-3)</option>
+          </select>
+        </div>
         <div class="font-extrabold text-blue-700 dark:text-blue-400 uppercase tracking-wider">1. Menu yang Bisa Diakses</div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu1" class="accent-blue-700" /> Menu 1 (Input Order)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu2" class="accent-blue-700" /> Menu 2 (Pantau Progres)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu3" class="accent-blue-700" /> Menu 3 (Dokumen &amp; Box)</label>
         </div>
-        <div class="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider pt-2 border-t border-slate-200 dark:border-slate-700">2. Hak Cek, Edit, &amp; Hapus Permanen</div>
+        <div class="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider pt-2 border-t border-slate-200 dark:border-slate-700">2. Hak Aksi &amp; Keamanan Dokumen</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-view" class="accent-emerald-600" /> Bisa Cek / Lihat Detail Data</label>
-          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-edit" class="accent-emerald-600" /> Bisa Edit &amp; Simpan Perubahan</label>
-          <label class="flex items-center gap-2 font-semibold cursor-pointer text-rose-600"><input type="checkbox" id="m4-perm-delete" class="accent-rose-600" /> Bisa Hapus Permanen Order</label>
-          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-pdf" class="accent-emerald-600" /> Bisa Cetak Laporan PDF</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-view" class="accent-emerald-600" /> Cek / Lihat Detail &amp; Preview</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-edit" class="accent-emerald-600" /> Edit &amp; Simpan Perubahan</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-finalize" class="accent-indigo-600" /> Finalkan Pending &rarr; Monitor</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-upload" class="accent-blue-600" /> Upload / Lampirkan Berkas</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-download" class="accent-blue-600" /> Download Berkas (Watermark)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-box" class="accent-emerald-600" /> Kelola Box Arsip Fisik</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-pdf" class="accent-emerald-600" /> Cetak Laporan PDF</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer text-rose-600"><input type="checkbox" id="m4-perm-delete" class="accent-rose-600" /> Hapus Permanen Order</label>
         </div>
       </div>
     </div>
@@ -233,9 +251,18 @@
             </div>
             <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${st.status === 'AKTIF' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${escapeHtml(st.status)}</span>
           </div>
-          <div class="text-[11px] text-slate-600 dark:text-slate-300">
-            <div><strong>Menu:</strong> ${escapeHtml(menus)}</div>
-            <div><strong>Izin:</strong> ${p.actions?.canView ? 'Cek ' : ''}${p.actions?.canEdit ? '• Edit ' : ''}${p.actions?.canDeletePermanent ? '• <span class="text-rose-600 font-bold">Hapus Permanen</span> ' : ''}${p.actions?.canPrintPdf ? '• PDF' : ''}</div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5">
+            <div><strong>Role:</strong> <span class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300 font-bold">${escapeHtml(p.rolePreset || 'Custom')}</span> • <strong>Menu:</strong> ${escapeHtml(menus)}</div>
+            <div><strong>Izin:</strong> ${[
+              p.actions?.canView ? 'Cek/Preview' : '',
+              p.actions?.canEdit ? 'Edit' : '',
+              p.actions?.canFinalizePending ? 'Monitor' : '',
+              p.actions?.canUploadFile ? 'Upload' : '',
+              p.actions?.canDownloadFile ? 'Download' : '',
+              p.actions?.canManageBox ? 'Box' : '',
+              p.actions?.canPrintPdf ? 'PDF' : '',
+              p.actions?.canDeletePermanent ? '<span class="text-rose-600 font-bold">Hapus Permanen</span>' : ''
+            ].filter(Boolean).join(' • ') || 'Terbatas'}</div>
           </div>
           <div class="flex flex-wrap justify-end gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
             <button type="button" onclick="openStaffLogsM4('${escapeHtml(st.username)}', '${escapeHtml(st.nama)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">10 Log Terakhir</button>
@@ -259,16 +286,45 @@
     document.getElementById('m4-stf-password').value = '';
     document.getElementById('m4-stf-pass-hint').textContent = st ? '(Kosongkan jika tidak diganti)' : '(Min 6 karakter)';
 
-    const p = st?.permissions || { menus: { menu1: true, menu2: true, menu3: true }, actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true } };
+    const p = st?.permissions || { rolePreset: 'Custom', menus: { menu1: true, menu2: true, menu3: true }, actions: { canView: true, canEdit: true, canFinalizePending: true, canUploadFile: true, canDownloadFile: true, canManageBox: true, canDeletePermanent: false, canPrintPdf: true } };
+    document.getElementById('m4-stf-preset').value = p.rolePreset || 'Custom';
     document.getElementById('m4-perm-menu1').checked = Boolean(p.menus?.menu1);
     document.getElementById('m4-perm-menu2').checked = Boolean(p.menus?.menu2);
     document.getElementById('m4-perm-menu3').checked = Boolean(p.menus?.menu3);
     document.getElementById('m4-perm-view').checked = Boolean(p.actions?.canView);
     document.getElementById('m4-perm-edit').checked = Boolean(p.actions?.canEdit);
+    document.getElementById('m4-perm-finalize').checked = p.actions?.canFinalizePending !== undefined ? Boolean(p.actions.canFinalizePending) : Boolean(p.actions?.canEdit);
+    document.getElementById('m4-perm-upload').checked = p.actions?.canUploadFile !== undefined ? Boolean(p.actions.canUploadFile) : Boolean(p.actions?.canEdit);
+    document.getElementById('m4-perm-download').checked = p.actions?.canDownloadFile !== undefined ? Boolean(p.actions.canDownloadFile) : Boolean(p.actions?.canView);
+    document.getElementById('m4-perm-box').checked = p.actions?.canManageBox !== undefined ? Boolean(p.actions.canManageBox) : Boolean(p.actions?.canEdit);
     document.getElementById('m4-perm-delete').checked = Boolean(p.actions?.canDeletePermanent);
     document.getElementById('m4-perm-pdf').checked = Boolean(p.actions?.canPrintPdf);
 
     document.getElementById('m4-staff-modal').classList.remove('hidden');
+  }
+
+  function applyRolePresetM4(preset) {
+    if (preset === 'Custom') return;
+    const map = {
+      'Admin Order':   { m1: true,  m2: true,  m3: true,  v: true, e: true,  f: true,  u: true,  dl: true,  b: false, del: false, pdf: true },
+      'Staf Lapangan': { m1: false, m2: true,  m3: true,  v: true, e: true,  f: false, u: true,  dl: true,  b: false, del: false, pdf: true },
+      'Arsiparis Box': { m1: false, m2: false, m3: true,  v: true, e: true,  f: false, u: true,  dl: true,  b: true,  del: false, pdf: true },
+      'Viewer':        { m1: true,  m2: true,  m3: true,  v: true, e: false, f: false, u: false, dl: true,  b: false, del: false, pdf: false },
+      'Full Staf':     { m1: true,  m2: true,  m3: true,  v: true, e: true,  f: true,  u: true,  dl: true,  b: true,  del: true,  pdf: true }
+    };
+    const c = map[preset];
+    if (!c) return;
+    document.getElementById('m4-perm-menu1').checked = c.m1;
+    document.getElementById('m4-perm-menu2').checked = c.m2;
+    document.getElementById('m4-perm-menu3').checked = c.m3;
+    document.getElementById('m4-perm-view').checked = c.v;
+    document.getElementById('m4-perm-edit').checked = c.e;
+    document.getElementById('m4-perm-finalize').checked = c.f;
+    document.getElementById('m4-perm-upload').checked = c.u;
+    document.getElementById('m4-perm-download').checked = c.dl;
+    document.getElementById('m4-perm-box').checked = c.b;
+    document.getElementById('m4-perm-delete').checked = c.del;
+    document.getElementById('m4-perm-pdf').checked = c.pdf;
   }
 
   function saveStaffM4() {
@@ -284,6 +340,7 @@
       password: document.getElementById('m4-stf-password').value,
       permissions: {
         isOwner: false,
+        rolePreset: document.getElementById('m4-stf-preset').value || 'Custom',
         menus: {
           menu1: document.getElementById('m4-perm-menu1').checked,
           menu2: document.getElementById('m4-perm-menu2').checked,
@@ -293,6 +350,10 @@
         actions: {
           canView: document.getElementById('m4-perm-view').checked,
           canEdit: document.getElementById('m4-perm-edit').checked,
+          canFinalizePending: document.getElementById('m4-perm-finalize').checked,
+          canUploadFile: document.getElementById('m4-perm-upload').checked,
+          canDownloadFile: document.getElementById('m4-perm-download').checked,
+          canManageBox: document.getElementById('m4-perm-box').checked,
           canDeletePermanent: document.getElementById('m4-perm-delete').checked,
           canPrintPdf: document.getElementById('m4-perm-pdf').checked
         }
@@ -310,11 +371,17 @@
   }
 
   function deleteStaffPermanentM4(staffId, nama) {
-    if (!confirm('Hapus PERMANEN akun karyawan "' + nama + '"? Tindakan ini tidak dapat dibatalkan.')) return;
-    google.script.run
-      .withSuccessHandler(function(res) { showToast(res.message, 'success'); loadMenu4StaffDashboard(); })
-      .withFailureHandler(err => showToast(err.message, 'error'))
-      .deleteStaffPermanentMenu4GAS(window.DN_SESSION.token, staffId);
+    showAppConfirm(
+      'Hapus Permanen Akun Karyawan',
+      'Hapus PERMANEN akun karyawan "' + nama + '"? Tindakan ini tidak dapat dibatalkan.',
+      function() {
+        google.script.run
+          .withSuccessHandler(function(res) { showToast(res.message, 'success'); loadMenu4StaffDashboard(); })
+          .withFailureHandler(err => showAppAlert('Gagal Menghapus', err.message, 'error'))
+          .deleteStaffPermanentMenu4GAS(window.DN_SESSION.token, staffId);
+      },
+      { danger: true }
+    );
   }
 
   function openStaffLogsM4(username, nama) {
@@ -340,5 +407,3 @@
       .getStaffLast10LogsGAS(window.DN_SESSION.token, username, nama);
   }
 </script>
-
-

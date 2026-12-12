@@ -1,4 +1,7 @@
 // =====================================================================
+// FILE: 1_Input_Order.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 2 (TAHAP 2 - UPGRADE C) : 1_Input_Order.gs
 // FUNGSI                       : Menu 1 (Orders, Pending, Order_Files,
 //                                Upload Drive) + Validasi RBAC & Log Staf
@@ -133,11 +136,24 @@ function getInitialWorkspaceData(token) {
     if (ord) ord.notaryProgress.steps.push({ id: String(r[0]), label: String(r[3]), done: r[4] === true || r[4] === 'TRUE' });
   }
 
+  const pendingUploadsMap = {};
   for (let i = 1; i < fileRows.length; i++) {
     const r = fileRows[i];
-    const ord = ordersMap[String(r[1])];
-    if (ord && ord.uploads[String(r[2])]) {
-      ord.uploads[String(r[2])].push(String(r[3]));
+    const targetId = String(r[1]);
+    const bucket = String(r[2]) || 'konsumen';
+    const fileObj = {
+      fileId: String(r[0]),
+      bucket: bucket,
+      name: String(r[3]),
+      url: String(r[4]),
+      uploadedAt: String(r[5] || '')
+    };
+    const ord = ordersMap[targetId];
+    if (ord && ord.uploads[bucket]) {
+      ord.uploads[bucket].push(fileObj);
+    } else if (targetId.indexOf('PND-') === 0) {
+      if (!pendingUploadsMap[targetId]) pendingUploadsMap[targetId] = { konsumen: [], perusahaan: [], agunan: [] };
+      if (pendingUploadsMap[targetId][bucket]) pendingUploadsMap[targetId][bucket].push(fileObj);
     }
   }
 
@@ -150,6 +166,7 @@ function getInitialWorkspaceData(token) {
       parsed.id = String(r[0]);
       parsed.driveFolderId = String(r[4] || '');
       parsed.savedAt = String(r[5] || '');
+      parsed.uploads = pendingUploadsMap[parsed.id] || { konsumen: [], perusahaan: [], agunan: [] };
       pendingList.push(parsed);
     } catch (e) {}
   }
@@ -190,6 +207,7 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
 function savePendingOrderGAS(token, payload, filesList) {
   const session = getSessionFromToken(token);
   assertStaffPermissionGAS(session, 'menu1', 'canEdit');
+  if (filesList && filesList.length) assertStaffPermissionGAS(session, 'menu1', 'canUploadFile');
 
   return runWithLock(function() {
     const masterSS = SpreadsheetApp.openById(session.dbMasterId);
@@ -226,7 +244,8 @@ function savePendingOrderGAS(token, payload, filesList) {
 
 function submitFinalOrderGAS(token, payload, filesList) {
   const session = getSessionFromToken(token);
-  assertStaffPermissionGAS(session, 'menu1', 'canEdit');
+  assertStaffPermissionGAS(session, 'menu1', payload && payload.editingPendingId ? 'canFinalizePending' : 'canEdit');
+  if (filesList && filesList.length) assertStaffPermissionGAS(session, 'menu1', 'canUploadFile');
 
   return runWithLock(function() {
     const masterSS = SpreadsheetApp.openById(session.dbMasterId);
@@ -280,6 +299,15 @@ function submitFinalOrderGAS(token, payload, filesList) {
     sLogs.appendRow(['LOG-' + Date.now(), orderId, nowTs, session.namaNotaris + ' (@' + session.username + ')', 'Order Baru Dibuat & Submit OK', 'Folder Drive & Sheet siap.']);
 
     if (payload.editingPendingId) {
+      const sFilesMig = detailSS.getSheetByName('Order_Files');
+      if (sFilesMig && sFilesMig.getLastRow() > 1) {
+        const fRows = sFilesMig.getDataRange().getValues();
+        for (let i = 1; i < fRows.length; i++) {
+          if (String(fRows[i][1]) === String(payload.editingPendingId)) {
+            sFilesMig.getRange(i + 1, 2).setValue(orderId);
+          }
+        }
+      }
       const sPending = masterSS.getSheetByName('Pending_Orders');
       const pRows = sPending.getDataRange().getValues();
       for (let i = 1; i < pRows.length; i++) {

@@ -1,4 +1,7 @@
 <!-- =====================================================================
+     FILE: Index.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 1 (TAHAP 2 - UPGRADE B) : Index.html
      FUNGSI                       : Kerangka Utama, Sidebar 4 Menu + RBAC,
                                     KPI Atas, Modal PDF Bersama, & Helper
@@ -17,6 +20,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -34,6 +38,39 @@
 
   <!-- TOAST CONTAINER -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- MODAL ALERT PROFESIONAL GLOBAL -->
+  <div id="app-alert-modal" class="hidden fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+      <div id="app-alert-header" class="px-5 py-4 bg-slate-900 text-white flex items-center gap-3">
+        <div id="app-alert-icon-box" class="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-300 flex items-center justify-center shrink-0">
+          <i data-lucide="info" class="w-5 h-5"></i>
+        </div>
+        <h4 id="app-alert-title" class="text-sm font-extrabold">Informasi</h4>
+      </div>
+      <div id="app-alert-message" class="p-5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">-</div>
+      <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button type="button" onclick="closeModal('app-alert-modal')" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI PROFESIONAL GLOBAL -->
+  <div id="app-confirm-modal" class="hidden fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+      <div id="app-confirm-header" class="px-5 py-4 bg-slate-900 text-white flex items-center gap-3">
+        <div id="app-confirm-icon-box" class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <h4 id="app-confirm-title" class="text-sm font-extrabold">Konfirmasi Tindakan</h4>
+      </div>
+      <div id="app-confirm-message" class="p-5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">-</div>
+      <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button type="button" id="app-confirm-cancel-btn" onclick="closeModal('app-confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Batal</button>
+        <button type="button" id="app-confirm-ok-btn" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 1. HALAMAN LOGIN & DAFTAR -->
   <?!= include('V_0_Login_Daftar'); ?>
@@ -264,6 +301,54 @@
       document.getElementById(id)?.classList.add('hidden');
     }
 
+    let appConfirmCallback = null;
+    function showAppAlert(title, message, type = 'info') {
+      const modal = document.getElementById('app-alert-modal');
+      const iconBox = document.getElementById('app-alert-icon-box');
+      document.getElementById('app-alert-title').textContent = title || 'Informasi';
+      document.getElementById('app-alert-message').textContent = message || '';
+      if (iconBox) {
+        iconBox.className = type === 'error'
+          ? 'w-9 h-9 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0'
+          : type === 'success'
+            ? 'w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0'
+            : 'w-9 h-9 rounded-xl bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0';
+      }
+      modal?.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function showAppConfirm(title, message, onConfirm, options = {}) {
+      const modal = document.getElementById('app-confirm-modal');
+      const okBtn = document.getElementById('app-confirm-ok-btn');
+      const iconBox = document.getElementById('app-confirm-icon-box');
+      document.getElementById('app-confirm-title').textContent = title || 'Konfirmasi';
+      document.getElementById('app-confirm-message').textContent = message || '';
+      const isDanger = Boolean(options.danger);
+      if (okBtn) {
+        okBtn.textContent = options.confirmText || (isDanger ? 'Ya, Hapus Permanen' : 'Ya, Lanjutkan');
+        okBtn.className = isDanger
+          ? 'px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold'
+          : 'px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold';
+      }
+      if (iconBox) {
+        iconBox.className = isDanger
+          ? 'w-9 h-9 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0'
+          : 'w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0';
+      }
+      appConfirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+      if (okBtn) {
+        okBtn.onclick = function() {
+          closeModal('app-confirm-modal');
+          const cb = appConfirmCallback;
+          appConfirmCallback = null;
+          if (cb) cb();
+        };
+      }
+      modal?.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     function showToast(msg, type = 'info') {
       const box = document.getElementById('toast-container');
       if (!box) return;
@@ -287,7 +372,7 @@
     function applyUserPermissionsUI() {
       const s = window.DN_SESSION;
       if (!s) return;
-      window.DN_PERMS = s.permissions || { isOwner: s.isOwner, menus: { menu1: true, menu2: true, menu3: true, menu4: s.isOwner }, actions: { canView: true, canEdit: true, canDeletePermanent: s.isOwner, canPrintPdf: true } };
+      window.DN_PERMS = s.permissions || { isOwner: s.isOwner, rolePreset: s.isOwner ? 'Owner' : 'Custom', menus: { menu1: true, menu2: true, menu3: true, menu4: s.isOwner }, actions: { canView: true, canEdit: true, canFinalizePending: true, canUploadFile: true, canDownloadFile: true, canManageBox: true, canDeletePermanent: s.isOwner, canPrintPdf: true } };
 
       const logoImg = document.getElementById('sidebar-office-logo');
       const logoIcon = document.getElementById('sidebar-office-icon');

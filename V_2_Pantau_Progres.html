@@ -1,4 +1,7 @@
 <!-- =====================================================================
+     FILE: V_2_Pantau_Progres.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 2 (TAHAP 3 - UPGRADE C) : V_2_Pantau_Progres.html
      FUNGSI                       : Menu 2 - Pantau Progres Kerja, Modal
                                     Detail/Edit, RBAC Tombol Edit & Hapus
@@ -341,10 +344,11 @@
     document.getElementById('m2-edit-no-akta').value = m2ActiveOrder.noAkta || '';
 
     const up = m2ActiveOrder.uploads || {};
+    const fmtFiles = (arr) => (arr || []).map(x => typeof x === 'string' ? x : (x.name || '')).filter(Boolean);
     document.getElementById('m2-drive-files-summary').innerHTML = `
-      <div>• <strong>Konsumen &amp; SPPK:</strong> ${(up.konsumen || []).length ? escapeHtml(up.konsumen.join(', ')) : 'Belum ada file'}</div>
-      <div>• <strong>Perusahaan / Mitra:</strong> ${(up.perusahaan || []).length ? escapeHtml(up.perusahaan.join(', ')) : 'Belum ada file'}</div>
-      <div>• <strong>Sertifikat &amp; Objek:</strong> ${(up.agunan || []).length ? escapeHtml(up.agunan.join(', ')) : 'Belum ada file'}</div>
+      <div>• <strong>Konsumen &amp; SPPK:</strong> ${fmtFiles(up.konsumen).length ? escapeHtml(fmtFiles(up.konsumen).join(', ')) : 'Belum ada file'}</div>
+      <div>• <strong>Perusahaan / Mitra:</strong> ${fmtFiles(up.perusahaan).length ? escapeHtml(fmtFiles(up.perusahaan).join(', ')) : 'Belum ada file'}</div>
+      <div>• <strong>Sertifikat &amp; Objek:</strong> ${fmtFiles(up.agunan).length ? escapeHtml(fmtFiles(up.agunan).join(', ')) : 'Belum ada file'}</div>
     `;
 
     // Terapkan RBAC di Modal Detail
@@ -462,7 +466,13 @@
   }
 
   function attemptCloseOrderDetailModal() {
-    if (m2IsDirty && !confirm('Ada perubahan yang belum disimpan. Yakin tutup tanpa menyimpan?')) return;
+    if (m2IsDirty) {
+      showAppConfirm('Perubahan Belum Disimpan', 'Ada perubahan yang belum disimpan. Yakin tutup tanpa menyimpan?', function() {
+        markM2Dirty(false);
+        closeModal('order-detail-modal');
+      }, { danger: true, confirmText: 'Ya, Tutup' });
+      return;
+    }
     markM2Dirty(false);
     closeModal('order-detail-modal');
   }
@@ -497,11 +507,17 @@
 
   function deleteOrderM2() {
     if (!m2ActiveOrder || !hasPermAction('canDeletePermanent')) return;
-    if (!confirm('Yakin ingin menghapus PERMANEN Order ' + m2ActiveOrder.id + ' dari Google Sheets?')) return;
-    google.script.run
-      .withSuccessHandler(function(res) { markM2Dirty(false); closeModal('order-detail-modal'); showToast(res.message, 'success'); loadInitialWorkspaceData(); })
-      .withFailureHandler(err => showToast(err.message, 'error'))
-      .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id);
+    showAppConfirm(
+      'Hapus Permanen Order',
+      'Yakin ingin menghapus PERMANEN Order ' + m2ActiveOrder.id + ' dari Google Sheets? Tindakan ini tidak dapat dibatalkan.',
+      function() {
+        google.script.run
+          .withSuccessHandler(function(res) { markM2Dirty(false); closeModal('order-detail-modal'); showToast(res.message, 'success'); loadInitialWorkspaceData(); })
+          .withFailureHandler(err => showToast(err.message, 'error'))
+          .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id);
+      },
+      { danger: true }
+    );
   }
 
   // LAPORAN PDF MENU 2 BERLOGO KANTOR NOTARIS/PPAT

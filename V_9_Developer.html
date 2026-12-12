@@ -1,4 +1,7 @@
 <!-- =====================================================================
+     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 5 (TAHAP 1) : V_9_Developer.html
      FUNGSI           : Dashboard Kontrol Developer (Masa Aktif & Kuota)
      ===================================================================== -->
@@ -175,7 +178,8 @@
         loadDeveloperDashboard();
       })
       .withFailureHandler(function(err) {
-        alert(err.message);
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Memperbarui', err.message || 'Terjadi kesalahan.', 'error');
+        else if (typeof showToast === 'function') showToast(err.message || 'Gagal.', 'error');
       })
       .updateNotarisControl(window.DN_SESSION.token, payload);
   }
