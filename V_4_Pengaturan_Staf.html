@@ -181,7 +181,7 @@
     const file = e.target.files[0];
     const prev = document.getElementById('m4-off-logo-prev');
     if (!file) { m4OfficeLogoPayload = null; return; }
-    if (file.size > 1048576) { showToast('Ukuran logo maksimal 1 MB.', 'error'); e.target.value = ''; return; }
+    if (file.size > 10 * 1024 * 1024) { showToast('Ukuran logo maksimal 1 MB.', 'error'); e.target.value = ''; return; }
     const reader = new FileReader();
     reader.onload = function(ev) {
       prev.src = ev.target.result;

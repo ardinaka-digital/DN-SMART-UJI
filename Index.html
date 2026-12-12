@@ -141,7 +141,7 @@
             class="hidden w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-amber-200 hover:bg-slate-800 hover:text-white border border-amber-500/20 mt-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-5 h-5 rounded-md bg-amber-500/20 text-amber-300 text-[11px] flex items-center justify-center font-extrabold shrink-0">4</span>
-              <i data-lucide="users-cog" class="w-4 h-4 shrink-0 text-amber-300"></i>
+              <i data-lucide="user-cog" class="w-4 h-4 shrink-0 text-amber-300"></i>
               <span class="truncate">Pengaturan &amp; Akun Staf</span>
             </div>
           </button>
@@ -307,6 +307,7 @@
       });
       document.getElementById('nav-menu4')?.classList.toggle('hidden', !s.isOwner);
 
+      if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
       const firstAllowed = ['menu1', 'menu2', 'menu3', 'menu4'].find(m => m === 'menu4' ? s.isOwner : (s.isOwner || menus[m] !== false)) || 'menu1';
       switchMainMenu(firstAllowed);
     }
