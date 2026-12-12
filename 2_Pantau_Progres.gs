@@ -138,9 +138,11 @@ function updateOrderDetailMenu2GAS(token, payload) {
   });
 }
 
-function deleteOrderMenu2GAS(token, orderId) {
+function deleteOrderMenu2GAS(token, orderId, deleteReason) {
   const session = getSessionFromToken(token);
   assertStaffPermissionGAS(session, 'menu2', 'canDeletePermanent');
+  const reason = String(deleteReason || '').trim();
+  if (!reason) throw new Error('Alasan penghapusan wajib diisi.');
 
   return runWithLock(function() {
     const masterSS = SpreadsheetApp.openById(session.dbMasterId);
@@ -149,8 +151,19 @@ function deleteOrderMenu2GAS(token, orderId) {
 
     const sOrders = masterSS.getSheetByName('Orders');
     const oRows = sOrders.getDataRange().getValues();
+    let targetKonsumen = '-';
+    let targetMitra = '-';
+    let targetAkta = '-';
+    let targetFolderId = '';
+
     for (let i = oRows.length - 1; i >= 1; i--) {
-      if (String(oRows[i][0]) === String(orderId)) sOrders.deleteRow(i + 1);
+      if (String(oRows[i][0] || '').trim() === String(orderId).trim()) {
+        targetKonsumen = String(oRows[i][1] || '-');
+        targetMitra = String(oRows[i][2] || 'Mitra') + ' - ' + String(oRows[i][6] || '-');
+        targetAkta = String(oRows[i][7] || '-');
+        targetFolderId = String(oRows[i][16] || '').trim();
+        sOrders.deleteRow(i + 1);
+      }
     }
 
     ['Order_Scopes', 'Order_Docs_Notary', 'Order_Akad_Docs', 'Notary_Steps', 'Order_Files'].forEach(sheetName => {
@@ -159,23 +172,33 @@ function deleteOrderMenu2GAS(token, orderId) {
       const rows = sh.getDataRange().getValues();
       const kept = [rows[0]];
       for (let i = 1; i < rows.length; i++) {
-        if (String(rows[i][1]) !== String(orderId)) kept.push(rows[i]);
+        if (String(rows[i][1] || '').trim() !== String(orderId).trim()) kept.push(rows[i]);
       }
       sh.clearContents();
       sh.getRange(1, 1, kept.length, rows[0].length).setValues(kept);
     });
 
-    const sLogs = logsSS.getSheetByName('Activity_Logs');
-    if (sLogs) {
-      const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
-      sLogs.appendRow([
-        'LOG-' + Date.now(), orderId, nowTs,
-        session.namaNotaris + ' (@' + session.username + ')',
-        'Order Dihapus Permanen',
-        'Order dihapus oleh @' + session.username
-      ]);
+    if (targetFolderId) {
+      try {
+        const folder = DriveApp.getFolderById(targetFolderId);
+        folder.setTrashed(true);
+      } catch (e) {}
     }
 
-    return { success: true, message: 'Order ' + orderId + ' berhasil dihapus permanen.' };
+    let sLogs = logsSS.getSheetByName('Activity_Logs');
+    if (!sLogs) {
+      sLogs = logsSS.getSheets()[0];
+      sLogs.setName('Activity_Logs');
+      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
+    }
+    const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
+    sLogs.appendRow([
+      'LOG-' + Date.now(), String(orderId), nowTs,
+      session.namaNotaris + ' (@' + session.username + ')',
+      'HAPUS PERMANEN ORDER',
+      'Debitur: ' + targetKonsumen + ' (' + targetMitra + ' • ' + targetAkta + ') | Alasan: ' + reason
+    ]);
+
+    return { success: true, message: 'Order ' + orderId + ' (' + targetKonsumen + ') berhasil dihapus permanen & dicatat di Log Owner.' };
   });
 }

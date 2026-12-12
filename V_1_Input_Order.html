@@ -152,14 +152,25 @@
   </div>
 </section>
 
-<!-- MODAL KONFIRMASI GASS / HOP -->
-<div id="review-confirm-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
-    <h4 id="review-modal-title" class="text-base font-extrabold">Konfirmasi Simpan</h4>
-    <div id="review-modal-body" class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300"></div>
-    <div class="flex justify-end gap-2 pt-2">
-      <button type="button" onclick="closeModal('review-confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Hop! Cek Lagi</button>
-      <button type="button" id="btn-gass-confirm" onclick="executeGassMenu1()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Gass! (Simpan ke Cloud)</button>
+<!-- MODAL REVIEW & KONFIRMASI INPUT ORDER -->
+<div id="review-confirm-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+    <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0 border-b border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
+          <i data-lucide="clipboard-check" class="w-4 h-4 text-amber-300"></i>
+        </div>
+        <div>
+          <h4 id="review-modal-title" class="text-sm sm:text-base font-extrabold">Review Data Order Notaris</h4>
+          <p class="text-[11px] text-slate-300">Periksa kembali kelengkapan debitur, mitra, biaya, dan berkas sebelum disimpan.</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeModal('review-confirm-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
+    </div>
+    <div id="review-modal-body" class="p-5 overflow-y-auto flex-1 min-h-0 text-xs space-y-4 text-slate-700 dark:text-slate-200"></div>
+    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+      <button type="button" onclick="closeModal('review-confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Cek Ulang</button>
+      <button type="button" id="btn-gass-confirm" onclick="executeGassMenu1()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold shadow-md">Konfirmasi &amp; Simpan</button>
     </div>
   </div>
 </div>
@@ -316,14 +327,60 @@
     }
     if (!p.konsumen) return showToast('Nama Konsumen wajib diisi.', 'error');
     m1ReviewAction = actionType;
-    document.getElementById('review-modal-title').textContent = actionType === 'pending' ? 'Simpan ke Pending?' : 'Submit OK ke Daftar Kerja?';
+    document.getElementById('review-modal-title').textContent = actionType === 'pending' ? 'Review Simpan Draft Pending' : 'Review Finalisasi Order Notaris';
+
+    const totalBiaya = (p.selectedScopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    const scopesHtml = (p.selectedScopes || []).length
+      ? p.selectedScopes.map((s, i) => `
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+            <span>${i + 1}. <strong>${escapeHtml(s.name)}</strong> <span class="text-[10px] text-slate-400">(${escapeHtml(s.category || 'Umum')})</span></span>
+            <span class="font-bold text-slate-900 dark:text-white">${formatRupiah(s.cost)}</span>
+          </div>`).join('')
+      : '<div class="text-slate-400 italic py-1">Belum ada lingkup pekerjaan dipilih.</div>';
+
+    const akadDocsHtml = (p.akadBroughtDocs || []).length
+      ? p.akadBroughtDocs.map(d => `<span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-bold text-[10px]">${escapeHtml(d)}</span>`).join(' ')
+      : '<span class="text-slate-400 italic">Tidak ada dokumen akad dicentang.</span>';
+
+    const filesHtml = m1PendingFiles.length
+      ? m1PendingFiles.map(f => `<div class="text-[11px] flex items-center justify-between"><span>• ${escapeHtml(f.name)}</span><span class="text-[10px] uppercase font-bold text-slate-400">${escapeHtml(f.bucket)}</span></div>`).join('')
+      : '<div class="text-slate-400 italic">Tidak ada file baru diantrekan.</div>';
+
     document.getElementById('review-modal-body').innerHTML = `
-      <div><strong>Konsumen:</strong> ${escapeHtml(p.konsumen)}</div>
-      <div><strong>Mitra:</strong> ${escapeHtml(p.kategoriTipe)} - ${escapeHtml(p.kategoriNama)}</div>
-      <div><strong>Pekerjaan:</strong> ${p.selectedScopes.length} item</div>
-      <div><strong>File Upload Drive:</strong> ${m1PendingFiles.length} file</div>
+      <div class="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-1.5">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">1. Identitas Debitur &amp; Mitra</div>
+        <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(p.konsumen)}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+          <div><strong>Tipe &amp; Mitra:</strong> ${escapeHtml(p.kategoriTipe || '-')} — ${escapeHtml(p.kategoriNama || '-')}</div>
+          <div><strong>Jenis Akta:</strong> ${escapeHtml(p.jenisAkta || '-')}</div>
+          <div><strong>No. SHGB / HM:</strong> ${escapeHtml(p.noShgb || '-')}</div>
+          <div><strong>Tgl / No. Akad:</strong> ${escapeHtml(p.tglAkad || '-')} ${p.noAkad ? '(' + escapeHtml(p.noAkad) + ')' : ''}</div>
+          <div><strong>Tgl / No. Akta:</strong> ${escapeHtml(p.tglAkta || '-')} ${p.noAkta ? '(' + escapeHtml(p.noAkta) + ')' : ''}</div>
+          <div><strong>Target Selesai:</strong> ${escapeHtml(p.tglSelesai || '-')}</div>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">2. Rincian Pekerjaan (${p.selectedScopes.length} Item)</span>
+          <span class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Total: ${formatRupiah(totalBiaya)}</span>
+        </div>
+        <div>${scopesHtml}</div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">3. Dokumen Dibawa Saat Akad</div>
+          <div class="flex flex-wrap gap-1">${akadDocsHtml}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">4. Lampiran File Drive (${m1PendingFiles.length})</div>
+          <div class="space-y-1">${filesHtml}</div>
+        </div>
+      </div>
     `;
     document.getElementById('review-confirm-modal').classList.remove('hidden');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
   function executeGassMenu1() {
@@ -332,14 +389,14 @@
     const fn = m1ReviewAction === 'pending' ? 'savePendingOrderGAS' : 'submitFinalOrderGAS';
     google.script.run
       .withSuccessHandler(res => {
-        btn.disabled = false; btn.textContent = 'Gass! (Simpan ke Cloud)';
+        btn.disabled = false; btn.textContent = 'Konfirmasi & Simpan';
         closeModal('review-confirm-modal');
         showToast(res.message, 'success');
         initInputFormMenu1();
         loadInitialWorkspaceData();
       })
       .withFailureHandler(err => {
-        btn.disabled = false; btn.textContent = 'Gass! (Simpan ke Cloud)';
+        btn.disabled = false; btn.textContent = 'Konfirmasi & Simpan';
         showToast(err.message || 'Gagal menyimpan.', 'error');
       })[fn](window.DN_SESSION.token, collectFormPayload(), m1PendingFiles);
   }

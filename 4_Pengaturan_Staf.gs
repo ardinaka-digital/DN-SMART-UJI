@@ -100,6 +100,37 @@ function getStaffLast10LogsGAS(token, staffUsername, staffName) {
 /**
  * Update Profil Kantor, Nama Notaris/PPAT, Alamat, Email, WA(0), & Logo
  */
+/**
+ * Ambil riwayat log penghapusan permanen order (khusus Owner) dari DB_LOGS
+ */
+function getDeletionLogsOwnerGAS(token) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+
+  const logsSS = SpreadsheetApp.openById(session.dbLogsId);
+  const sLogs = logsSS.getSheetByName('Activity_Logs');
+  if (!sLogs || sLogs.getLastRow() <= 1) return [];
+
+  const rows = sLogs.getDataRange().getValues();
+  const matched = [];
+  for (let i = rows.length - 1; i >= 1; i--) {
+    const r = rows[i];
+    const action = String(r[4] || '');
+    if (action === 'HAPUS PERMANEN ORDER' || action.indexOf('HAPUS PERMANEN') > -1) {
+      matched.push({
+        id: String(r[0]),
+        orderId: String(r[1]),
+        timestamp: String(r[2]),
+        actor: String(r[3]),
+        action: action,
+        note: String(r[5] || '')
+      });
+      if (matched.length >= 50) break;
+    }
+  }
+  return matched;
+}
+
 function updateOfficeProfileMenu4GAS(token, payload) {
   const session = getSessionFromToken(token);
   assertOwnerSession(session);

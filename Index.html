@@ -142,15 +142,25 @@
 
     <!-- BADGE USER MENGAMBANG POJOK KANAN ATAS -->
     <div id="floating-user-pill"
-      class="hidden lg:flex fixed top-3.5 right-5 z-40 items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs">
+      class="hidden lg:flex fixed top-3.5 right-5 z-40 items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs">
       <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-      <div class="leading-tight max-w-[220px]">
+      <div class="leading-tight max-w-[190px] pr-1">
         <div id="floating-user-name" class="font-extrabold text-slate-900 dark:text-white truncate">-</div>
         <div id="floating-user-role" class="text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">-</div>
       </div>
-      <button type="button" onclick="toggleSidebarPinOrOpen()" title="Buka / Kunci Menu Sidebar"
-        class="ml-1 px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition">
-        Menu
+      <button type="button" onclick="toggleOfficeTheme()" title="Ganti Mode Terang / Gelap"
+        class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
+        <i id="floating-theme-icon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+      </button>
+      <button type="button" onclick="toggleSidebarPinOrOpen()" title="Buka / Sembunyikan Menu Sidebar"
+        class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition flex items-center gap-1">
+        <i data-lucide="menu" class="w-3 h-3"></i>
+        <span>Menu</span>
+      </button>
+      <button type="button" onclick="logoutApp()" title="Keluar dari Aplikasi"
+        class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-600 dark:text-rose-300 hover:text-white text-[10px] font-bold transition flex items-center gap-1">
+        <i data-lucide="log-out" class="w-3 h-3"></i>
+        <span>Keluar</span>
       </button>
     </div>
 
@@ -206,13 +216,16 @@
           </div>
         </div>
 
-        <!-- Tema Kantor -->
+        <!-- Mode Tampilan -->
         <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 text-xs font-bold text-slate-200">
             <i id="theme-mode-icon" data-lucide="sun" class="w-4 h-4 text-amber-300"></i>
-            <span id="theme-mode-label">Tema Kantor: Terang</span>
+            <span id="theme-mode-label">Mode Tampilan: Terang</span>
           </div>
-          <button type="button" onclick="toggleOfficeTheme()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-blue-600 text-white text-[11px] font-extrabold">Ubah</button>
+          <button type="button" onclick="toggleOfficeTheme()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-blue-600 text-white text-[11px] font-extrabold flex items-center gap-1">
+            <i id="theme-btn-icon" data-lucide="moon" class="w-3 h-3"></i>
+            <span>Gelap</span>
+          </button>
         </div>
 
         <!-- Info Akun & Masa Aktif -->
@@ -649,9 +662,22 @@
       return 33;
     }
 
+    function syncThemeLabels(isDark) {
+      const lbl = document.getElementById('theme-mode-label');
+      if (lbl) lbl.textContent = isDark ? 'Mode Tampilan: Gelap' : 'Mode Tampilan: Terang';
+      const fIcon = document.getElementById('floating-theme-icon');
+      const sIcon = document.getElementById('theme-mode-icon');
+      const bIcon = document.getElementById('theme-btn-icon');
+      if (fIcon) fIcon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (sIcon) sIcon.setAttribute('data-lucide', isDark ? 'moon' : 'sun');
+      if (bIcon) bIcon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (bIcon && bIcon.nextElementSibling) bIcon.nextElementSibling.textContent = isDark ? 'Terang' : 'Gelap';
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     function toggleOfficeTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
-      document.getElementById('theme-mode-label').textContent = isDark ? 'Tema Kantor: Gelap' : 'Tema Kantor: Terang';
+      syncThemeLabels(isDark);
       localStorage.setItem('dn_smart_theme', isDark ? 'dark' : 'light');
     }
 
@@ -851,6 +877,12 @@
       let subtitle = '';
       let html = '';
 
+      const fmtMitra = function(o) {
+        const tipe = o.kategoriTipe || 'Mitra';
+        const nama = o.kategoriNama || '-';
+        return escapeHtml(tipe) + ' — ' + escapeHtml(nama);
+      };
+
       if (category === 'summary') {
         const list = filterKey === 'berjalan'
           ? orders.filter(o => (o.scopes || []).some(s => s.status !== 'selesai'))
@@ -858,19 +890,20 @@
             ? orders.filter(o => (o.scopes || []).length > 0 && (o.scopes || []).every(s => s.status === 'selesai'))
             : orders;
         title = filterKey === 'berjalan' ? 'Order Masih Berjalan' : filterKey === 'selesai' ? 'Order Selesai Semua' : 'Total Order Masuk';
-        subtitle = list.length + ' Order ditemukan';
+        subtitle = list.length + ' Konsumen / Order ditemukan';
         html = list.length ? list.map(o => {
           const done = (o.scopes || []).filter(s => s.status === 'selesai').length;
           const tot = (o.scopes || []).length;
           return `
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-slate-900 dark:text-white"><span class="text-blue-700 dark:text-blue-400">${escapeHtml(o.id)}</span> • ${escapeHtml(o.konsumen || '-')}</div>
-                <div class="text-[11px] text-slate-500">${escapeHtml(o.kategoriNama || '-')} • ${escapeHtml(o.jenisAkta || '-')} • Progres: ${done}/${tot}</div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen || '-')}</div>
+                <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400">${fmtMitra(o)} • ${escapeHtml(o.jenisAkta || '-')}</div>
+                <div class="text-[11px] text-slate-500">Order: ${escapeHtml(o.id)} • Akad: ${escapeHtml(o.tglAkad || '-')} • Progres: ${done}/${tot}</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold">Pantau Progres</button>
-                <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Dokumen &amp; Box</button>
+                <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold">Pantau Progres</button>
+                <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Dokumen &amp; Box</button>
               </div>
             </div>`;
         }).join('') : '<div class="text-center py-8 text-slate-400 italic">Belum ada data order pada kategori ini.</div>';
@@ -892,12 +925,13 @@
         title = labels[filterKey] || 'Detail Pekerjaan';
         subtitle = items.length + ' item pekerjaan ditemukan';
         html = items.length ? items.map(it => `
-          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(it.s.name || '-')} <span class="text-blue-700 dark:text-blue-400">(${escapeHtml(it.o.id)})</span></div>
-              <div class="text-[11px] text-slate-500">Konsumen: ${escapeHtml(it.o.konsumen || '-')} • Biaya: ${formatRupiah(it.s.cost)} • ${it.s.isPaid ? 'Lunas' : 'Piutang'}</div>
+          <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(it.o.konsumen || '-')} <span class="text-xs font-bold text-blue-700 dark:text-blue-400">• ${escapeHtml(it.s.name || '-')}</span></div>
+              <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${fmtMitra(it.o)} • Biaya: ${formatRupiah(it.s.cost)} • ${it.s.isPaid ? 'Lunas' : 'Piutang'}</div>
+              <div class="text-[11px] text-slate-500">Order: ${escapeHtml(it.o.id)} • Akad: ${escapeHtml(it.o.tglAkad || '-')}</div>
             </div>
-            <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(it.o.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold shrink-0">Buka Order</button>
+            <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(it.o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold shrink-0">Buka Order</button>
           </div>`).join('') : '<div class="text-center py-8 text-slate-400 italic">Tidak ada item pada kategori ini.</div>';
       } else if (category === 'docs') {
         if (filterKey === 'in_box') {
@@ -905,12 +939,13 @@
           title = 'Order Sudah Masuk Box Arsip';
           subtitle = boxed.length + ' Order terarsip';
           html = boxed.length ? boxed.map(o => `
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.id)} • ${escapeHtml(o.konsumen || '-')}</div>
-                <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">Box: ${escapeHtml(o.notaryProgress.boxNumber || 'TERARSIP')}</div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen || '-')}</div>
+                <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">${fmtMitra(o)} • Box: ${escapeHtml(o.notaryProgress.boxNumber || 'TERARSIP')}</div>
+                <div class="text-[11px] text-slate-500">Order: ${escapeHtml(o.id)} • Akad: ${escapeHtml(o.tglAkad || '-')}</div>
               </div>
-              <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold shrink-0">Kelola</button>
+              <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold shrink-0">Kelola</button>
             </div>`).join('') : '<div class="text-center py-8 text-slate-400 italic">Belum ada order yang masuk box arsip.</div>';
         } else {
           const docItems = [];
@@ -923,12 +958,13 @@
           title = filterKey === 'di_mitra' ? 'Dokumen Masih di Mitra / Bank' : filterKey === 'di_kantor' ? 'Dokumen Di Kantor / Diserahkan' : 'Total Dokumen Akad';
           subtitle = docItems.length + ' dokumen tercatat';
           html = docItems.length ? docItems.map(it => `
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(it.d.name || '-')} <span class="text-blue-700 dark:text-blue-400">(${escapeHtml(it.o.id)})</span></div>
-                <div class="text-[11px] text-slate-500">Konsumen: ${escapeHtml(it.o.konsumen || '-')} • Status: ${escapeHtml(it.d.status || '-')}</div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(it.o.konsumen || '-')} <span class="text-xs font-bold text-blue-700 dark:text-blue-400">• ${escapeHtml(it.d.name || '-')}</span></div>
+                <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${fmtMitra(it.o)} • Status: ${escapeHtml(it.d.status || '-')}</div>
+                <div class="text-[11px] text-slate-500">Order: ${escapeHtml(it.o.id)} • Akad: ${escapeHtml(it.o.tglAkad || '-')}</div>
               </div>
-              <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(it.o.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-700 text-white font-bold shrink-0">Kelola</button>
+              <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(it.o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold shrink-0">Kelola</button>
             </div>`).join('') : '<div class="text-center py-8 text-slate-400 italic">Tidak ada dokumen pada kategori ini.</div>';
         }
       }
@@ -965,7 +1001,7 @@
     document.addEventListener('DOMContentLoaded', function() {
       if (localStorage.getItem('dn_smart_theme') === 'dark') {
         document.documentElement.classList.add('dark');
-        document.getElementById('theme-mode-label').textContent = 'Tema Kantor: Gelap';
+        syncThemeLabels(true);
       }
       if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
 

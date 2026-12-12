@@ -102,11 +102,11 @@
         <p id="m2-modal-subtitle" class="text-[11px] text-slate-300 truncate mt-0.5">-</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <a id="m2-modal-drive-link" href="#" target="_blank" rel="noopener"
-          class="hidden sm:flex px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold items-center gap-1.5">
-          <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
-          <span>Buka Drive</span>
-        </a>
+        <button type="button" id="m2-btn-delete-order" onclick="openDeleteOrderModalM2()"
+          class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Hapus Permanen</span>
+        </button>
         <button type="button" onclick="attemptCloseOrderDetailModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -184,13 +184,41 @@
 
     <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2">
-        <button type="button" id="m2-btn-delete-order" onclick="deleteOrderM2()" class="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold">Hapus Permanen</button>
         <button type="button" id="m2-btn-pdf-tagihan" onclick="openMenu2PdfModal('tagihan', m2ActiveOrder.id)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Cetak Tagihan PDF</button>
       </div>
       <div class="flex items-center gap-2">
         <span id="m2-dirty-badge" class="hidden text-[11px] font-bold text-amber-600">● Ada perubahan belum disimpan</span>
         <button type="button" onclick="attemptCloseOrderDetailModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Tutup</button>
         <button type="button" id="m2-btn-save-detail" onclick="saveOrderDetailM2()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold shadow-md">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL HAPUS PERMANEN ORDER DENGAN ALASAN & AUDIT LOG -->
+<div id="m2-delete-order-modal" class="hidden fixed inset-0 z-[88] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-rose-300 dark:border-rose-800 shadow-2xl overflow-hidden fade-in">
+    <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-300 shrink-0"></i>
+        <div>
+          <h4 class="text-sm sm:text-base font-extrabold">Konfirmasi Hapus Permanen Order</h4>
+          <p class="text-[11px] text-rose-100">Data order &amp; berkas akan dihapus. Riwayat penghapusan dicatat ke Log Owner.</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeModal('m2-delete-order-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-5 space-y-4 text-xs">
+      <div id="m2-delete-summary-box" class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1.5"></div>
+      <div>
+        <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Alasan Penghapusan (Wajib diisi untuk Log Owner) *</label>
+        <textarea id="m2-delete-reason" rows="3" placeholder="Tuliskan alasan mengapa order ini dihapus permanen (misal: Order dibatalkan bank / double input)..."
+          class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-rose-600"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('m2-delete-order-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
+        <button type="button" id="m2-confirm-delete-btn" onclick="confirmDeleteOrderM2()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-md">Ya, Hapus Permanen</button>
       </div>
     </div>
   </div>
@@ -296,8 +324,11 @@
 
       return `
         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-          <td class="py-3.5 px-4 align-top"><div class="font-extrabold text-blue-700 dark:text-blue-400">${escapeHtml(o.id)}</div><div class="text-[11px] text-slate-500 mt-0.5">Akad: ${escapeHtml(o.tglAkad || '-')}</div></td>
-          <td class="py-3.5 px-4 align-top"><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(o.konsumen)}</div><div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(o.kategoriTipe)} • ${escapeHtml(o.kategoriNama || '-')}</div></td>
+          <td class="py-3.5 px-4 align-top">
+            <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen)}</div>
+            <div class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 text-[11px] font-bold">${escapeHtml(o.kategoriTipe || 'Mitra')} — ${escapeHtml(o.kategoriNama || '-')}</div>
+          </td>
+          <td class="py-3.5 px-4 align-top"><div class="font-bold text-slate-700 dark:text-slate-300">${escapeHtml(o.id)}</div><div class="text-[11px] text-slate-500 mt-0.5">Akad: ${escapeHtml(o.tglAkad || '-')}</div></td>
           <td class="py-3.5 px-4 align-top"><div class="font-semibold">${escapeHtml(o.jenisAkta)}</div><div class="text-[11px] text-slate-500 mt-0.5">SHGB: ${escapeHtml(o.noShgb || '-')}</div></td>
           <td class="py-3.5 px-4 align-top max-w-xs space-y-1.5">
             <div class="flex items-center justify-between text-[11px] font-bold"><span>${doneCount}/${scopes.length} Selesai (${pct}%)</span>${issueCount ? `<span class="text-rose-600">${issueCount} Kendala</span>` : ''}</div>
@@ -326,11 +357,7 @@
     document.getElementById('m2-modal-konsumen').textContent = m2ActiveOrder.konsumen;
     document.getElementById('m2-modal-subtitle').textContent = (m2ActiveOrder.kategoriNama || '-') + ' • ' + m2ActiveOrder.jenisAkta;
 
-    const drvLink = document.getElementById('m2-modal-drive-link');
-    if (m2ActiveOrder.driveFolderId) {
-      drvLink.href = 'https://drive.google.com/drive/folders/' + m2ActiveOrder.driveFolderId;
-      drvLink.classList.remove('hidden');
-    } else drvLink.classList.add('hidden');
+
 
     document.getElementById('m2-edit-konsumen').value = m2ActiveOrder.konsumen || '';
     document.getElementById('m2-edit-tipe').value = m2ActiveOrder.kategoriTipe || 'Bank';
@@ -505,19 +532,46 @@
       .updateOrderDetailMenu2GAS(window.DN_SESSION.token, payload);
   }
 
-  function deleteOrderM2() {
+  function openDeleteOrderModalM2() {
+    if (!m2ActiveOrder) return;
+    if (!hasPermAction('canDeletePermanent')) return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin hapus permanen order.', 'error');
+    const o = m2ActiveOrder;
+    const totalCost = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    const actorName = window.DN_SESSION ? ((window.DN_SESSION.namaNotaris || window.DN_SESSION.username) + ' (' + (window.DN_SESSION.role || '-') + ')') : '-';
+
+    document.getElementById('m2-delete-summary-box').innerHTML = `
+      <div class="text-sm font-extrabold text-rose-900 dark:text-rose-200">${escapeHtml(o.konsumen || '-')}</div>
+      <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${escapeHtml(o.kategoriTipe || 'Mitra')} — ${escapeHtml(o.kategoriNama || '-')} • ${escapeHtml(o.jenisAkta || '-')}</div>
+      <div class="text-[11px] text-slate-600 dark:text-slate-400">Order: <strong>${escapeHtml(o.id)}</strong> • Tgl Akad: ${escapeHtml(o.tglAkad || '-')}</div>
+      <div class="text-[11px] text-slate-600 dark:text-slate-400">Lingkup Pekerjaan: ${(o.scopes || []).length} item • Total Biaya: <strong>${formatRupiah(totalCost)}</strong></div>
+      <div class="text-[11px] text-rose-700 dark:text-rose-300 pt-1 border-t border-rose-200 dark:border-rose-800">Dihapus oleh: <strong>${escapeHtml(actorName)}</strong></div>
+    `;
+    document.getElementById('m2-delete-reason').value = '';
+    document.getElementById('m2-delete-order-modal').classList.remove('hidden');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function confirmDeleteOrderM2() {
     if (!m2ActiveOrder || !hasPermAction('canDeletePermanent')) return;
-    showAppConfirm(
-      'Hapus Permanen Order',
-      'Yakin ingin menghapus PERMANEN Order ' + m2ActiveOrder.id + ' dari Google Sheets? Tindakan ini tidak dapat dibatalkan.',
-      function() {
-        google.script.run
-          .withSuccessHandler(function(res) { markM2Dirty(false); closeModal('order-detail-modal'); showToast(res.message, 'success'); loadInitialWorkspaceData(); })
-          .withFailureHandler(err => showToast(err.message, 'error'))
-          .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id);
-      },
-      { danger: true }
-    );
+    const reason = (document.getElementById('m2-delete-reason')?.value || '').trim();
+    if (!reason) return showAppAlert('Alasan Wajib Diisi', 'Silakan ketik alasan penghapusan agar tercatat di Log Owner.', 'error');
+
+    const btn = document.getElementById('m2-confirm-delete-btn');
+    btn.disabled = true; btn.textContent = 'Menghapus...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Ya, Hapus Permanen';
+        closeModal('m2-delete-order-modal');
+        markM2Dirty(false);
+        closeModal('order-detail-modal');
+        showToast(res.message, 'success');
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Ya, Hapus Permanen';
+        showAppAlert('Gagal Menghapus', err.message || 'Gagal menghapus order.', 'error');
+      })
+      .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id, reason);
   }
 
   // LAPORAN PDF MENU 2 BERLOGO KANTOR NOTARIS/PPAT

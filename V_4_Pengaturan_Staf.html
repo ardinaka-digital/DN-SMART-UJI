@@ -66,11 +66,18 @@
         </h3>
         <p class="text-xs text-slate-500 dark:text-slate-400">Owner memiliki akses penuh. Atur menu, hak cek, edit, hapus permanen, dan pantau 10 log terakhir tiap karyawan.</p>
       </div>
-      <button type="button" onclick="openStaffModalM4(null)"
-        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5">
-        <i data-lucide="user-plus" class="w-4 h-4"></i>
-        <span>+ Tambah Karyawan</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openDeletionLogsOwnerM4()"
+          class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-extrabold flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Log Hapus Permanen</span>
+        </button>
+        <button type="button" onclick="openStaffModalM4(null)"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>+ Tambah Karyawan</span>
+        </button>
+      </div>
     </div>
 
     <div id="m4-staff-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
@@ -161,7 +168,7 @@
     <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
       <div>
         <h4 id="m4-logs-title" class="text-sm font-extrabold">10 Aktivitas Terakhir Karyawan</h4>
-        <p class="text-[11px] text-slate-300">Diambil ringan maksimal 10 log terbaru dari DB_LOGS.</p>
+        <p id="m4-logs-subtitle" class="text-[11px] text-slate-300">Diambil ringan dari DB_LOGS.</p>
       </div>
       <button type="button" onclick="closeModal('m4-staff-logs-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
     </div>
@@ -384,8 +391,39 @@
     );
   }
 
+  function openDeletionLogsOwnerM4() {
+    document.getElementById('m4-logs-title').textContent = 'Log Penghapusan Permanen Order (Khusus Owner)';
+    const subEl = document.getElementById('m4-logs-subtitle');
+    if (subEl) subEl.textContent = 'Rekam jejak permanen penghapusan order, nama konsumen, pelaku, dan alasan penghapusan.';
+    const body = document.getElementById('m4-staff-logs-body');
+    body.innerHTML = '<div class="text-slate-400 italic py-6 text-center">Mengambil log penghapusan permanen dari DB_LOGS...</div>';
+    document.getElementById('m4-staff-logs-modal').classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(function(logs) {
+        if (!logs || !logs.length) {
+          body.innerHTML = '<div class="text-slate-400 italic py-6 text-center">Belum ada riwayat penghapusan permanen order.</div>';
+          return;
+        }
+        body.innerHTML = logs.map(l => `
+          <div class="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 font-bold">
+              <span class="text-rose-700 dark:text-rose-300">[${escapeHtml(l.orderId)}] ${escapeHtml(l.action)}</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(l.timestamp)}</span>
+            </div>
+            <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">Pelaku: ${escapeHtml(l.actor)}</div>
+            <div class="text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(l.note)}</div>
+          </div>
+        `).join('');
+      })
+      .withFailureHandler(err => { body.innerHTML = '<div class="text-rose-600 text-center py-4">' + escapeHtml(err.message) + '</div>'; })
+      .getDeletionLogsOwnerGAS(window.DN_SESSION.token);
+  }
+
   function openStaffLogsM4(username, nama) {
     document.getElementById('m4-logs-title').textContent = '10 Aktivitas Terakhir — ' + nama;
+    const subEl = document.getElementById('m4-logs-subtitle');
+    if (subEl) subEl.textContent = 'Diambil ringan maksimal 10 log terbaru dari DB_LOGS.';
     const body = document.getElementById('m4-staff-logs-body');
     body.innerHTML = '<div class="text-slate-400 italic py-6 text-center">Mengambil 10 log terakhir...</div>';
     document.getElementById('m4-staff-logs-modal').classList.remove('hidden');
