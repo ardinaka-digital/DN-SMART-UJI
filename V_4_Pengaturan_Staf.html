@@ -64,7 +64,7 @@
           <i data-lucide="users" class="w-5 h-5 text-emerald-600"></i>
           <span>Akun Karyawan &amp; Hak Akses (RBAC)</span>
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Owner memiliki akses penuh. Atur menu, hak cek, edit, hapus permanen, dan pantau 10 log terakhir tiap karyawan.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Owner memiliki akses penuh. Akun karyawan tersimpan terpisah di database kantor ini. Staf tetap login otomatis dari halaman masuk utama. ID Kantor: <span id="m4-office-code-badge" class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-extrabold">-</span></p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="openDeletionLogsOwnerM4()"
@@ -195,6 +195,8 @@
         if (window.DN_LOGO_DATA_URL) { prev.src = window.DN_LOGO_DATA_URL; prev.classList.remove('hidden'); }
         else prev.classList.add('hidden');
 
+        const codeBadge = document.getElementById('m4-office-code-badge');
+        if (codeBadge) codeBadge.textContent = off.notarisId || window.DN_SESSION.notarisId || '-';
         m4StaffCache = res.staffList || [];
         renderM4StaffList();
       })

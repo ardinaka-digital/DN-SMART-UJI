@@ -22,15 +22,15 @@ function getStaffAndOfficeMenu4GAS(token) {
   assertOwnerSession(session);
 
   const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
-  const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
-  if (typeof ensureAuthSchemaCols === 'function') ensureAuthSchemaCols(sheet);
-  const rows = sheet.getDataRange().getValues();
+  const authSS = SpreadsheetApp.openById(authDbId);
+  const authSheet = authSS.getSheetByName('Users_Notaris');
+  if (typeof ensureAuthSchemaCols === 'function') ensureAuthSchemaCols(authSheet);
+  const authRows = authSheet.getDataRange().getValues();
 
   let office = null;
-  const staffList = [];
-
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
+  const legacyStaffRows = [];
+  for (let i = 1; i < authRows.length; i++) {
+    const r = authRows[i];
     if (String(r[0]) === session.notarisId) {
       office = {
         notarisId: String(r[0]),
@@ -41,19 +41,60 @@ function getStaffAndOfficeMenu4GAS(token) {
         noWa: String(r[21] || ''),
         hasLogo: Boolean(r[17])
       };
-    } else if (String(r[5]) === session.notarisId) {
+    } else if (String(r[5]) === session.notarisId && String(r[0]) !== session.notarisId) {
+      legacyStaffRows.push({ rowIndex: i + 1, row: r });
+    }
+  }
+
+  const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+  const sStaff = typeof ensureStaffUsersSheet === 'function'
+    ? ensureStaffUsersSheet(masterSS)
+    : masterSS.getSheetByName('Staff_Users');
+
+  // Auto-migrasi akun staf lama dari DB_GLOBAL_AUTH ke DB_MASTER -> Staff_Users
+  if (legacyStaffRows.length > 0 && sStaff) {
+    const existingRows = sStaff.getDataRange().getValues();
+    const existingIds = {};
+    for (let k = 1; k < existingRows.length; k++) existingIds[String(existingRows[k][0])] = true;
+    legacyStaffRows.forEach(item => {
+      const lr = item.row;
+      if (!existingIds[String(lr[0])]) {
+        const nextR = sStaff.getLastRow() + 1;
+        sStaff.getRange(nextR, 8).setNumberFormat('@');
+        sStaff.getRange(nextR, 1, 1, 10).setValues([[
+          String(lr[0]), String(lr[1]), String(lr[2]), String(lr[3]), String(lr[4] || 'Staf / Karyawan'),
+          String(lr[12] || 'AKTIF'), String(lr[20] || ''), String(lr[21] || ''),
+          String(lr[15] || ''), String(lr[18] || '')
+        ]]);
+      }
+      if (typeof upsertStaffRouting === 'function') {
+        upsertStaffRouting(authSS, String(lr[2]), session.notarisId, session.dbMasterId, String(lr[0]));
+      }
+    });
+    for (let m = legacyStaffRows.length - 1; m >= 0; m--) {
+      authSheet.deleteRow(legacyStaffRows[m].rowIndex);
+    }
+  }
+
+  const staffList = [];
+  if (sStaff && sStaff.getLastRow() > 1) {
+    const sRows = sStaff.getRange(1, 1, sStaff.getLastRow(), 10).getValues();
+    for (let i = 1; i < sRows.length; i++) {
+      const sr = sRows[i];
       let parsedPerms = null;
-      if (r[18]) { try { parsedPerms = JSON.parse(String(r[18])); } catch (e) {} }
-      const perms = typeof normalizePermissions === 'function' ? normalizePermissions(parsedPerms, false) : (parsedPerms || getDefaultStaffPermissions());
+      if (sr[9]) { try { parsedPerms = JSON.parse(String(sr[9])); } catch (e) {} }
+      const perms = typeof normalizePermissions === 'function'
+        ? normalizePermissions(parsedPerms, false)
+        : (parsedPerms || getDefaultStaffPermissions());
       staffList.push({
-        staffId: String(r[0]),
-        nama: String(r[1]),
-        username: String(r[2]),
-        role: String(r[4]),
-        status: String(r[12]),
-        email: String(r[20] || ''),
-        noWa: String(r[21] || ''),
-        createdAt: String(r[15] || ''),
+        staffId: String(sr[0]),
+        nama: String(sr[1]),
+        username: String(sr[2]),
+        role: String(sr[4] || 'Staf / Karyawan'),
+        status: String(sr[5] || 'AKTIF'),
+        email: String(sr[6] || ''),
+        noWa: String(sr[7] || ''),
+        createdAt: String(sr[8] || ''),
         permissions: perms
       });
     }
@@ -204,17 +245,18 @@ function updateOfficeProfileMenu4GAS(token, payload) {
 }
 
 /**
- * Tambah atau Edit Akun Karyawan + Matriks Izin RBAC + Kirim Email Konfirmasi
+ * Tambah atau Edit Akun Karyawan di DB_MASTER -> Staff_Users + Matriks Izin RBAC + Kirim Email Konfirmasi
  */
 function saveStaffAccountMenu4GAS(token, payload) {
   const session = getSessionFromToken(token);
   assertOwnerSession(session);
 
   return runWithLock(function() {
-    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
-    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
-    if (typeof ensureAuthSchemaCols === 'function') ensureAuthSchemaCols(sheet);
-    const rows = sheet.getDataRange().getValues();
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sStaff = typeof ensureStaffUsersSheet === 'function'
+      ? ensureStaffUsersSheet(masterSS)
+      : masterSS.getSheetByName('Staff_Users');
+    const rows = sStaff.getDataRange().getValues();
 
     const isEdit = Boolean(payload.staffId);
     const nama = String(payload.nama || '').trim();
@@ -232,48 +274,65 @@ function saveStaffAccountMenu4GAS(token, payload) {
     if (!nama || !username) throw new Error('Nama dan username karyawan wajib diisi.');
     if (!isEdit && password.length < 6) throw new Error('Kata sandi minimal 6 karakter untuk karyawan baru.');
 
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const authRows = authSS.getSheetByName('Users_Notaris').getDataRange().getValues();
+    for (let a = 1; a < authRows.length; a++) {
+      if (String(authRows[a][2]).trim().toLowerCase() === username) {
+        throw new Error('Username "' + username + '" sudah terdaftar sebagai akun utama.');
+      }
+    }
+    if (typeof ensureStaffRoutingSheet === 'function') {
+      const sRoute = ensureStaffRoutingSheet(authSS);
+      const rRows = sRoute.getDataRange().getValues();
+      for (let r = 1; r < rRows.length; r++) {
+        if (String(rRows[r][0]).trim().toLowerCase() === username) {
+          if (!isEdit || String(rRows[r][3]) !== String(payload.staffId)) {
+            throw new Error('Username "' + username + '" sudah dipakai akun staf lain.');
+          }
+        }
+      }
+    }
+
     let targetRowIdx = -1;
-    let ownerRow = null;
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === session.notarisId) ownerRow = rows[i];
-      if (isEdit && String(rows[i][0]) === String(payload.staffId) && String(rows[i][5]) === session.notarisId) {
+      if (isEdit && String(rows[i][0]) === String(payload.staffId)) {
         targetRowIdx = i + 1;
       }
       if (String(rows[i][2]).trim().toLowerCase() === username) {
         if (!isEdit || String(rows[i][0]) !== String(payload.staffId)) {
-          throw new Error('Username "' + username + '" sudah dipakai akun lain.');
+          throw new Error('Username "' + username + '" sudah dipakai akun staf lain di kantor ini.');
         }
       }
     }
-    if (!ownerRow) throw new Error('Data induk Owner tidak ditemukan.');
 
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const permsStr = JSON.stringify(perms);
 
+    let savedStaffId = String(payload.staffId || '');
     if (isEdit) {
       if (targetRowIdx === -1) throw new Error('Akun karyawan tidak ditemukan.');
-      sheet.getRange(targetRowIdx, 2).setValue(nama);
-      sheet.getRange(targetRowIdx, 3).setValue(username);
+      sStaff.getRange(targetRowIdx, 2).setValue(nama);
+      sStaff.getRange(targetRowIdx, 3).setValue(username);
       if (password && password.length >= 6) {
-        sheet.getRange(targetRowIdx, 4).setValue(hashPassword(password));
+        sStaff.getRange(targetRowIdx, 4).setValue(hashPassword(password));
       }
-      sheet.getRange(targetRowIdx, 13).setValue(status);
-      sheet.getRange(targetRowIdx, 19).setValue(permsStr);
-      sheet.getRange(targetRowIdx, 21).setValue(email);
-      sheet.getRange(targetRowIdx, 22).setNumberFormat('@');
-      sheet.getRange(targetRowIdx, 22).setValue(noWa);
+      sStaff.getRange(targetRowIdx, 6).setValue(status);
+      sStaff.getRange(targetRowIdx, 7).setValue(email);
+      sStaff.getRange(targetRowIdx, 8).setNumberFormat('@');
+      sStaff.getRange(targetRowIdx, 8).setValue(noWa);
+      sStaff.getRange(targetRowIdx, 10).setValue(permsStr);
     } else {
-      const staffId = 'STF-' + Math.floor(1000 + Math.random() * 9000);
-      const newRow = sheet.getLastRow() + 1;
-      sheet.getRange(newRow, 22).setNumberFormat('@');
-      sheet.getRange(newRow, 1, 1, 22).setValues([[
-        staffId, nama, username, hashPassword(password), 'Staf / Karyawan',
-        session.notarisId, String(ownerRow[6]), String(ownerRow[7]), String(ownerRow[8]),
-        String(ownerRow[9]), String(ownerRow[10]), String(ownerRow[11]), status,
-        String(ownerRow[13]), Number(ownerRow[14]) || 1024, nowStr,
-        String(ownerRow[16] || ''), String(ownerRow[17] || ''), permsStr,
-        String(ownerRow[19] || ''), email, noWa
+      savedStaffId = 'STF-' + Math.floor(1000 + Math.random() * 9000);
+      const newRow = sStaff.getLastRow() + 1;
+      sStaff.getRange(newRow, 8).setNumberFormat('@');
+      sStaff.getRange(newRow, 1, 1, 10).setValues([[
+        savedStaffId, nama, username, hashPassword(password), 'Staf / Karyawan',
+        status, email, noWa, nowStr, permsStr
       ]]);
+    }
+    if (typeof upsertStaffRouting === 'function') {
+      upsertStaffRouting(authSS, username, session.notarisId, session.dbMasterId, savedStaffId);
     }
 
     const menuLabels = ['menu1', 'menu2', 'menu3'].filter(m => perms.menus[m]).map(m => m.toUpperCase()).join(', ') || 'Tidak ada';
@@ -307,12 +366,12 @@ function saveStaffAccountMenu4GAS(token, payload) {
       );
     }
 
-    return { success: true, message: 'Akun karyawan "' + nama + '" berhasil disimpan.' };
+    return { success: true, message: 'Akun karyawan "' + nama + '" berhasil disimpan di database kantor.' };
   });
 }
 
 /**
- * Hapus Permanen Akun Karyawan dari Users_Notaris
+ * Hapus Permanen Akun Karyawan dari DB_MASTER -> Staff_Users
  */
 function deleteStaffPermanentMenu4GAS(token, staffId) {
   const session = getSessionFromToken(token);
@@ -320,19 +379,24 @@ function deleteStaffPermanentMenu4GAS(token, staffId) {
   if (!staffId || staffId === session.notarisId) throw new Error('ID Karyawan tidak valid.');
 
   return runWithLock(function() {
-    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
-    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
-    const rows = sheet.getDataRange().getValues();
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sStaff = masterSS.getSheetByName('Staff_Users');
+    if (!sStaff) throw new Error('Sheet Staff_Users belum tersedia.');
+    const rows = sStaff.getDataRange().getValues();
 
     let deletedInfo = null;
     for (let i = rows.length - 1; i >= 1; i--) {
-      if (String(rows[i][0]) === String(staffId) && String(rows[i][5]) === session.notarisId) {
-        deletedInfo = { nama: String(rows[i][1]), username: String(rows[i][2]), email: String(rows[i][20] || '') };
-        sheet.deleteRow(i + 1);
+      if (String(rows[i][0]) === String(staffId)) {
+        deletedInfo = { nama: String(rows[i][1]), username: String(rows[i][2]), email: String(rows[i][6] || '') };
+        sStaff.deleteRow(i + 1);
         break;
       }
     }
     if (!deletedInfo) throw new Error('Akun karyawan tidak ditemukan.');
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    if (authDbId && typeof removeStaffRoutingByStaffId === 'function') {
+      removeStaffRoutingByStaffId(SpreadsheetApp.openById(authDbId), staffId);
+    }
 
     if (deletedInfo.email && typeof sendNotarisNotificationEmail === 'function') {
       sendNotarisNotificationEmail(
@@ -342,6 +406,7 @@ function deleteStaffPermanentMenu4GAS(token, staffId) {
         'Akun Staf Anda Telah Dihapus Permanen',
         'Yth. <strong>' + deletedInfo.nama + '</strong>,<br/>Akun staf Anda pada kantor <strong>' + (session.namaNotarisPpat || session.namaNotaris) + '</strong> telah dihapus secara permanen oleh Owner Notaris.',
         [
+          { label: 'Kode Kantor', value: session.notarisId },
           { label: 'Username', value: deletedInfo.username },
           { label: 'Status', value: 'Dihapus Permanen' }
         ]

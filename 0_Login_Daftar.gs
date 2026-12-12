@@ -80,6 +80,86 @@ function normalizePermissions(rawPerms, isOwner) {
 /**
  * Memastikan DB_GLOBAL_AUTH -> Users_Notaris memiliki 22 kolom lengkap
  */
+/**
+ * Memastikan sheet Staff_Users tersedia di DB_MASTER masing-masing kantor (100% terpisah dari DB_GLOBAL_AUTH)
+ */
+function ensureStaffUsersSheet(masterSS) {
+  let sStaff = masterSS.getSheetByName('Staff_Users');
+  const headers = [
+    'staff_id', 'nama', 'username', 'password_hash', 'role',
+    'status', 'email', 'no_wa', 'created_at', 'permissions_json'
+  ];
+  if (!sStaff) {
+    sStaff = masterSS.insertSheet('Staff_Users');
+    sStaff.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sStaff.setFrozenRows(1);
+    sStaff.getRange('H:H').setNumberFormat('@');
+    return sStaff;
+  }
+  if (sStaff.getLastRow() === 0) {
+    sStaff.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sStaff.setFrozenRows(1);
+  }
+  sStaff.getRange('H:H').setNumberFormat('@');
+  return sStaff;
+}
+
+/**
+ * Memastikan sheet indeks tipis Staff_Routing tersedia di DB_GLOBAL_AUTH
+ * (Hanya menyimpan username -> notaris_id -> db_master_id -> staff_id untuk login otomatis cepat tanpa input kode kantor)
+ */
+function ensureStaffRoutingSheet(authSS) {
+  let sRoute = authSS.getSheetByName('Staff_Routing');
+  const headers = ['username', 'notaris_id', 'db_master_id', 'staff_id'];
+  if (!sRoute) {
+    sRoute = authSS.insertSheet('Staff_Routing');
+    sRoute.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sRoute.setFrozenRows(1);
+    return sRoute;
+  }
+  if (sRoute.getLastRow() === 0) {
+    sRoute.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sRoute.setFrozenRows(1);
+  }
+  return sRoute;
+}
+
+function upsertStaffRouting(authSS, username, notarisId, dbMasterId, staffId) {
+  const sRoute = ensureStaffRoutingSheet(authSS);
+  const rows = sRoute.getDataRange().getValues();
+  const uname = String(username || '').trim().toLowerCase();
+  const sId = String(staffId || '');
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][3]) === sId || String(rows[i][0]).trim().toLowerCase() === uname) {
+      sRoute.getRange(i + 1, 1, 1, 4).setValues([[uname, String(notarisId), String(dbMasterId), sId]]);
+      return;
+    }
+  }
+  sRoute.appendRow([uname, String(notarisId), String(dbMasterId), sId]);
+}
+
+function removeStaffRoutingByStaffId(authSS, staffId) {
+  const sRoute = authSS.getSheetByName('Staff_Routing');
+  if (!sRoute || sRoute.getLastRow() <= 1) return;
+  const rows = sRoute.getDataRange().getValues();
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (String(rows[i][3]) === String(staffId)) {
+      sRoute.deleteRow(i + 1);
+    }
+  }
+}
+
+function removeStaffRoutingByNotarisId(authSS, notarisId) {
+  const sRoute = authSS.getSheetByName('Staff_Routing');
+  if (!sRoute || sRoute.getLastRow() <= 1) return;
+  const rows = sRoute.getDataRange().getValues();
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (String(rows[i][1]) === String(notarisId)) {
+      sRoute.deleteRow(i + 1);
+    }
+  }
+}
+
 function ensureAuthSchemaCols(sheet) {
   const headers = [
     'notaris_id', 'nama_notaris', 'username', 'password_hash', 'role',
@@ -249,6 +329,13 @@ function registerNotaris(payload) {
         throw new Error('Username "' + username + '" sudah terdaftar.');
       }
     }
+    const sRouteReg = ensureStaffRoutingSheet(authSS);
+    const rRowsReg = sRouteReg.getDataRange().getValues();
+    for (let i = 1; i < rRowsReg.length; i++) {
+      if (String(rRowsReg[i][0]).trim().toLowerCase() === username) {
+        throw new Error('Username "' + username + '" sudah dipakai oleh akun staf.');
+      }
+    }
 
     const notarisId = 'NTR-' + Math.floor(1000 + Math.random() * 9000);
     const rootFolder = DriveApp.getFolderById(rootId);
@@ -279,6 +366,7 @@ function registerNotaris(payload) {
     if (typeof setupSheetMenu1 === 'function') setupSheetMenu1(masterSS, detailSS);
     if (typeof setupSheetMenu2 === 'function') setupSheetMenu2(detailSS, logsSS);
     if (typeof setupSheetMenu3 === 'function') setupSheetMenu3(detailSS);
+    ensureStaffUsersSheet(masterSS);
 
     const expDate = new Date();
     expDate.setDate(expDate.getDate() + 30);
@@ -332,7 +420,8 @@ function registerNotaris(payload) {
 }
 
 /**
- * Login untuk Developer, Owner Notaris (All Access), maupun Staf/Karyawan (RBAC)
+ * Login otomatis & cepat untuk Developer, Owner Notaris, maupun Staf/Karyawan
+ * (Staf cukup isi Username & Sandi, langsung diarahkan ke DB_MASTER kantornya via Staff_Routing)
  */
 function loginUser(payload) {
   const username = String(payload.username || '').trim().toLowerCase();
@@ -357,7 +446,8 @@ function loginUser(payload) {
   const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
   if (!authDbId) throw new Error('Database Auth belum diinisialisasi. Jalankan initRootDNSmart() dulu.');
 
-  const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  const authSS = SpreadsheetApp.openById(authDbId);
+  const sheet = authSS.getSheetByName('Users_Notaris');
   if (sheet.getLastColumn() < 22) ensureAuthSchemaCols(sheet);
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) throw new Error('Username atau kata sandi salah.');
@@ -365,6 +455,7 @@ function loginUser(payload) {
   const tz = Session.getScriptTimeZone();
   const todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
 
+  // 1. Cek Owner Notaris (atau akun staf lama sebelum termigrasi) di Users_Notaris
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (String(r[2]).trim().toLowerCase() === username && String(r[3]) === passHash) {
@@ -434,9 +525,81 @@ function loginUser(payload) {
       };
 
       CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-      const logoDataUrl = getLogoDataUrlById(logoFileId);
+      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId) };
+    }
+  }
 
-      return { success: true, session: sessionObj, logoDataUrl: logoDataUrl };
+  // 2. Cek Staf/Karyawan otomatis lewat Staff_Routing -> langsung buka 1 DB_MASTER kantornya
+  const sRoute = authSS.getSheetByName('Staff_Routing');
+  if (sRoute && sRoute.getLastRow() > 1) {
+    const rRows = sRoute.getRange(1, 1, sRoute.getLastRow(), 4).getValues();
+    let routeHit = null;
+    for (let i = 1; i < rRows.length; i++) {
+      if (String(rRows[i][0]).trim().toLowerCase() === username) {
+        routeHit = {
+          notarisId: String(rRows[i][1]),
+          dbMasterId: String(rRows[i][2])
+        };
+        break;
+      }
+    }
+    if (routeHit && routeHit.notarisId && routeHit.dbMasterId) {
+      let ownerRow = null;
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === routeHit.notarisId && String(rows[i][0]) === String(rows[i][5])) {
+          ownerRow = rows[i];
+          break;
+        }
+      }
+      if (!ownerRow) throw new Error('Kantor induk akun staf tidak ditemukan.');
+      if (String(ownerRow[12]) !== 'AKTIF') throw new Error('Akun kantor ini sedang dinonaktifkan oleh Developer.');
+      const ownerExp = (ownerRow[13] instanceof Date)
+        ? Utilities.formatDate(ownerRow[13], tz, 'yyyy-MM-dd')
+        : String(ownerRow[13] || '').slice(0, 10);
+      if (ownerExp && ownerExp < todayStr) {
+        throw new Error('Masa aktif kantor berakhir pada ' + ownerExp + '. Hubungi Owner/Developer.');
+      }
+
+      const masterSS = SpreadsheetApp.openById(routeHit.dbMasterId);
+      const sStaff = ensureStaffUsersSheet(masterSS);
+      const sLast = sStaff.getLastRow();
+      const sRows = sLast > 1 ? sStaff.getRange(1, 1, sLast, 10).getValues() : [];
+      for (let j = 1; j < sRows.length; j++) {
+        const sr = sRows[j];
+        if (String(sr[2]).trim().toLowerCase() === username && String(sr[3]) === passHash) {
+          if (String(sr[5]) !== 'AKTIF') throw new Error('Akun staf Anda sedang dinonaktifkan oleh Owner.');
+          let parsed = null;
+          if (sr[9]) { try { parsed = JSON.parse(String(sr[9])); } catch (e) {} }
+          const permissions = normalizePermissions(parsed, false);
+          const logoFileId = String(ownerRow[17] || '');
+          const token = Utilities.getUuid();
+          const sessionObj = {
+            token: token,
+            notarisId: String(sr[0]),
+            namaNotaris: String(sr[1]),
+            namaNotarisPpat: String(ownerRow[16] || ownerRow[1] || ''),
+            alamatKantor: String(ownerRow[19] || ''),
+            emailNotaris: String(sr[6] || ownerRow[20] || ''),
+            noWa: String(sr[7] || ownerRow[21] || ''),
+            username: String(sr[2]),
+            role: String(sr[4] || 'Staf / Karyawan'),
+            isOwner: false,
+            parentNotarisId: String(ownerRow[0]),
+            rootFolderId: String(ownerRow[6]),
+            dbMasterId: String(ownerRow[7]),
+            dbDetailId: String(ownerRow[8]),
+            dbLogsId: String(ownerRow[9]),
+            berkasFolderId: String(ownerRow[10]),
+            pendingFolderId: String(ownerRow[11]),
+            expiredAt: ownerExp,
+            quotaLimitMb: Number(ownerRow[14]) || 1024,
+            logoFileId: logoFileId,
+            permissions: permissions
+          };
+          CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
+          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId) };
+        }
+      }
     }
   }
 
@@ -449,7 +612,7 @@ function logoutToken(token) {
 }
 
 /**
- * Update Password Sendiri untuk Owner Notaris maupun Staf/Karyawan + Opsi Kirim Email
+ * Update Password Sendiri untuk Owner Notaris (DB_GLOBAL_AUTH) maupun Staf/Karyawan (DB_MASTER -> Staff_Users) + Opsi Kirim Email
  */
 function updateOwnPasswordGAS(token, payload) {
   const session = getSessionFromToken(token);
@@ -464,37 +627,63 @@ function updateOwnPasswordGAS(token, payload) {
   if (newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
 
   return runWithLock(function() {
-    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
-    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
-    const rows = sheet.getDataRange().getValues();
     const oldHash = hashPassword(oldPassword);
+    const newHash = hashPassword(newPassword);
+    let userNameDisplay = session.namaNotaris;
+    let userLogin = session.username;
+    let targetEmail = String(session.emailNotaris || '').trim();
+    let updatedInStaffSheet = false;
 
-    let targetRowIdx = -1;
-    let userRow = null;
-    for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(session.notarisId)) {
-        targetRowIdx = i + 1;
-        userRow = rows[i];
-        break;
+    if (!session.isOwner && session.dbMasterId) {
+      const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+      const sStaff = ensureStaffUsersSheet(masterSS);
+      const sRows = sStaff.getDataRange().getValues();
+      for (let i = 1; i < sRows.length; i++) {
+        if (String(sRows[i][0]) === String(session.notarisId)) {
+          if (String(sRows[i][3]) !== oldHash) throw new Error('Kata sandi lama tidak sesuai.');
+          sStaff.getRange(i + 1, 4).setValue(newHash);
+          userNameDisplay = String(sRows[i][1]);
+          userLogin = String(sRows[i][2]);
+          targetEmail = String(sRows[i][6] || targetEmail).trim();
+          updatedInStaffSheet = true;
+          break;
+        }
       }
     }
-    if (targetRowIdx === -1 || !userRow) throw new Error('Akun pengguna tidak ditemukan.');
-    if (String(userRow[3]) !== oldHash) throw new Error('Kata sandi lama tidak sesuai.');
 
-    sheet.getRange(targetRowIdx, 4).setValue(hashPassword(newPassword));
+    if (!updatedInStaffSheet) {
+      const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+      const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+      const rows = sheet.getDataRange().getValues();
+      let targetRowIdx = -1;
+      let userRow = null;
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(session.notarisId)) {
+          targetRowIdx = i + 1;
+          userRow = rows[i];
+          break;
+        }
+      }
+      if (targetRowIdx === -1 || !userRow) throw new Error('Akun pengguna tidak ditemukan.');
+      if (String(userRow[3]) !== oldHash) throw new Error('Kata sandi lama tidak sesuai.');
+
+      sheet.getRange(targetRowIdx, 4).setValue(newHash);
+      userNameDisplay = String(userRow[1]);
+      userLogin = String(userRow[2]);
+      targetEmail = String(userRow[20] || targetEmail).trim();
+    }
 
     let emailSent = false;
-    const targetEmail = String(userRow[20] || session.emailNotaris || '').trim();
     if (sendEmail && targetEmail && typeof sendNotarisNotificationEmail === 'function') {
       sendNotarisNotificationEmail(
         targetEmail,
         'Konfirmasi Perubahan Kata Sandi Akun — DN Smart',
         'KEAMANAN AKUN & KATA SANDI',
         'Kata Sandi Akun Anda Berhasil Diperbarui',
-        'Yth. <strong>' + String(userRow[1]) + '</strong>,<br/>Kata sandi untuk akun <strong>DN Smart</strong> Anda baru saja diperbarui. Berikut ringkasan informasi akun Anda:',
+        'Yth. <strong>' + userNameDisplay + '</strong>,<br/>Kata sandi untuk akun <strong>DN Smart</strong> Anda baru saja diperbarui. Berikut ringkasan informasi akun Anda:',
         [
-          { label: 'Nama Pengguna', value: String(userRow[1]) },
-          { label: 'Username Login', value: String(userRow[2]) },
+          { label: 'Nama Pengguna', value: userNameDisplay },
+          { label: 'Username Login', value: userLogin },
           { label: 'Kata Sandi Baru', value: newPassword },
           { label: 'Waktu Perubahan', value: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm') }
         ],

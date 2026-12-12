@@ -89,7 +89,28 @@ function getDeveloperDashboard(token) {
       quotaLimitMb: quotaLimitMb,
       quotaLabel: quotaLimitMb >= 1024 ? (quotaLimitMb / 1024).toFixed(2) + ' GB' : quotaLimitMb + ' MB',
       usagePct: quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0,
-      staffList: staffByParent[String(r[0])] || []
+      staffList: (function() {
+        const list = (staffByParent[String(r[0])] || []).slice();
+        try {
+          if (r[7]) {
+            const mSS = SpreadsheetApp.openById(String(r[7]));
+            const sSt = mSS.getSheetByName('Staff_Users');
+            if (sSt && sSt.getLastRow() > 1) {
+              const sRows = sSt.getRange(2, 1, sSt.getLastRow() - 1, 8).getValues();
+              sRows.forEach(sr => {
+                list.push({
+                  staffId: String(sr[0]),
+                  nama: String(sr[1]),
+                  username: String(sr[2]),
+                  status: String(sr[5] || 'AKTIF'),
+                  email: String(sr[6] || '')
+                });
+              });
+            }
+          }
+        } catch (e) {}
+        return list;
+      })()
     });
   }
 
@@ -216,16 +237,20 @@ function createDummyNotarisPackageGAS(token) {
       actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true }
     };
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
-    const staffRowIdx = authSheet.getLastRow() + 1;
-    authSheet.getRange(staffRowIdx, 22).setNumberFormat('@');
-    authSheet.getRange(staffRowIdx, 1, 1, 22).setValues([[
-      staffId, 'Staf Admin Demo ' + suffix, staffUsername, hashPassword(staffPass), 'Staf / Karyawan',
-      notarisId, String(ownerRow[6]), String(ownerRow[7]), String(ownerRow[8]),
-      String(ownerRow[9]), String(ownerRow[10]), String(ownerRow[11]), 'AKTIF',
-      String(ownerRow[13]), Number(ownerRow[14]) || 1024, nowStr,
-      String(ownerRow[16]), String(ownerRow[17] || ''), JSON.stringify(staffPerms),
-      String(ownerRow[19] || ''), 'staf' + suffix + '@dnsmart.local', '08199887' + suffix
-    ]]);
+    const sStaffDemo = typeof ensureStaffUsersSheet === 'function'
+      ? ensureStaffUsersSheet(masterSS)
+      : masterSS.getSheetByName('Staff_Users');
+    if (sStaffDemo) {
+      const sRowIdx = sStaffDemo.getLastRow() + 1;
+      sStaffDemo.getRange(sRowIdx, 8).setNumberFormat('@');
+      sStaffDemo.getRange(sRowIdx, 1, 1, 10).setValues([[
+        staffId, 'Staf Admin Demo ' + suffix, staffUsername, hashPassword(staffPass), 'Staf / Karyawan',
+        'AKTIF', 'staf' + suffix + '@dnsmart.local', '08199887' + suffix, nowStr, JSON.stringify(staffPerms)
+      ]]);
+      if (typeof upsertStaffRouting === 'function') {
+        upsertStaffRouting(SpreadsheetApp.openById(authDbId), staffUsername, notarisId, String(ownerRow[7]), staffId);
+      }
+    }
 
     const sPending = masterSS.getSheetByName('Pending_Orders');
     const pndPayload = {
@@ -426,6 +451,31 @@ function permanentDeleteAccountByDevGAS(token, payload) {
           break;
         }
       }
+      const authSSDel = SpreadsheetApp.openById(authDbId);
+      const sRouteDel = authSSDel.getSheetByName('Staff_Routing');
+      if (sRouteDel && sRouteDel.getLastRow() > 1) {
+        const rRowsDel = sRouteDel.getDataRange().getValues();
+        for (let r = rRowsDel.length - 1; r >= 1; r--) {
+          if (String(rRowsDel[r][3]) === targetId) {
+            const dbMId = String(rRowsDel[r][2] || '');
+            sRouteDel.deleteRow(r + 1);
+            if (dbMId) {
+              try {
+                const sStDel = SpreadsheetApp.openById(dbMId).getSheetByName('Staff_Users');
+                if (sStDel && sStDel.getLastRow() > 1) {
+                  const stRows = sStDel.getDataRange().getValues();
+                  for (let k = stRows.length - 1; k >= 1; k--) {
+                    if (String(stRows[k][0]) === targetId) {
+                      if (!deletedName) deletedName = String(stRows[k][1]);
+                      sStDel.deleteRow(k + 1);
+                    }
+                  }
+                }
+              } catch (e) {}
+            }
+          }
+        }
+      }
       if (!deletedName) throw new Error('Akun karyawan tidak ditemukan.');
       return { success: true, message: 'Akun karyawan "' + deletedName + '" berhasil dihapus FULL PERMANEN.' };
     }
@@ -456,6 +506,9 @@ function permanentDeleteAccountByDevGAS(token, payload) {
         sheet.deleteRow(i + 1);
         removedRows++;
       }
+    }
+    if (typeof removeStaffRoutingByNotarisId === 'function') {
+      removeStaffRoutingByNotarisId(SpreadsheetApp.openById(authDbId), targetId);
     }
 
     return {
