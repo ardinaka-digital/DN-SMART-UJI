@@ -1,13 +1,7 @@
 // =====================================================================
 // FILE: 1_Input_Order.gs (VERSI FINAL UPGRADE LENGKAP)
-// =====================================================================
-// =====================================================================
-// FILE: 1_Input_Order.gs (VERSI FINAL UPGRADE LENGKAP)
-// =====================================================================
-// =====================================================================
-// FILE 2 (TAHAP 2 - UPGRADE C) : 1_Input_Order.gs
-// FUNGSI                       : Menu 1 (Orders, Pending, Order_Files,
-//                                Upload Drive) + Validasi RBAC & Log Staf
+// FUNGSI: Menu 1 (Orders, Pending, Order_Files, Upload Drive) +
+//         Load Data Workspace Awal + Validasi RBAC & Log Staf
 // =====================================================================
 
 function assertStaffPermissionGAS(session, menuKey, actionKey) {
@@ -21,6 +15,14 @@ function assertStaffPermissionGAS(session, menuKey, actionKey) {
     throw new Error('Anda tidak memiliki izin (' + actionKey + '). Hubungi Owner Notaris.');
   }
   return true;
+}
+
+function formatCellStringMenu1_(val, tz, fmt) {
+  if (val === null || val === undefined) return '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, tz || Session.getScriptTimeZone(), fmt || 'yyyy-MM-dd');
+  }
+  return String(val);
 }
 
 function setupSheetMenu1(masterSS, detailSS) {
@@ -65,6 +67,7 @@ function getInitialWorkspaceData(token) {
   const detailSS = SpreadsheetApp.openById(session.dbDetailId);
   setupSheetMenu1(masterSS, detailSS);
 
+  const tz = Session.getScriptTimeZone();
   const orderRows = masterSS.getSheetByName('Orders').getDataRange().getValues();
   const pendingRows = masterSS.getSheetByName('Pending_Orders').getDataRange().getValues();
   const fileRows = detailSS.getSheetByName('Order_Files').getDataRange().getValues();
@@ -79,25 +82,26 @@ function getInitialWorkspaceData(token) {
 
   for (let i = 1; i < orderRows.length; i++) {
     const r = orderRows[i];
-    if (!r[0]) continue;
+    const cleanId = String(r[0] || '').trim();
+    if (!cleanId) continue;
     const obj = {
-      id: String(r[0]),
-      konsumen: String(r[1]),
-      kategoriTipe: String(r[2]),
-      bankNama: String(r[3]),
-      bankCabang: String(r[4]),
-      bankKacab: String(r[5]),
-      kategoriNama: String(r[6]),
-      jenisAkta: String(r[7]),
-      tglAkad: String(r[8]),
-      noAkad: String(r[9]),
-      noShgb: String(r[10]),
-      tglSelesai: String(r[11]),
-      tglAkta: String(r[12]),
-      noAkta: String(r[13]),
+      id: cleanId,
+      konsumen: String(r[1] || ''),
+      kategoriTipe: String(r[2] || ''),
+      bankNama: String(r[3] || ''),
+      bankCabang: String(r[4] || ''),
+      bankKacab: String(r[5] || ''),
+      kategoriNama: String(r[6] || ''),
+      jenisAkta: String(r[7] || ''),
+      tglAkad: formatCellStringMenu1_(r[8], tz, 'yyyy-MM-dd'),
+      noAkad: String(r[9] || ''),
+      noShgb: String(r[10] || ''),
+      tglSelesai: formatCellStringMenu1_(r[11], tz, 'yyyy-MM-dd'),
+      tglAkta: formatCellStringMenu1_(r[12], tz, 'yyyy-MM-dd'),
+      noAkta: String(r[13] || ''),
       notaryProgress: { inBox: r[14] === true || r[14] === 'TRUE', boxNumber: String(r[15] || ''), steps: [] },
-      driveFolderId: String(r[16] || ''),
-      createdAt: String(r[17] || ''),
+      driveFolderId: String(r[16] || '').trim(),
+      createdAt: formatCellStringMenu1_(r[17], tz, 'yyyy-MM-dd'),
       scopes: [],
       submittedDocsToNotary: [],
       akadBroughtDocs: [],
@@ -110,12 +114,12 @@ function getInitialWorkspaceData(token) {
 
   for (let i = 1; i < scopeRows.length; i++) {
     const r = scopeRows[i];
-    const ord = ordersMap[String(r[1])];
+    const ord = ordersMap[String(r[1] || '').trim()];
     if (ord) {
       ord.scopes.push({
-        id: String(r[0]), category: String(r[2]), name: String(r[3]), cost: Number(r[4]) || 0,
+        id: String(r[0] || ''), category: String(r[2] || ''), name: String(r[3] || ''), cost: Number(r[4]) || 0,
         status: String(r[5] || 'belum'), isPaid: r[6] === true || r[6] === 'TRUE',
-        paidAt: String(r[7] || ''), processNote: r[5] === 'proses' ? String(r[8] || '') : '',
+        paidAt: formatCellStringMenu1_(r[7], tz, 'dd MMM yyyy, HH:mm'), processNote: r[5] === 'proses' ? String(r[8] || '') : '',
         issueNote: r[5] === 'kendala' ? String(r[8] || '') : ''
       });
     }
@@ -123,34 +127,42 @@ function getInitialWorkspaceData(token) {
 
   for (let i = 1; i < docNotaryRows.length; i++) {
     const r = docNotaryRows[i];
-    const ord = ordersMap[String(r[1])];
-    if (ord) ord.submittedDocsToNotary.push({ id: String(r[0]), name: String(r[2]), type: String(r[3]), otherText: String(r[4]), asliStatus: String(r[5]) });
+    const ord = ordersMap[String(r[1] || '').trim()];
+    if (ord) ord.submittedDocsToNotary.push({ id: String(r[0] || ''), name: String(r[2] || ''), type: String(r[3] || ''), otherText: String(r[4] || ''), asliStatus: String(r[5] || '') });
   }
 
   for (let i = 1; i < akadDocRows.length; i++) {
     const r = akadDocRows[i];
-    const ord = ordersMap[String(r[1])];
-    if (ord) ord.akadBroughtDocs.push({ id: String(r[0]), name: String(r[2]), status: String(r[3]), updatedAt: String(r[4]), note: String(r[5]) });
+    const ord = ordersMap[String(r[1] || '').trim()];
+    if (ord) ord.akadBroughtDocs.push({ id: String(r[0] || ''), name: String(r[2] || ''), status: String(r[3] || ''), updatedAt: formatCellStringMenu1_(r[4], tz, 'yyyy-MM-dd'), note: String(r[5] || '') });
   }
 
   for (let i = 1; i < stepRows.length; i++) {
     const r = stepRows[i];
-    const ord = ordersMap[String(r[1])];
-    if (ord) ord.notaryProgress.steps.push({ id: String(r[0]), label: String(r[3]), done: r[4] === true || r[4] === 'TRUE' });
+    const ord = ordersMap[String(r[1] || '').trim()];
+    if (ord) ord.notaryProgress.steps.push({ id: String(r[0] || ''), label: String(r[3] || ''), done: r[4] === true || r[4] === 'TRUE' });
   }
 
   const pendingUploadsMap = {};
+  const seenFileIdsByOrder = {};
   for (let i = 1; i < fileRows.length; i++) {
     const r = fileRows[i];
-    const targetId = String(r[1]);
+    const fileId = String(r[0] || '').trim();
+    const targetId = String(r[1] || '').trim();
+    if (!fileId || !targetId) continue;
+
+    if (!seenFileIdsByOrder[targetId]) seenFileIdsByOrder[targetId] = {};
+    if (seenFileIdsByOrder[targetId][fileId]) continue;
+    seenFileIdsByOrder[targetId][fileId] = true;
+
     let bucket = String(r[2] || 'konsumen').trim().toLowerCase();
-    if (!['konsumen', 'perusahaan', 'agunan'].includes(bucket)) bucket = 'konsumen';
+    if (['konsumen', 'perusahaan', 'agunan'].indexOf(bucket) === -1) bucket = 'konsumen';
     const fileObj = {
-      fileId: String(r[0]),
+      fileId: fileId,
       bucket: bucket,
-      name: String(r[3]),
-      url: String(r[4]),
-      uploadedAt: String(r[5] || '')
+      name: String(r[3] || 'Dokumen'),
+      url: String(r[4] || ('https://drive.google.com/file/d/' + fileId + '/view')),
+      uploadedAt: formatCellStringMenu1_(r[5], tz, 'yyyy-MM-dd HH:mm')
     };
     const ord = ordersMap[targetId];
     if (ord && ord.uploads[bucket]) {
@@ -164,12 +176,13 @@ function getInitialWorkspaceData(token) {
   const pendingList = [];
   for (let i = 1; i < pendingRows.length; i++) {
     const r = pendingRows[i];
-    if (!r[0]) continue;
+    const pId = String(r[0] || '').trim();
+    if (!pId) continue;
     try {
       const parsed = JSON.parse(String(r[3]));
-      parsed.id = String(r[0]);
-      parsed.driveFolderId = String(r[4] || '');
-      parsed.savedAt = String(r[5] || '');
+      parsed.id = pId;
+      parsed.driveFolderId = String(r[4] || '').trim();
+      parsed.savedAt = formatCellStringMenu1_(r[5], tz, 'dd MMM yyyy, HH:mm');
       parsed.uploads = pendingUploadsMap[parsed.id] || { konsumen: [], perusahaan: [], agunan: [] };
       pendingList.push(parsed);
     } catch (e) {}
@@ -209,7 +222,7 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
     const blob = Utilities.newBlob(decoded, f.mimeType || 'application/octet-stream', f.name);
     const folderDest = subFolders[f.bucket] || subFolders.konsumen;
     const savedFile = folderDest.createFile(blob);
-    sFiles.appendRow([savedFile.getId(), orderId, f.bucket, f.name, savedFile.getUrl(), nowStr]);
+    sFiles.appendRow([savedFile.getId(), String(orderId).trim(), f.bucket, f.name, savedFile.getUrl(), nowStr]);
   });
 }
 
@@ -240,7 +253,7 @@ function savePendingOrderGAS(token, payload, filesList) {
     const rows = sPending.getDataRange().getValues();
     let rowIdx = -1;
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === pendingId) { rowIdx = i + 1; break; }
+      if (String(rows[i][0] || '').trim() === String(pendingId).trim()) { rowIdx = i + 1; break; }
     }
 
     const rowData = [pendingId, payload.konsumen, payload.kategoriNama, JSON.stringify(payload), draftFolder.getId(), nowStr];
@@ -285,7 +298,7 @@ function submitFinalOrderGAS(token, payload, filesList) {
     const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
 
     masterSS.getSheetByName('Orders').appendRow([
-      orderId, payload.konsumen, payload.kategoriTipe, payload.bankNama, payload.bankCabang,
+      orderId, payload.konsumen, payload.kategoriNama ? payload.kategoriTipe : (payload.kategoriTipe || ''), payload.bankNama, payload.bankCabang,
       payload.bankKacab, payload.kategoriNama, payload.jenisAkta, payload.tglAkad, payload.noAkad,
       payload.noShgb, payload.tglSelesai, payload.tglAkta, payload.noAkta, false, '',
       orderFolder.getId(), nowDate, nowTs
@@ -312,7 +325,7 @@ function submitFinalOrderGAS(token, payload, filesList) {
       if (sFilesMig && sFilesMig.getLastRow() > 1) {
         const fRows = sFilesMig.getDataRange().getValues();
         for (let i = 1; i < fRows.length; i++) {
-          if (String(fRows[i][1]) === String(payload.editingPendingId)) {
+          if (String(fRows[i][1] || '').trim() === String(payload.editingPendingId).trim()) {
             sFilesMig.getRange(i + 1, 2).setValue(orderId);
           }
         }
@@ -320,7 +333,7 @@ function submitFinalOrderGAS(token, payload, filesList) {
       const sPending = masterSS.getSheetByName('Pending_Orders');
       const pRows = sPending.getDataRange().getValues();
       for (let i = 1; i < pRows.length; i++) {
-        if (String(pRows[i][0]) === payload.editingPendingId) { sPending.deleteRow(i + 1); break; }
+        if (String(pRows[i][0] || '').trim() === String(payload.editingPendingId).trim()) { sPending.deleteRow(i + 1); break; }
       }
     }
 
@@ -336,7 +349,7 @@ function deletePendingOrderGAS(token, pendingId) {
     const sPending = SpreadsheetApp.openById(session.dbMasterId).getSheetByName('Pending_Orders');
     const rows = sPending.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === pendingId) {
+      if (String(rows[i][0] || '').trim() === String(pendingId).trim()) {
         sPending.deleteRow(i + 1);
         break;
       }

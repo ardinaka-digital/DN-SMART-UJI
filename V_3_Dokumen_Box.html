@@ -1,14 +1,8 @@
 <!-- =====================================================================
      FILE: V_3_Dokumen_Box.html (VERSI FINAL UPGRADE LENGKAP)
-     ===================================================================== -->
-<!-- =====================================================================
-     FILE: V_3_Dokumen_Box.html (VERSI FINAL UPGRADE LENGKAP)
-     ===================================================================== -->
-<!-- =====================================================================
-     FILE 2 (TAHAP 4 - UPGRADE C) : V_3_Dokumen_Box.html
-     FUNGSI                       : Menu 3 - Sirkulasi Dokumen Akad,
-                                    Langkah Kantor, Box Arsip, RBAC, &
-                                    PDF Berlogo Resmi Notaris/PPAT
+     FUNGSI: Menu 3 - Sirkulasi Dokumen Akad, Langkah Kantor, Box Arsip,
+             Sinkronisasi Drive Otomatis, Preview Modal, Watermark
+             Download, RBAC, & PDF Berlogo Resmi Notaris/PPAT
      ===================================================================== -->
 <section id="section-menu3" class="hidden space-y-6 fade-in">
 
@@ -20,7 +14,7 @@
           <i data-lucide="archive" class="w-5 h-5 text-blue-700 dark:text-blue-400"></i>
           <span>Sirkulasi Dokumen Akad &amp; Box Arsip</span>
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Pantau posisi dokumen yang dibawa saat akad, checklist langkah internal kantor, dan nomor box arsip fisik.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Pantau posisi dokumen yang dibawa saat akad, checklist langkah internal kantor, lampiran Drive, dan nomor box arsip fisik.</p>
       </div>
       <div id="m3-pdf-buttons" class="flex flex-wrap gap-2">
         <button type="button" onclick="openMenu3PdfModal('box')"
@@ -124,6 +118,16 @@
             <h5 class="text-xs font-extrabold uppercase tracking-wider text-blue-800 dark:text-blue-300">4. Lampiran File Digital (Drive) &amp; Download Watermark</h5>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Preview dokumen di modal atau download dengan watermark Nama User &amp; Tanggal (PDF/Gambar).</p>
           </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <span id="m3-drive-sync-status" class="text-[10px] font-bold text-slate-500"></span>
+            <button type="button" id="m3-btn-sync-drive" onclick="syncOrderFilesFromDriveM3(false)"
+              class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-[11px] font-bold flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>Sinkronkan Drive</span>
+            </button>
+            <a id="m3-btn-open-drive-folder" href="#" target="_blank" rel="noopener"
+              class="hidden px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Folder Drive</a>
+          </div>
         </div>
         <div id="m3-upload-bar" class="flex flex-wrap items-center gap-2 text-xs">
           <select id="m3-upload-bucket" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold">
@@ -139,7 +143,7 @@
     </div>
 
     <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-      <button type="button" id="m3-btn-pdf-tt" onclick="openMenu3PdfModal('serah_terima', m3ActiveOrder.id)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">PDF Tanda Terima</button>
+      <button type="button" id="m3-btn-pdf-tt" onclick="if(m3ActiveOrder) openMenu3PdfModal('serah_terima', m3ActiveOrder.id)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">PDF Tanda Terima</button>
       <div class="flex items-center gap-2">
         <button type="button" onclick="closeModal('m3-dokumen-box-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
         <button type="button" id="m3-btn-save" onclick="saveDokumenBoxM3()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold shadow-md">Simpan Dokumen &amp; Box</button>
@@ -171,6 +175,8 @@
 
 <script>
   let m3ActiveOrder = null;
+  let m3CurrentFiles = [];
+  let m3PreviewBlobUrl = null;
 
   function renderKpiDocsM3() {
     const panel = document.getElementById('kpi-tab-panel-docs');
@@ -185,6 +191,11 @@
       <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/35"><div class="text-[11px] font-bold uppercase text-indigo-800 dark:text-indigo-300">Di Kantor / Diserahkan</div><div class="text-2xl font-extrabold mt-0.5">${diKantor} <span class="text-xs font-medium text-slate-500">Dok</span></div></div>
       <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35"><div class="text-[11px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Order Masuk Box Arsip</div><div class="text-2xl font-extrabold mt-0.5">${inBoxCount} <span class="text-xs font-medium text-slate-500">/ ${orders.length}</span></div></div>
     `;
+  }
+
+  function getOrderFilesCountM3(o) {
+    const up = o?.uploads || {};
+    return (up.konsumen?.length || 0) + (up.perusahaan?.length || 0) + (up.agunan?.length || 0);
   }
 
   function getFilteredOrdersM3() {
@@ -225,6 +236,7 @@
       const stepsDone = steps.filter(s => s.done).length;
       const inBox = Boolean(o.notaryProgress?.inBox);
       const boxNo = o.notaryProgress?.boxNumber || '';
+      const fileCount = getOrderFilesCountM3(o);
       const docBadges = docs.length ? docs.map(d => {
         const cls = d.status === 'di_mitra' ? 'bg-amber-100 text-amber-800' : d.status === 'selesai' || d.status === 'diserahkan_konsumen' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
         return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cls}">${escapeHtml(d.name)}</span>`;
@@ -242,24 +254,28 @@
               <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 ${inBox ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${inBox ? ('BOX: ' + escapeHtml(boxNo || 'TERARSIP')) : 'Belum Masuk Box'}</span>
             </div>
             <div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Dokumen Akad (${docs.length})</div><div class="flex flex-wrap gap-1">${docBadges}</div></div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800"><span>Langkah Internal Kantor:</span><span class="font-extrabold">${stepsDone}/${steps.length} Selesai</span></div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+              <span>Langkah Kantor: <strong class="font-extrabold">${stepsDone}/${steps.length}</strong></span>
+              <span class="px-2 py-0.5 rounded-md ${fileCount ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'} font-bold">Lampiran Drive: ${fileCount} File</span>
+            </div>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            ${canPdf ? `<button type="button" onclick="openMenu3PdfModal('serah_terima', '${o.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold">PDF Tanda Terima</button>` : ''}
-            <button type="button" onclick="openModalMenu3('${o.id}')" class="px-4 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Kelola Dokumen &amp; Box</button>
+            ${canPdf ? `<button type="button" data-order-id="${escapeHtml(o.id)}" onclick="openMenu3PdfModal('serah_terima', this.dataset.orderId)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold">PDF Tanda Terima</button>` : ''}
+            <button type="button" data-order-id="${escapeHtml(o.id)}" onclick="openModalMenu3(this.dataset.orderId)" class="px-4 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Kelola Dokumen &amp; Box</button>
           </div>
         </div>
       `;
     }).join('');
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
   function openModalMenu3(orderId) {
-    const src = (window.DN_ORDERS || []).find(x => x.id === orderId);
-    if (!src) return;
+    const src = (window.DN_ORDERS || []).find(x => String(x.id).trim() === String(orderId).trim());
+    if (!src) return showAppAlert('Order Tidak Ditemukan', 'Data order ' + orderId + ' tidak ditemukan. Silakan Sinkronkan Data Sheets.', 'error');
     m3ActiveOrder = JSON.parse(JSON.stringify(src));
     if (!m3ActiveOrder.notaryProgress) m3ActiveOrder.notaryProgress = { inBox: false, boxNumber: '', steps: [] };
     if (!m3ActiveOrder.akadBroughtDocs) m3ActiveOrder.akadBroughtDocs = [];
+    if (!m3ActiveOrder.uploads) m3ActiveOrder.uploads = { konsumen: [], perusahaan: [], agunan: [] };
 
     document.getElementById('m3-modal-order-id').textContent = m3ActiveOrder.id;
     document.getElementById('m3-modal-konsumen').textContent = m3ActiveOrder.konsumen;
@@ -267,18 +283,76 @@
     document.getElementById('m3-inp-inbox').checked = Boolean(m3ActiveOrder.notaryProgress.inBox);
     document.getElementById('m3-inp-box-number').value = m3ActiveOrder.notaryProgress.boxNumber || '';
 
+    const canEdit = hasPermAction('canEdit');
     const canManageBox = hasPermAction('canManageBox');
     document.getElementById('m3-inp-inbox').disabled = !canManageBox;
     document.getElementById('m3-inp-box-number').disabled = !canManageBox;
     document.getElementById('m3-upload-bar')?.classList.toggle('hidden', !hasPermAction('canUploadFile'));
-    document.getElementById('m3-btn-save')?.classList.toggle('hidden', !hasPermAction('canEdit'));
+    document.getElementById('m3-btn-save')?.classList.toggle('hidden', !canEdit && !canManageBox);
     document.getElementById('m3-btn-pdf-tt')?.classList.toggle('hidden', !hasPermAction('canPrintPdf'));
+
+    const drvFolderBtn = document.getElementById('m3-btn-open-drive-folder');
+    if (drvFolderBtn) {
+      if (m3ActiveOrder.driveFolderId) {
+        drvFolderBtn.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(m3ActiveOrder.driveFolderId);
+        drvFolderBtn.classList.remove('hidden');
+      } else {
+        drvFolderBtn.classList.add('hidden');
+      }
+    }
 
     renderM3AkadDocsEditor();
     renderM3StepsEditor();
     renderM3AttachedFiles();
     document.getElementById('m3-dokumen-box-modal').classList.remove('hidden');
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Otomatis sinkronkan isi Folder Drive Order agar file lama/manual langsung terbaca
+    syncOrderFilesFromDriveM3(true);
+  }
+
+  function syncOrderFilesFromDriveM3(isSilent) {
+    if (!m3ActiveOrder) return;
+    const statusEl = document.getElementById('m3-drive-sync-status');
+    const btn = document.getElementById('m3-btn-sync-drive');
+    if (statusEl) statusEl.textContent = 'Menyinkronkan Drive...';
+    if (btn) btn.disabled = true;
+
+    const targetOrderId = m3ActiveOrder.id;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) btn.disabled = false;
+        if (!m3ActiveOrder || m3ActiveOrder.id !== targetOrderId) return;
+        m3ActiveOrder.uploads = res.uploads || { konsumen: [], perusahaan: [], agunan: [] };
+        if (res.driveFolderId) m3ActiveOrder.driveFolderId = res.driveFolderId;
+
+        const orig = (window.DN_ORDERS || []).find(x => x.id === targetOrderId);
+        if (orig) {
+          orig.uploads = JSON.parse(JSON.stringify(m3ActiveOrder.uploads));
+          if (res.driveFolderId) orig.driveFolderId = res.driveFolderId;
+        }
+
+        const drvFolderBtn = document.getElementById('m3-btn-open-drive-folder');
+        if (drvFolderBtn && res.driveFolderUrl) {
+          drvFolderBtn.href = res.driveFolderUrl;
+          drvFolderBtn.classList.remove('hidden');
+        }
+
+        if (statusEl) {
+          statusEl.textContent = res.syncedCount > 0
+            ? ('+' + res.syncedCount + ' file baru tersinkron')
+            : ('Tersinkron (' + (res.totalFiles || 0) + ' file)');
+        }
+        renderM3AttachedFiles();
+        renderMenu3();
+        if (!isSilent) showToast('Drive tersinkron: ' + (res.totalFiles || 0) + ' file ditemukan.', 'success');
+      })
+      .withFailureHandler(function(err) {
+        if (btn) btn.disabled = false;
+        if (statusEl) statusEl.textContent = 'Gagal sinkron';
+        if (!isSilent) showAppAlert('Gagal Sinkron Drive', err.message || 'Gagal membaca folder Drive.', 'error');
+      })
+      .syncAndGetOrderFilesMenu3GAS(window.DN_SESSION.token, targetOrderId);
   }
 
   function renderM3AkadDocsEditor() {
@@ -303,8 +377,9 @@
   }
 
   function addAkadDocInM3() {
+    if (!m3ActiveOrder) return;
     const inp = document.getElementById('m3-new-akad-doc');
-    if (!inp.value.trim()) return;
+    if (!inp || !inp.value.trim()) return;
     m3ActiveOrder.akadBroughtDocs.push({ id: 'AD-' + Date.now(), name: inp.value.trim(), status: 'di_mitra', updatedAt: new Date().toISOString().slice(0, 10), note: '' });
     inp.value = ''; renderM3AkadDocsEditor();
   }
@@ -322,13 +397,15 @@
   }
 
   function addNotaryStepInM3() {
+    if (!m3ActiveOrder) return;
     const inp = document.getElementById('m3-new-step-label');
-    if (!inp.value.trim()) return;
+    if (!inp || !inp.value.trim()) return;
     m3ActiveOrder.notaryProgress.steps.push({ id: 'ST-' + Date.now(), label: inp.value.trim(), done: false });
     inp.value = ''; renderM3StepsEditor();
   }
 
   function loadDefaultNotaryStepsM3() {
+    if (!m3ActiveOrder) return;
     const defaults = ['Cek Kesesuaian Sertifikat di BPN', 'Validasi Pajak PPh & BPHTB', 'Penomoran & Penjilidan Minuta Akta', 'Proses Balik Nama / Roya di BPN', 'Pemasangan Hak Tanggungan (HT-el)', 'Siap Serah Terima & Masuk Box Arsip'];
     const existing = new Set((m3ActiveOrder.notaryProgress.steps || []).map(s => s.label));
     defaults.forEach((lbl, i) => { if (!existing.has(lbl)) m3ActiveOrder.notaryProgress.steps.push({ id: 'ST-' + Date.now() + '-' + i, label: lbl, done: false }); });
@@ -336,7 +413,10 @@
   }
 
   function saveDokumenBoxM3() {
-    if (!m3ActiveOrder || !hasPermAction('canEdit')) return;
+    if (!m3ActiveOrder) return;
+    if (!hasPermAction('canEdit') && !hasPermAction('canManageBox')) {
+      return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin mengubah Dokumen atau Box Arsip.', 'error');
+    }
     const btn = document.getElementById('m3-btn-save');
     const fileInp = document.getElementById('m3-upload-file');
     const queuedFiles = Array.from(fileInp?.files || []);
@@ -399,8 +479,8 @@
     document.getElementById('pdf-modal-toolbar').classList.add('hidden');
 
     if (mode === 'serah_terima') {
-      const o = (window.DN_ORDERS || []).find(x => x.id === targetOrderId);
-      if (!o) return;
+      const o = (window.DN_ORDERS || []).find(x => String(x.id).trim() === String(targetOrderId).trim());
+      if (!o) return showAppAlert('Order Tidak Ditemukan', 'Data order untuk PDF tidak ditemukan.', 'error');
       document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — Tanda Terima Dokumen (' + o.id + ')';
       sheet.innerHTML = `
         ${getNotarisPdfHeaderHtml('TANDA TERIMA & SIRKULASI DOKUMEN — ' + o.id)}
@@ -408,6 +488,7 @@
           <div><strong>Konsumen:</strong> ${escapeHtml(o.konsumen || '-')}</div>
           <div><strong>Mitra:</strong> ${escapeHtml(o.kategoriNama || '-')} • <strong>SHGB:</strong> ${escapeHtml(o.noShgb || '-')}</div>
           <div><strong>Nomor Box Arsip:</strong> ${o.notaryProgress?.inBox ? escapeHtml(o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum Masuk Box'}</div>
+          <div><strong>Lampiran File Drive:</strong> ${getOrderFilesCountM3(o)} File</div>
         </div>
         <table class="w-full text-xs border-collapse border border-slate-300">
           <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Nama Dokumen</th><th class="p-2 border text-left">Posisi / Status</th><th class="p-2 border text-left">Catatan</th></tr></thead>
@@ -463,8 +544,6 @@
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
 
-  let m3PreviewBlobUrl = null;
-
   function renderM3AttachedFiles() {
     const box = document.getElementById('m3-attached-files-list');
     if (!box || !m3ActiveOrder) return;
@@ -477,22 +556,24 @@
         rows.push({ bucket: b, bucketLabel: labels[b], fileId: f.fileId || '', name: f.name || 'Dokumen', url: f.url || '', uploadedAt: f.uploadedAt || '' });
       });
     });
+    m3CurrentFiles = rows;
+
     if (!rows.length) {
-      box.innerHTML = '<div class="text-center py-3 text-slate-400 italic bg-white/70 dark:bg-slate-900/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">Belum ada file lampiran Drive untuk order ini.</div>';
+      box.innerHTML = '<div class="text-center py-3 text-slate-400 italic bg-white/70 dark:bg-slate-900/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">Belum ada file lampiran Drive untuk order ini. Klik <strong>Sinkronkan Drive</strong> jika file sudah ada di folder Drive.</div>';
       return;
     }
     const canView = hasPermAction('canView');
     const canDl = hasPermAction('canDownloadFile');
-    box.innerHTML = rows.map(r => `
+    box.innerHTML = rows.map((r, idx) => `
       <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(r.name)}</div>
           <div class="text-[10px] text-slate-500">${escapeHtml(r.bucketLabel)}${r.uploadedAt ? ' • ' + escapeHtml(r.uploadedAt) : ''}</div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-          ${r.fileId && canView ? `<button type="button" onclick="openFilePreviewM3('${escapeHtml(r.fileId)}', '${escapeHtml(r.name)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>` : ''}
-          ${r.fileId && canDl ? `<button type="button" onclick="downloadWatermarkedFileM3('${escapeHtml(r.fileId)}', '${escapeHtml(r.name)}', '${escapeHtml(m3ActiveOrder.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download Watermark</button>` : ''}
-          ${!r.fileId && r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold">Buka</a>` : ''}
+          ${r.fileId && canView ? `<button type="button" onclick="openFilePreviewM3(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>` : ''}
+          ${r.fileId && canDl ? `<button type="button" onclick="downloadWatermarkedFileM3(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download Watermark</button>` : ''}
+          ${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Drive</a>` : ''}
         </div>
       </div>
     `).join('');
@@ -516,15 +597,27 @@
       google.script.run
         .withSuccessHandler(function(res) {
           btn.disabled = false; btn.textContent = 'Upload ke Drive';
-          inp.value = '';
+          if (inp) inp.value = '';
           showToast(res.message, 'success');
-          loadInitialWorkspaceData(function() {
-            const updated = (window.DN_ORDERS || []).find(x => x.id === m3ActiveOrder.id);
-            if (updated) {
-              m3ActiveOrder.uploads = updated.uploads || {};
-              renderM3AttachedFiles();
+          if (res.uploads && m3ActiveOrder) {
+            m3ActiveOrder.uploads = res.uploads;
+            if (res.driveFolderId) m3ActiveOrder.driveFolderId = res.driveFolderId;
+            const orig = (window.DN_ORDERS || []).find(x => x.id === m3ActiveOrder.id);
+            if (orig) {
+              orig.uploads = JSON.parse(JSON.stringify(res.uploads));
+              if (res.driveFolderId) orig.driveFolderId = res.driveFolderId;
             }
-          });
+            renderM3AttachedFiles();
+            renderMenu3();
+          } else {
+            loadInitialWorkspaceData(function() {
+              const updated = (window.DN_ORDERS || []).find(x => x.id === m3ActiveOrder.id);
+              if (updated) {
+                m3ActiveOrder.uploads = updated.uploads || {};
+                renderM3AttachedFiles();
+              }
+            });
+          }
         })
         .withFailureHandler(function(err) {
           btn.disabled = false; btn.textContent = 'Upload ke Drive';
@@ -543,16 +636,22 @@
     closeModal('m3-file-preview-modal');
   }
 
-  function openFilePreviewM3(fileId, fileName) {
+  function openFilePreviewM3(fileIdxOrId, optFileName) {
     if (!hasPermAction('canView')) return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin melihat preview dokumen.', 'error');
+    const item = typeof fileIdxOrId === 'number' ? m3CurrentFiles[fileIdxOrId] : { fileId: fileIdxOrId, name: optFileName };
+    if (!item || !item.fileId) return showAppAlert('File Tidak Valid', 'ID file Google Drive tidak ditemukan.', 'error');
+
+    const fileId = item.fileId;
+    const fileName = item.name || 'Preview Dokumen';
     const orderId = m3ActiveOrder ? m3ActiveOrder.id : '';
-    document.getElementById('m3-preview-title').textContent = fileName || 'Preview Dokumen';
+
+    document.getElementById('m3-preview-title').textContent = fileName;
     document.getElementById('m3-preview-subtitle').textContent = 'Mengambil file dari Google Drive...';
     const body = document.getElementById('m3-preview-body');
     body.innerHTML = '<div class="text-xs text-slate-500 font-semibold py-10">Memuat pratinjau dokumen...</div>';
     const dlBtn = document.getElementById('m3-preview-download-btn');
     dlBtn.classList.toggle('hidden', !hasPermAction('canDownloadFile'));
-    dlBtn.onclick = function() { downloadWatermarkedFileM3(fileId, fileName, orderId); };
+    dlBtn.onclick = function() { downloadWatermarkedFileM3(fileIdxOrId, fileName, orderId); };
     const drvBtn = document.getElementById('m3-preview-drive-btn');
     drvBtn.href = 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
     document.getElementById('m3-file-preview-modal').classList.remove('hidden');
@@ -683,8 +782,15 @@
     });
   }
 
-  function downloadWatermarkedFileM3(fileId, fileName, orderId) {
+  function downloadWatermarkedFileM3(fileIdxOrId, optFileName, optOrderId) {
     if (!hasPermAction('canDownloadFile')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin mendownload dokumen.', 'error');
+    const item = typeof fileIdxOrId === 'number' ? m3CurrentFiles[fileIdxOrId] : { fileId: fileIdxOrId, name: optFileName };
+    if (!item || !item.fileId) return showAppAlert('File Tidak Valid', 'ID file Google Drive tidak ditemukan.', 'error');
+
+    const fileId = item.fileId;
+    const fileName = item.name || 'Dokumen';
+    const orderId = optOrderId || (m3ActiveOrder ? m3ActiveOrder.id : '');
+
     showToast('Menyiapkan dokumen ber-watermark...', 'info');
     google.script.run
       .withSuccessHandler(async function(res) {
