@@ -2,6 +2,9 @@
 // FILE: 9_Developer.gs (VERSI FINAL UPGRADE LENGKAP)
 // =====================================================================
 // =====================================================================
+// FILE: 9_Developer.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 3 (TAHAP 1 - UPGRADE A+) : 9_Developer.gs
 // FUNGSI                        : Kontrol Masa Aktif, Pantau Memori Drive,
 //                                 Notifikasi Email Perubahan Akun, & Dummy
@@ -22,6 +25,22 @@ function getDeveloperDashboard(token) {
   const rows = sheet.getDataRange().getValues();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+
+  const staffByParent = {};
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[0]) && String(r[0]) !== String(r[5])) {
+      const pId = String(r[5]);
+      if (!staffByParent[pId]) staffByParent[pId] = [];
+      staffByParent[pId].push({
+        staffId: String(r[0]),
+        nama: String(r[1]),
+        username: String(r[2]),
+        status: String(r[12]),
+        email: String(r[20] || '')
+      });
+    }
+  }
 
   const tenants = [];
   let totalUsedBytesAll = 0;
@@ -69,14 +88,16 @@ function getDeveloperDashboard(token) {
       usedLabel: formatUkuranMemori(usedBytes),
       quotaLimitMb: quotaLimitMb,
       quotaLabel: quotaLimitMb >= 1024 ? (quotaLimitMb / 1024).toFixed(2) + ' GB' : quotaLimitMb + ' MB',
-      usagePct: quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0
+      usagePct: quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0,
+      staffList: staffByParent[String(r[0])] || []
     });
   }
 
   return {
     totalTenants: Number(tenants.length) || 0,
     totalUsedLabel: String(formatUkuranMemori(totalUsedBytesAll) || '0 B'),
-    devEmail: String(getScriptProp('DN_SMART_DEV_EMAIL') || ''),
+    devUsername: String(getScriptProp('DN_SMART_DEV_USER') || session.username || ''),
+    devEmail: String(getScriptProp('DN_SMART_DEV_EMAIL') || 'ardinaka.digital@gmail.com'),
     tenants: tenants
   };
 }
@@ -289,46 +310,161 @@ function updateDeveloperPasswordGAS(token, payload) {
   }
 
   const oldPassword = String(payload.oldPassword || '');
+  const newUsername = String(payload.newUsername || '').trim().toLowerCase();
   const newPassword = String(payload.newPassword || '');
   const devEmail = String(payload.email || '').trim();
+  const extraEmails = String(payload.extraEmails || '').trim();
   const sendEmail = Boolean(payload.sendEmail);
 
   if (!oldPassword) throw new Error('Kata sandi lama Developer wajib diisi.');
-  if (newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
+  if (newPassword && newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
 
   const currentHash = getScriptProp('DN_SMART_DEV_PASS_HASH') || '';
   if (hashPassword(oldPassword) !== currentHash) {
     throw new Error('Kata sandi lama Developer tidak sesuai.');
   }
 
-  setScriptProp('DN_SMART_DEV_PASS_HASH', hashPassword(newPassword));
+  const finalUser = newUsername || String(getScriptProp('DN_SMART_DEV_USER') || session.username);
+  if (newUsername) setScriptProp('DN_SMART_DEV_USER', finalUser);
+  if (newPassword) setScriptProp('DN_SMART_DEV_PASS_HASH', hashPassword(newPassword));
   if (devEmail) setScriptProp('DN_SMART_DEV_EMAIL', devEmail);
 
+  session.username = finalUser;
+  CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(session), 21600);
+
   let emailSent = false;
-  const targetEmail = devEmail || getScriptProp('DN_SMART_DEV_EMAIL') || '';
-  if (sendEmail && targetEmail && typeof sendNotarisNotificationEmail === 'function') {
-    sendNotarisNotificationEmail(
-      targetEmail,
-      'Konfirmasi Update Password Developer — DN Smart',
-      'KEAMANAN AKUN DEVELOPER',
-      'Kata Sandi Developer Berhasil Diperbarui',
-      'Halo <strong>Developer</strong>,<br/>Kata sandi akses panel kontrol <strong>DN Smart</strong> baru saja diperbarui:',
-      [
-        { label: 'Username Developer', value: String(getScriptProp('DN_SMART_DEV_USER') || session.username) },
-        { label: 'Kata Sandi Baru', value: newPassword },
-        { label: 'Waktu Perubahan', value: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm') }
-      ]
-    );
+  const recipients = [devEmail || getScriptProp('DN_SMART_DEV_EMAIL') || 'ardinaka.digital@gmail.com']
+    .concat(extraEmails.split(/[,;\s]+/))
+    .map(x => String(x || '').trim())
+    .filter((x, idx, arr) => x && x.indexOf('@') > 0 && arr.indexOf(x) === idx);
+
+  if (sendEmail && recipients.length && typeof sendNotarisNotificationEmail === 'function') {
+    recipients.forEach(rcp => {
+      sendNotarisNotificationEmail(
+        rcp,
+        'Konfirmasi Update Akun & Password Developer — DN Smart (Ardinaka Digital)',
+        'KEAMANAN AKUN DEVELOPER',
+        'Akun Developer DN Smart Diperbarui',
+        'Halo <strong>Ardinaka Digital / Developer</strong>,<br/>Informasi akun akses panel kontrol <strong>DN Smart</strong> baru saja diperbarui:',
+        [
+          { label: 'Username Developer', value: finalUser },
+          { label: 'Kata Sandi Baru', value: newPassword ? newPassword : '(Tetap menggunakan sandi lama)' },
+          { label: 'Email Utama Developer', value: devEmail || getScriptProp('DN_SMART_DEV_EMAIL') || '-' },
+          { label: 'Waktu Perubahan', value: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm') }
+        ]
+      );
+    });
     emailSent = true;
   }
 
   return {
     success: true,
+    devUsername: finalUser,
+    devEmail: devEmail || getScriptProp('DN_SMART_DEV_EMAIL') || 'ardinaka.digital@gmail.com',
     emailSent: emailSent,
     message: emailSent
-      ? 'Password Developer diperbarui & notifikasi terkirim ke ' + targetEmail + '.'
-      : 'Password Developer berhasil diperbarui.'
+      ? 'Akun Developer diperbarui & notifikasi terkirim ke: ' + recipients.join(', ')
+      : 'Akun Developer berhasil diperbarui.'
   };
+}
+
+function permanentDeleteDriveItemGAS(itemId) {
+  if (!itemId) return { permanent: true };
+  try {
+    if (typeof Drive !== 'undefined' && Drive.Files) {
+      if (typeof Drive.Files.remove === 'function') {
+        Drive.Files.remove(String(itemId));
+        return { permanent: true };
+      }
+      if (typeof Drive.Files.delete === 'function') {
+        Drive.Files.delete(String(itemId));
+        return { permanent: true };
+      }
+    }
+  } catch (e) {}
+
+  try {
+    DriveApp.getFolderById(String(itemId)).setTrashed(true);
+    return { permanent: false };
+  } catch (e1) {
+    try {
+      DriveApp.getFileById(String(itemId)).setTrashed(true);
+      return { permanent: false };
+    } catch (e2) {
+      return { permanent: false };
+    }
+  }
+}
+
+/**
+ * Hapus FULL PERMANEN Akun Notaris (+ Karyawan & Drive) atau Akun Karyawan dengan Sandi 847847
+ */
+function permanentDeleteAccountByDevGAS(token, payload) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') {
+    throw new Error('Akses ditolak. Hanya untuk akun Developer.');
+  }
+  if (String(payload.securityPin || '').trim() !== '847847') {
+    throw new Error('Sandi keamanan salah! Masukkan kode 847847 untuk menghapus permanen.');
+  }
+
+  const targetType = String(payload.targetType || '').toUpperCase();
+  const targetId = String(payload.targetId || '').trim();
+  if (!targetId) throw new Error('ID akun tidak valid.');
+
+  return runWithLock(function() {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+    const rows = sheet.getDataRange().getValues();
+
+    if (targetType === 'STAFF') {
+      let deletedName = '';
+      for (let i = rows.length - 1; i >= 1; i--) {
+        if (String(rows[i][0]) === targetId && String(rows[i][0]) !== String(rows[i][5])) {
+          deletedName = String(rows[i][1]);
+          sheet.deleteRow(i + 1);
+          break;
+        }
+      }
+      if (!deletedName) throw new Error('Akun karyawan tidak ditemukan.');
+      return { success: true, message: 'Akun karyawan "' + deletedName + '" berhasil dihapus FULL PERMANEN.' };
+    }
+
+    let ownerName = '';
+    let rootFolderId = '';
+    let dbIds = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === targetId && String(rows[i][0]) === String(rows[i][5])) {
+        ownerName = String(rows[i][1]);
+        rootFolderId = String(rows[i][6] || '');
+        dbIds = [rows[i][7], rows[i][8], rows[i][9]].map(x => String(x || '')).filter(Boolean);
+        break;
+      }
+    }
+    if (!ownerName) throw new Error('Akun Notaris tidak ditemukan.');
+
+    let drivePermanent = true;
+    if (rootFolderId) {
+      const resDrv = permanentDeleteDriveItemGAS(rootFolderId);
+      if (!resDrv.permanent) drivePermanent = false;
+    }
+    dbIds.forEach(id => { permanentDeleteDriveItemGAS(id); });
+
+    let removedRows = 0;
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0]) === targetId || String(rows[i][5]) === targetId) {
+        sheet.deleteRow(i + 1);
+        removedRows++;
+      }
+    }
+
+    return {
+      success: true,
+      drivePermanent: drivePermanent,
+      message: 'Akun Notaris "' + ownerName + '" beserta ' + Math.max(0, removedRows - 1) + ' akun karyawan terkait telah dihapus PERMANEN.' +
+        (drivePermanent ? ' (Folder Drive dihapus permanen tanpa masuk Sampah).' : ' (Aktifkan Services -> Drive API di Apps Script agar folder Drive juga terhapus permanen tanpa masuk Sampah).')
+    };
+  });
 }
 
 /**

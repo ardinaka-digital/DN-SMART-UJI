@@ -2,6 +2,9 @@
 // FILE: 1_Input_Order.gs (VERSI FINAL UPGRADE LENGKAP)
 // =====================================================================
 // =====================================================================
+// FILE: 1_Input_Order.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 2 (TAHAP 2 - UPGRADE C) : 1_Input_Order.gs
 // FUNGSI                       : Menu 1 (Orders, Pending, Order_Files,
 //                                Upload Drive) + Validasi RBAC & Log Staf
@@ -140,7 +143,8 @@ function getInitialWorkspaceData(token) {
   for (let i = 1; i < fileRows.length; i++) {
     const r = fileRows[i];
     const targetId = String(r[1]);
-    const bucket = String(r[2]) || 'konsumen';
+    let bucket = String(r[2] || 'konsumen').trim().toLowerCase();
+    if (!['konsumen', 'perusahaan', 'agunan'].includes(bucket)) bucket = 'konsumen';
     const fileObj = {
       fileId: String(r[0]),
       bucket: bucket,
@@ -192,7 +196,12 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
     subFolders[bucket] = it.hasNext() ? it.next() : targetFolder.createFolder(subNames[bucket]);
   });
 
-  const sFiles = detailSS.getSheetByName('Order_Files');
+  let sFiles = detailSS.getSheetByName('Order_Files');
+  if (!sFiles) {
+    sFiles = detailSS.insertSheet('Order_Files');
+    sFiles.getRange(1, 1, 1, 6).setValues([['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at']]);
+    sFiles.setFrozenRows(1);
+  }
   const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
 
   filesList.forEach(f => {

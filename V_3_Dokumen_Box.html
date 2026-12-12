@@ -2,6 +2,9 @@
      FILE: V_3_Dokumen_Box.html (VERSI FINAL UPGRADE LENGKAP)
      ===================================================================== -->
 <!-- =====================================================================
+     FILE: V_3_Dokumen_Box.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 2 (TAHAP 4 - UPGRADE C) : V_3_Dokumen_Box.html
      FUNGSI                       : Menu 3 - Sirkulasi Dokumen Akad,
                                     Langkah Kantor, Box Arsip, RBAC, &
@@ -335,23 +338,63 @@
   function saveDokumenBoxM3() {
     if (!m3ActiveOrder || !hasPermAction('canEdit')) return;
     const btn = document.getElementById('m3-btn-save');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
-    const payload = {
-      orderId: m3ActiveOrder.id,
-      inBox: document.getElementById('m3-inp-inbox').checked,
-      boxNumber: document.getElementById('m3-inp-box-number').value.trim(),
-      akadBroughtDocs: m3ActiveOrder.akadBroughtDocs || [],
-      steps: m3ActiveOrder.notaryProgress.steps || []
+    const fileInp = document.getElementById('m3-upload-file');
+    const queuedFiles = Array.from(fileInp?.files || []);
+
+    const doSaveBox = function() {
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      const payload = {
+        orderId: m3ActiveOrder.id,
+        inBox: document.getElementById('m3-inp-inbox').checked,
+        boxNumber: document.getElementById('m3-inp-box-number').value.trim(),
+        akadBroughtDocs: m3ActiveOrder.akadBroughtDocs || [],
+        steps: m3ActiveOrder.notaryProgress.steps || []
+      };
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box';
+          closeModal('m3-dokumen-box-modal');
+          showToast(res.message, 'success');
+          loadInitialWorkspaceData();
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box';
+          showAppAlert('Gagal Menyimpan', err.message || 'Gagal menyimpan Dokumen & Box.', 'error');
+        })
+        .saveDokumenBoxMenu3GAS(window.DN_SESSION.token, payload);
     };
-    google.script.run
-      .withSuccessHandler(function(res) { btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box'; closeModal('m3-dokumen-box-modal'); showToast(res.message, 'success'); loadInitialWorkspaceData(); })
-      .withFailureHandler(function(err) { btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box'; showToast(err.message || 'Gagal menyimpan.', 'error'); })
-      .saveDokumenBoxMenu3GAS(window.DN_SESSION.token, payload);
+
+    if (queuedFiles.length > 0 && hasPermAction('canUploadFile')) {
+      btn.disabled = true; btn.textContent = 'Mengupload File...';
+      const bucket = document.getElementById('m3-upload-bucket')?.value || 'konsumen';
+      Promise.all(queuedFiles.map(file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => resolve({ bucket: bucket, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, base64: ev.target.result.split(',')[1] });
+        reader.onerror = () => reject(new Error('Gagal membaca file ' + file.name));
+        reader.readAsDataURL(file);
+      }))).then(filesPayload => {
+        google.script.run
+          .withSuccessHandler(function() {
+            if (fileInp) fileInp.value = '';
+            doSaveBox();
+          })
+          .withFailureHandler(function(err) {
+            btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box';
+            showAppAlert('Gagal Upload Lampiran', err.message || 'Gagal mengupload file ke Drive.', 'error');
+          })
+          .uploadOrderFilesMenu3GAS(window.DN_SESSION.token, m3ActiveOrder.id, bucket, filesPayload);
+      }).catch(err => {
+        btn.disabled = false; btn.textContent = 'Simpan Dokumen & Box';
+        showAppAlert('Gagal Membaca File', err.message, 'error');
+      });
+    } else {
+      doSaveBox();
+    }
   }
 
   // PDF MENU 3 BERLOGO KANTOR NOTARIS/PPAT
   function openMenu3PdfModal(mode, targetOrderId) {
-    if (!hasPermAction('canPrintPdf')) return showToast('Akun Anda tidak memiliki izin cetak PDF.', 'error');
+    if (!hasPermAction('canPrintPdf')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin cetak PDF.', 'error');
     const sheet = document.getElementById('printable-quotation-sheet');
     document.getElementById('pdf-modal-toolbar').classList.add('hidden');
 
@@ -362,42 +405,59 @@
       sheet.innerHTML = `
         ${getNotarisPdfHeaderHtml('TANDA TERIMA & SIRKULASI DOKUMEN — ' + o.id)}
         <div class="text-xs space-y-1">
-          <div><strong>Konsumen:</strong> ${escapeHtml(o.konsumen)}</div>
+          <div><strong>Konsumen:</strong> ${escapeHtml(o.konsumen || '-')}</div>
           <div><strong>Mitra:</strong> ${escapeHtml(o.kategoriNama || '-')} • <strong>SHGB:</strong> ${escapeHtml(o.noShgb || '-')}</div>
           <div><strong>Nomor Box Arsip:</strong> ${o.notaryProgress?.inBox ? escapeHtml(o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum Masuk Box'}</div>
         </div>
         <table class="w-full text-xs border-collapse border border-slate-300">
           <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Nama Dokumen</th><th class="p-2 border text-left">Posisi / Status</th><th class="p-2 border text-left">Catatan</th></tr></thead>
-          <tbody>${(o.akadBroughtDocs || []).map(d => `<tr><td class="p-2 border font-semibold">${escapeHtml(d.name)}</td><td class="p-2 border">${escapeHtml(d.status)}</td><td class="p-2 border">${escapeHtml(d.note || '-')}</td></tr>`).join('')}</tbody>
+          <tbody>${(o.akadBroughtDocs || []).length ? (o.akadBroughtDocs || []).map(d => `<tr><td class="p-2 border font-semibold">${escapeHtml(d.name || '-')}</td><td class="p-2 border">${escapeHtml(d.status || '-')}</td><td class="p-2 border">${escapeHtml(d.note || '-')}</td></tr>`).join('') : '<tr><td colspan="3" class="p-3 border text-center text-slate-400">Belum ada dokumen akad.</td></tr>'}</tbody>
         </table>
       `;
       window.DN_ACTIVE_PDF_FN = function() {
-        const { jsPDF } = window.jspdf;
-        const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
-        const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
-        const startY = drawNotarisPdfHeader(doc, 'TANDA TERIMA DOKUMEN (' + o.id + ')');
-        doc.setFontSize(10); doc.text('Konsumen: ' + o.konsumen + ' | SHGB: ' + (o.noShgb || '-'), 14, startY + 2);
-        doc.autoTable({ startY: startY + 7, head: [['Nama Dokumen', 'Status', 'Catatan']], body: (o.akadBroughtDocs || []).map(d => [d.name, d.status, d.note || '-']) });
-        doc.save('Tanda_Terima_' + o.id + '.pdf');
+        try {
+          const { jsPDF } = window.jspdf;
+          const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
+          const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
+          const startY = drawNotarisPdfHeader(doc, 'TANDA TERIMA DOKUMEN (' + o.id + ')');
+          doc.setFontSize(10); doc.text('Konsumen: ' + (o.konsumen || '-') + ' | SHGB: ' + (o.noShgb || '-'), 14, startY + 2);
+          const rows = (o.akadBroughtDocs || []).map(d => [String(d.name || '-'), String(d.status || '-'), String(d.note || '-')]);
+          doc.autoTable({ startY: startY + 7, head: [['Nama Dokumen', 'Status', 'Catatan']], body: rows.length ? rows : [['-', 'Belum ada dokumen', '-']] });
+          doc.save('Tanda_Terima_' + String(o.id || 'Order') + '.pdf');
+        } catch (err) {
+          showAppAlert('Gagal Cetak PDF', err.message || 'Terjadi kesalahan saat membuat PDF.', 'error');
+        }
       };
     } else {
-      const list = getFilteredOrdersM3();
+      const allFiltered = getFilteredOrdersM3();
+      const list = mode === 'box' ? allFiltered.filter(o => o.notaryProgress?.inBox) : allFiltered;
+      const finalList = list.length ? list : allFiltered;
       const title = mode === 'box' ? 'DAFTAR ARSIP BOX FISIK KANTOR' : 'LAPORAN SIRKULASI DOKUMEN AKAD';
       document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — ' + title;
       sheet.innerHTML = `
-        ${getNotarisPdfHeaderHtml(title + ' (' + list.length + ' Order)')}
+        ${getNotarisPdfHeaderHtml(title + ' (' + finalList.length + ' Order)')}
         <table class="w-full text-[11px] border-collapse border border-slate-300">
           <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Order</th><th class="p-2 border text-left">Konsumen</th><th class="p-2 border text-left">Status Box</th><th class="p-2 border text-left">Dokumen Akad</th></tr></thead>
-          <tbody>${list.map(o => `<tr><td class="p-2 border font-bold">${escapeHtml(o.id)}</td><td class="p-2 border">${escapeHtml(o.konsumen)}</td><td class="p-2 border">${o.notaryProgress?.inBox ? escapeHtml(o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum'}</td><td class="p-2 border">${(o.akadBroughtDocs || []).map(d => escapeHtml(d.name) + ' [' + d.status + ']').join(', ')}</td></tr>`).join('')}</tbody>
+          <tbody>${finalList.length ? finalList.map(o => `<tr><td class="p-2 border font-bold">${escapeHtml(o.id || '-')}</td><td class="p-2 border">${escapeHtml(o.konsumen || '-')}</td><td class="p-2 border">${o.notaryProgress?.inBox ? escapeHtml(o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum'}</td><td class="p-2 border">${(o.akadBroughtDocs || []).map(d => escapeHtml(d.name || '-') + ' [' + escapeHtml(d.status || '-') + ']').join(', ') || '-'}</td></tr>`).join('') : '<tr><td colspan="4" class="p-3 border text-center text-slate-400">Tidak ada data.</td></tr>'}</tbody>
         </table>
       `;
       window.DN_ACTIVE_PDF_FN = function() {
-        const { jsPDF } = window.jspdf;
-        const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
-        const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
-        const startY = drawNotarisPdfHeader(doc, title);
-        doc.autoTable({ startY: startY, head: [['Order', 'Konsumen', 'Box Arsip', 'Dokumen Akad']], body: list.map(o => [o.id, o.konsumen, o.notaryProgress?.inBox ? (o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum', (o.akadBroughtDocs || []).map(d => d.name + ' (' + d.status + ')').join(', ')]) });
-        doc.save('Laporan_Menu3_' + mode + '.pdf');
+        try {
+          const { jsPDF } = window.jspdf;
+          const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
+          const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
+          const startY = drawNotarisPdfHeader(doc, title);
+          const rows = finalList.map(o => [
+            String(o.id || '-'),
+            String(o.konsumen || '-'),
+            o.notaryProgress?.inBox ? String(o.notaryProgress?.boxNumber || 'TERARSIP') : 'Belum',
+            (o.akadBroughtDocs || []).map(d => String(d.name || '-') + ' (' + String(d.status || '-') + ')').join(', ') || '-'
+          ]);
+          doc.autoTable({ startY: startY, head: [['Order', 'Konsumen', 'Box Arsip', 'Dokumen Akad']], body: rows.length ? rows : [['-', '-', '-', 'Tidak ada data']] });
+          doc.save('Laporan_Menu3_' + mode + '.pdf');
+        } catch (err) {
+          showAppAlert('Gagal Cetak PDF', err.message || 'Terjadi kesalahan saat membuat PDF.', 'error');
+        }
       };
     }
     document.getElementById('quotation-modal').classList.remove('hidden');
@@ -458,8 +518,13 @@
           btn.disabled = false; btn.textContent = 'Upload ke Drive';
           inp.value = '';
           showToast(res.message, 'success');
-          loadInitialWorkspaceData();
-          closeModal('m3-dokumen-box-modal');
+          loadInitialWorkspaceData(function() {
+            const updated = (window.DN_ORDERS || []).find(x => x.id === m3ActiveOrder.id);
+            if (updated) {
+              m3ActiveOrder.uploads = updated.uploads || {};
+              renderM3AttachedFiles();
+            }
+          });
         })
         .withFailureHandler(function(err) {
           btn.disabled = false; btn.textContent = 'Upload ke Drive';

@@ -5,6 +5,9 @@
      FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
      ===================================================================== -->
 <!-- =====================================================================
+     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 5 (TAHAP 1) : V_9_Developer.html
      FUNGSI           : Dashboard Kontrol Developer (Masa Aktif & Kuota)
      ===================================================================== -->
@@ -14,16 +17,18 @@
     <!-- Header Developer -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase">Developer Mode</span>
-          <h2 class="text-lg font-extrabold text-white">Kontrol Masa Aktif &amp; Penyimpanan Notaris</h2>
+          <span id="dev-active-username" class="px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-amber-300 text-[11px] font-bold">User: -</span>
+          <span id="dev-active-email" class="px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-emerald-300 text-[11px] font-bold">Email: Ardinaka Digital</span>
         </div>
-        <p class="text-xs text-slate-400 mt-1">Pantau sisa masa aktif, pemakaian memori Drive (MB/GB), dan atur batas kuota tiap akun Notaris.</p>
+        <h2 class="text-lg font-extrabold text-white mt-1.5">Kontrol Masa Aktif, Akun &amp; Penyimpanan Notaris</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Pantau sisa masa aktif, pemakaian memori Drive (MB/GB), akun karyawan, serta hapus permanen.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="openDevPasswordModal()"
           class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl transition">
-          Ganti Password Dev
+          Update User &amp; Password Dev
         </button>
         <button type="button" onclick="loadDeveloperDashboard()"
           class="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition">
@@ -71,37 +76,72 @@
   </div>
 </div>
 
-<!-- Modal Ganti Password Developer -->
+<!-- Modal Update User & Password Developer -->
 <div id="dev-password-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
   <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-    <h3 class="text-base font-extrabold text-white">Update Password Developer</h3>
+    <h3 class="text-base font-extrabold text-white">Update User &amp; Password Developer</h3>
     <div class="space-y-3 text-xs">
       <div>
-        <label class="block font-bold text-slate-300 mb-1">Password Lama Developer *</label>
+        <label class="block font-bold text-slate-300 mb-1">Username Developer Baru *</label>
+        <input type="text" id="dev-pwd-username" placeholder="Username Developer" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Password Lama Developer (Wajib Verifikasi) *</label>
         <input type="password" id="dev-pwd-old" placeholder="Masukkan sandi saat ini" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
       </div>
-      <div>
-        <label class="block font-bold text-slate-300 mb-1">Password Baru (Min. 6 karakter) *</label>
-        <input type="password" id="dev-pwd-new" minlength="6" placeholder="Min. 6 karakter" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Password Baru <span class="text-slate-400 font-normal">(Opsional)</span></label>
+          <input type="password" id="dev-pwd-new" minlength="6" placeholder="Min. 6 karakter" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Ulangi Password Baru</label>
+          <input type="password" id="dev-pwd-confirm" minlength="6" placeholder="Ketik ulang" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
       </div>
       <div>
-        <label class="block font-bold text-slate-300 mb-1">Ulangi Password Baru *</label>
-        <input type="password" id="dev-pwd-confirm" minlength="6" placeholder="Ketik ulang sandi baru" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        <label class="block font-bold text-slate-300 mb-1">Email Utama Developer (Ardinaka Digital)</label>
+        <input type="email" id="dev-pwd-email" placeholder="ardinaka.digital@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
       </div>
       <div>
-        <label class="block font-bold text-slate-300 mb-1">Email Notifikasi Developer</label>
-        <input type="email" id="dev-pwd-email" placeholder="developer@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        <label class="block font-bold text-slate-300 mb-1">Email Tambahan (Opsional, pisah koma)</label>
+        <input type="text" id="dev-pwd-extra-emails" placeholder="email1@gmail.com, email2@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
       </div>
       <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer font-semibold text-slate-200">
         <input type="checkbox" id="dev-pwd-send-email" checked class="w-4 h-4 accent-amber-400" />
-        <span>Kirim notifikasi password ke email</span>
+        <span>Kirim notifikasi perubahan ke email</span>
       </label>
     </div>
     <div class="flex justify-end gap-2 pt-2">
       <button type="button" onclick="document.getElementById('dev-password-modal').classList.add('hidden')"
         class="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl">Batal</button>
       <button type="button" id="dev-pwd-save-btn" onclick="saveDeveloperPassword()"
-        class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl">Simpan Password</button>
+        class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Review Besar Hapus Full Permanen (Sandi 847847) -->
+<div id="dev-perm-delete-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-slate-900 border-2 border-rose-600 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+    <div class="text-center space-y-2 border-b border-slate-800 pb-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-600/20 border border-rose-500/40 text-rose-400 flex items-center justify-center text-2xl font-extrabold">!</div>
+      <h3 class="text-lg sm:text-xl font-extrabold text-rose-400 uppercase tracking-wide">APAKAH ANDA AKAN MENGHAPUS AKUN INI?</h3>
+      <p class="text-xs text-slate-300">Tindakan ini bersifat <strong class="text-white">FULL PERMANEN</strong> (tidak masuk folder Sampah dan tidak dapat dikembalikan).</p>
+    </div>
+    <div id="dev-del-review-box" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 space-y-1.5"></div>
+    <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-center space-y-2">
+      <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Sandi Keamanan Hapus Permanen</div>
+      <div class="text-2xl font-extrabold tracking-[0.25em] text-amber-400 select-all">847847</div>
+      <input type="text" id="dev-del-pin" placeholder="Ketik sandi 847847 untuk konfirmasi..." class="w-full px-3 py-2.5 bg-slate-900 border border-amber-500/50 rounded-xl text-center text-sm font-extrabold text-white tracking-widest outline-none" />
+    </div>
+    <input type="hidden" id="dev-del-type" />
+    <input type="hidden" id="dev-del-id" />
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="document.getElementById('dev-perm-delete-modal').classList.add('hidden')"
+        class="px-4 py-2.5 bg-slate-800 text-slate-200 text-xs font-bold rounded-xl">Batal</button>
+      <button type="button" id="dev-del-confirm-btn" onclick="executeDevPermanentDelete()"
+        class="px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold rounded-xl shadow-lg">Hapus Full Permanen</button>
     </div>
   </div>
 </div>
@@ -162,7 +202,8 @@
 </div>
 
 <script>
-  let devCachedEmail = '';
+  let devCachedUsername = '';
+  let devCachedEmail = 'ardinaka.digital@gmail.com';
   let devTenantsCache = [];
 
   function loadDeveloperDashboard() {
@@ -176,8 +217,11 @@
           tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-400">Gagal memuat data Developer (respons kosong). Silakan Refresh Data.</td></tr>';
           return;
         }
-        devCachedEmail = data.devEmail || '';
+        devCachedUsername = data.devUsername || window.DN_SESSION.username || '';
+        devCachedEmail = data.devEmail || 'ardinaka.digital@gmail.com';
         devTenantsCache = data.tenants || [];
+        document.getElementById('dev-active-username').textContent = 'User: @' + devCachedUsername;
+        document.getElementById('dev-active-email').textContent = 'Email: ' + devCachedEmail;
         document.getElementById('dev-total-tenants').textContent = (data.totalTenants || 0) + ' Kantor';
         document.getElementById('dev-total-storage').textContent = data.totalUsedLabel || '0 MB';
 
@@ -193,33 +237,47 @@
               ? '<span class="px-2 py-0.5 rounded bg-amber-900 text-amber-200 font-bold">Sisa ' + t.sisaHari + ' hari</span>'
               : '<span class="px-2 py-0.5 rounded bg-emerald-900 text-emerald-200 font-bold">Sisa ' + t.sisaHari + ' hari</span>';
 
+          const staffHtml = (t.staffList || []).length
+            ? '<div class="mt-2 pt-2 border-t border-slate-800 space-y-1">' +
+              '<div class="text-[10px] font-bold text-slate-400 uppercase">Karyawan (' + t.staffList.length + '):</div>' +
+              t.staffList.map(st => `
+                <div class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-slate-800 text-[11px]">
+                  <span class="text-slate-200 truncate">${escapeHtml(st.nama)} <span class="text-slate-400">(@${escapeHtml(st.username)})</span></span>
+                  <button type="button" onclick="openDevPermDeleteModal('STAFF', '${escapeHtml(st.staffId)}', '${escapeHtml(t.notarisId)}')" class="px-2 py-0.5 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold shrink-0">Hapus Permanen</button>
+                </div>
+              `).join('') + '</div>'
+            : '';
+
           return `
-            <tr class="hover:bg-slate-800/60">
+            <tr class="hover:bg-slate-800/60 align-top">
               <td class="py-3.5 px-4">
-                <div class="font-extrabold text-white">${t.namaNotaris}</div>
-                <div class="text-[11px] text-slate-400">${t.notarisId} • @${t.username}</div>
+                <div class="font-extrabold text-white">${escapeHtml(t.namaNotaris)}</div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(t.notarisId)} • @${escapeHtml(t.username)}</div>
+                ${staffHtml}
               </td>
               <td class="py-3.5 px-4 space-y-1">
-                <div class="font-bold text-slate-200">s/d ${t.expiredAt || '-'}</div>
+                <div class="font-bold text-slate-200">s/d ${escapeHtml(t.expiredAt || '-')}</div>
                 <div>${sisaBadge}</div>
               </td>
               <td class="py-3.5 px-4 min-w-[200px]">
                 <div class="flex justify-between text-[11px] font-bold mb-1">
-                  <span class="text-amber-300">${t.usedLabel}</span>
-                  <span class="text-slate-400">Batas: ${t.quotaLabel} (${t.usagePct}%)</span>
+                  <span class="text-amber-300">${escapeHtml(t.usedLabel)}</span>
+                  <span class="text-slate-400">Batas: ${escapeHtml(t.quotaLabel)} (${t.usagePct}%)</span>
                 </div>
                 <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                   <div class="h-full ${t.usagePct >= 90 ? 'bg-rose-500' : 'bg-blue-500'}" style="width: ${t.usagePct}%"></div>
                 </div>
               </td>
               <td class="py-3.5 px-4">
-                <span class="px-2.5 py-1 rounded-lg font-extrabold text-[10px] ${t.status === 'AKTIF' ? 'bg-emerald-600 text-white' : 'bg-rose-700 text-white'}">${t.status}</span>
+                <span class="px-2.5 py-1 rounded-lg font-extrabold text-[10px] ${t.status === 'AKTIF' ? 'bg-emerald-600 text-white' : 'bg-rose-700 text-white'}">${escapeHtml(t.status)}</span>
               </td>
-              <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                <button type="button" onclick="openDevEditById('${t.notarisId}')"
-                  class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg">Atur</button>
-                <button type="button" onclick="openNotarisPwdModalById('${t.notarisId}')"
-                  class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg">Password</button>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                <button type="button" onclick="openDevEditById('${escapeHtml(t.notarisId)}')"
+                  class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg">Atur</button>
+                <button type="button" onclick="openNotarisPwdModalById('${escapeHtml(t.notarisId)}')"
+                  class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg">Password</button>
+                <button type="button" onclick="openDevPermDeleteModal('NOTARIS', '${escapeHtml(t.notarisId)}', '${escapeHtml(t.notarisId)}')"
+                  class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg">Hapus Permanen</button>
               </td>
             </tr>
           `;
@@ -272,45 +330,113 @@
   }
 
   function openDevPasswordModal() {
+    document.getElementById('dev-pwd-username').value = devCachedUsername || '';
     document.getElementById('dev-pwd-old').value = '';
     document.getElementById('dev-pwd-new').value = '';
     document.getElementById('dev-pwd-confirm').value = '';
-    document.getElementById('dev-pwd-email').value = devCachedEmail || '';
+    document.getElementById('dev-pwd-email').value = devCachedEmail || 'ardinaka.digital@gmail.com';
+    document.getElementById('dev-pwd-extra-emails').value = '';
     document.getElementById('dev-pwd-send-email').checked = true;
     document.getElementById('dev-password-modal').classList.remove('hidden');
   }
 
   function saveDeveloperPassword() {
+    const newUsername = document.getElementById('dev-pwd-username').value.trim();
     const oldPassword = document.getElementById('dev-pwd-old').value;
     const newPassword = document.getElementById('dev-pwd-new').value;
     const confPassword = document.getElementById('dev-pwd-confirm').value;
     const email = document.getElementById('dev-pwd-email').value.trim();
+    const extraEmails = document.getElementById('dev-pwd-extra-emails').value.trim();
     const sendEmail = document.getElementById('dev-pwd-send-email').checked;
 
-    if (!oldPassword) return showAppAlert('Validasi', 'Password lama Developer wajib diisi.', 'error');
-    if (newPassword.length < 6) return showAppAlert('Validasi', 'Password baru minimal 6 karakter.', 'error');
-    if (newPassword !== confPassword) return showAppAlert('Validasi', 'Konfirmasi password baru tidak cocok.', 'error');
-    if (sendEmail && !email) return showAppAlert('Validasi', 'Isi alamat email tujuan jika centang kirim email aktif.', 'error');
+    if (!newUsername) return showAppAlert('Validasi', 'Username Developer tidak boleh kosong.', 'error');
+    if (!oldPassword) return showAppAlert('Validasi', 'Password lama Developer wajib diisi untuk verifikasi.', 'error');
+    if (newPassword && newPassword.length < 6) return showAppAlert('Validasi', 'Password baru minimal 6 karakter.', 'error');
+    if (newPassword && newPassword !== confPassword) return showAppAlert('Validasi', 'Konfirmasi password baru tidak cocok.', 'error');
+    if (sendEmail && !email && !extraEmails) return showAppAlert('Validasi', 'Isi alamat email tujuan jika centang kirim email aktif.', 'error');
 
     const btn = document.getElementById('dev-pwd-save-btn');
     btn.disabled = true; btn.textContent = 'Menyimpan...';
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Simpan Password';
-        if (email) devCachedEmail = email;
+        btn.disabled = false; btn.textContent = 'Simpan Perubahan';
+        if (res.devUsername) {
+          devCachedUsername = res.devUsername;
+          document.getElementById('dev-active-username').textContent = 'User: @' + res.devUsername;
+        }
+        if (res.devEmail) {
+          devCachedEmail = res.devEmail;
+          document.getElementById('dev-active-email').textContent = 'Email: ' + res.devEmail;
+        }
         document.getElementById('dev-password-modal').classList.add('hidden');
         if (typeof showAppAlert === 'function') showAppAlert('Berhasil', res.message, 'success');
         else if (typeof showToast === 'function') showToast(res.message, 'success');
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Simpan Password';
-        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal update password.', 'error');
+        btn.disabled = false; btn.textContent = 'Simpan Perubahan';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal update akun Developer.', 'error');
       })
       .updateDeveloperPasswordGAS(window.DN_SESSION.token, {
+        newUsername: newUsername,
         oldPassword: oldPassword,
         newPassword: newPassword,
         email: email,
+        extraEmails: extraEmails,
         sendEmail: sendEmail
+      });
+  }
+
+  function openDevPermDeleteModal(targetType, targetId, parentNotarisId) {
+    const t = devTenantsCache.find(x => x.notarisId === parentNotarisId);
+    let htmlReview = '';
+    if (targetType === 'NOTARIS' && t) {
+      htmlReview = `
+        <div><strong>Tipe Target:</strong> <span class="text-rose-400 font-extrabold">AKUN KANTOR NOTARIS + SELURUH DATA</span></div>
+        <div><strong>Nama Kantor:</strong> ${escapeHtml(t.namaNotaris)}</div>
+        <div><strong>Username:</strong> @${escapeHtml(t.username)} (${escapeHtml(t.notarisId)})</div>
+        <div><strong>Dampak:</strong> Menghapus permanen akun Owner, <strong>${(t.staffList || []).length} akun karyawan</strong>, 3 Google Sheets, serta folder Google Drive (${escapeHtml(t.usedLabel)}).</div>
+      `;
+    } else if (t) {
+      const st = (t.staffList || []).find(s => s.staffId === targetId);
+      htmlReview = `
+        <div><strong>Tipe Target:</strong> <span class="text-rose-400 font-extrabold">AKUN KARYAWAN / STAF</span></div>
+        <div><strong>Nama Karyawan:</strong> ${escapeHtml(st ? st.nama : targetId)}</div>
+        <div><strong>Username:</strong> @${escapeHtml(st ? st.username : '-')} (${escapeHtml(targetId)})</div>
+        <div><strong>Kantor Induk:</strong> ${escapeHtml(t.namaNotaris)}</div>
+      `;
+    }
+    document.getElementById('dev-del-type').value = targetType;
+    document.getElementById('dev-del-id').value = targetId;
+    document.getElementById('dev-del-pin').value = '';
+    document.getElementById('dev-del-review-box').innerHTML = htmlReview;
+    document.getElementById('dev-perm-delete-modal').classList.remove('hidden');
+  }
+
+  function executeDevPermanentDelete() {
+    const targetType = document.getElementById('dev-del-type').value;
+    const targetId = document.getElementById('dev-del-id').value;
+    const pin = document.getElementById('dev-del-pin').value.trim();
+    if (pin !== '847847') {
+      showAppAlert('Sandi Salah', 'Masukkan sandi keamanan 847847 untuk menghapus permanen.', 'error');
+      return;
+    }
+    const btn = document.getElementById('dev-del-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Menghapus Permanen...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Hapus Full Permanen';
+        document.getElementById('dev-perm-delete-modal').classList.add('hidden');
+        showAppAlert('Hapus Permanen Berhasil', res.message, 'success');
+        loadDeveloperDashboard();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Hapus Full Permanen';
+        showAppAlert('Gagal Menghapus', err.message || 'Gagal menghapus akun.', 'error');
+      })
+      .permanentDeleteAccountByDevGAS(window.DN_SESSION.token, {
+        targetType: targetType,
+        targetId: targetId,
+        securityPin: pin
       });
   }
 
