@@ -129,7 +129,7 @@
       prev.classList.add('hidden');
       return;
     }
-    if (file.size > 1048576) {
+    if (file.size > 10 * 1024 * 1024) {
       if (typeof showToast === 'function') showToast('Ukuran logo maksimal 1 MB.', 'error');
       e.target.value = '';
       regLogoPayload = null;

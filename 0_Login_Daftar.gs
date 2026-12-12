@@ -56,7 +56,7 @@ function getLogoDataUrlById(fileId) {
   try {
     const file = DriveApp.getFileById(String(fileId));
     const blob = file.getBlob();
-    if (blob.getBytes().length > 1500000) return '';
+    if (blob.getBytes().length > 10 * 1024 * 1024) return '';
     const mime = blob.getContentType() || 'image/png';
     const b64 = Utilities.base64Encode(blob.getBytes());
     return 'data:' + mime + ';base64,' + b64;
