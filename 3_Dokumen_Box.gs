@@ -1,7 +1,7 @@
 // =====================================================================
 // FILE: 3_Dokumen_Box.gs (VERSI FINAL UPGRADE LENGKAP)
 // FUNGSI: Menu 3 (Order_Akad_Docs, Notary_Steps, Box Arsip, Sinkronisasi
-//         Drive Order, Preview & Download Watermark) + RBAC & Log Staf
+//         Drive Order & Upload Lampiran) + Validasi RBAC
 // =====================================================================
 
 function setupSheetMenu3(detailSS) {
@@ -53,7 +53,6 @@ function findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, orderId, f
           orderFolder = f;
           break;
         }
-        // Cek subfolder tahun (2024, 2025, 2026, dst)
         if (/^\d{4}$/.test(fName)) {
           const yearSub = f.getFolders();
           while (yearSub.hasNext()) {
@@ -76,7 +75,6 @@ function findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, orderId, f
 
 /**
  * Gabungkan file dari Sheet Order_Files + Scan langsung isi Folder Drive Order
- * (otomatis backfill file lama/manual Drive ke Order_Files agar selalu terbaca)
  */
 function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
   const cleanOrderId = String(orderId || '').trim();
@@ -138,13 +136,11 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
       syncedCount++;
     };
 
-    // 1. File di root folder order
     const rootFiles = orderFolder.getFiles();
     while (rootFiles.hasNext()) {
       pushDriveFile(rootFiles.next(), 'konsumen');
     }
 
-    // 2. File di subfolder order
     const subFolders = orderFolder.getFolders();
     while (subFolders.hasNext()) {
       const sf = subFolders.next();
@@ -219,7 +215,6 @@ function saveDokumenBoxMenu3GAS(token, payload) {
   return runWithLock(function() {
     const masterSS = SpreadsheetApp.openById(session.dbMasterId);
     const detailSS = SpreadsheetApp.openById(session.dbDetailId);
-    const logsSS = SpreadsheetApp.openById(session.dbLogsId);
     setupSheetMenu3(detailSS);
 
     const orderId = String(payload.orderId).trim();
@@ -278,20 +273,6 @@ function saveDokumenBoxMenu3GAS(token, payload) {
       if (keptSteps.length > 0) sSteps.getRange(1, 1, keptSteps.length, 5).setValues(keptSteps);
     }
 
-    let sLogs = logsSS.getSheetByName('Activity_Logs');
-    if (!sLogs) {
-      sLogs = logsSS.getSheets()[0];
-      sLogs.setName('Activity_Logs');
-      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
-    }
-    const boxInfo = inBox ? ('Box: ' + (boxNumber || 'Terarsip')) : 'Belum masuk Box';
-    sLogs.appendRow([
-      'LOG-' + Date.now(), orderId, nowTs,
-      session.namaNotaris + ' (@' + session.username + ')',
-      'Update Dokumen & Box Arsip (Menu 3)',
-      boxInfo + ' • ' + (payload.akadBroughtDocs || []).length + ' dok akad, ' + (payload.steps || []).filter(x => x.done).length + '/' + (payload.steps || []).length + ' langkah selesai.'
-    ]);
-
     return { success: true, message: 'Dokumen & status Box Arsip untuk ' + orderId + ' berhasil disimpan.' };
   });
 }
@@ -307,7 +288,6 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
   return runWithLock(function() {
     const masterSS = SpreadsheetApp.openById(session.dbMasterId);
     const detailSS = SpreadsheetApp.openById(session.dbDetailId);
-    const logsSS = SpreadsheetApp.openById(session.dbLogsId);
     setupSheetMenu3(detailSS);
 
     const cleanOrderId = String(orderId).trim();
@@ -348,20 +328,6 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
 
     const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
 
-    const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
-    let sLogs = logsSS.getSheetByName('Activity_Logs');
-    if (!sLogs) {
-      sLogs = logsSS.getSheets()[0];
-      sLogs.setName('Activity_Logs');
-      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
-    }
-    sLogs.appendRow([
-      'LOG-' + Date.now(), cleanOrderId, nowTs,
-      session.namaNotaris + ' (@' + session.username + ')',
-      'Upload Lampiran Dokumen (Menu 3)',
-      'Upload ' + normalized.length + ' file (' + normalized.map(x => x.name).join(', ') + ')'
-    ]);
-
     return {
       success: true,
       message: normalized.length + ' file berhasil diupload ke Drive Order ' + cleanOrderId + '.',
@@ -370,89 +336,4 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
       driveFolderUrl: orderFolder.getUrl()
     };
   });
-}
-
-/**
- * Ambil file Drive untuk Preview Modal atau Download Ber-Watermark + Catat Log Download
- */
-function getOrderFileForPreviewOrDownloadGAS(token, orderId, fileId, mode) {
-  const session = getSessionFromToken(token);
-  const isDownload = mode === 'download';
-  assertStaffPermissionGAS(session, null, isDownload ? 'canDownloadFile' : 'canView');
-  if (!fileId) throw new Error('File ID tidak valid.');
-
-  const file = DriveApp.getFileById(String(fileId).trim());
-  const origName = file.getName();
-  let mimeType = file.getMimeType();
-  const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
-  const nowFileTag = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmm');
-
-  let blob = null;
-  let finalName = origName;
-  let convertedFromGoogle = false;
-
-  if (mimeType && mimeType.indexOf('application/vnd.google-apps.') === 0) {
-    blob = file.getAs('application/pdf');
-    mimeType = 'application/pdf';
-    finalName = origName.replace(/\.[^/.]+$/, '') + '.pdf';
-    convertedFromGoogle = true;
-  } else {
-    const fileSize = file.getSize();
-    if (fileSize > 12 * 1024 * 1024) {
-      if (isDownload) {
-        logDocumentDownloadGAS(session, orderId, origName, 'Download langsung via Drive (>12 MB)');
-      }
-      return {
-        success: true,
-        tooLargeForBase64: true,
-        fileId: String(fileId).trim(),
-        name: origName,
-        mimeType: mimeType,
-        url: file.getUrl(),
-        downloadedBy: session.namaNotaris,
-        downloadedAt: nowTs,
-        fileTagDate: nowFileTag
-      };
-    }
-    blob = file.getBlob();
-  }
-
-  if (isDownload) {
-    logDocumentDownloadGAS(session, orderId, origName, 'Download ber-watermark oleh ' + session.namaNotaris);
-  }
-
-  return {
-    success: true,
-    tooLargeForBase64: false,
-    fileId: String(fileId).trim(),
-    name: finalName,
-    originalName: origName,
-    mimeType: mimeType,
-    convertedFromGoogle: convertedFromGoogle,
-    base64: Utilities.base64Encode(blob.getBytes()),
-    url: file.getUrl(),
-    downloadedBy: session.namaNotaris,
-    downloadedUsername: session.username,
-    downloadedAt: nowTs,
-    fileTagDate: nowFileTag
-  };
-}
-
-function logDocumentDownloadGAS(session, orderId, fileName, noteText) {
-  try {
-    const logsSS = SpreadsheetApp.openById(session.dbLogsId);
-    let sLogs = logsSS.getSheetByName('Activity_Logs');
-    if (!sLogs) {
-      sLogs = logsSS.getSheets()[0];
-      sLogs.setName('Activity_Logs');
-      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
-    }
-    const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm');
-    sLogs.appendRow([
-      'LOG-' + Date.now(), String(orderId || '-'), nowTs,
-      session.namaNotaris + ' (@' + session.username + ')',
-      'Download Dokumen',
-      'File: ' + fileName + ' • ' + noteText
-    ]);
-  } catch (e) {}
 }

@@ -211,6 +211,7 @@
         window.DN_SESSION = res.session;
         window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
 
+        if (typeof saveClientSession === 'function') saveClientSession(res.session.token, res.session.role === 'Developer' ? 'developer' : (window.DN_ACTIVE_MENU || 'menu1'));
         if (res.session.role === 'Developer') {
           setLoginProgressUI(100, 'Login Developer berhasil! Membuka panel...');
           setTimeout(function() {

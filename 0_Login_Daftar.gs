@@ -512,3 +512,21 @@ function updateOwnPasswordGAS(token, payload) {
     };
   });
 }
+
+/**
+ * Pulihkan sesi aktif saat halaman di-refresh (selama belum melewati batas 1,5 jam / cache server)
+ */
+function resumeSessionGAS(token) {
+  if (!token) throw new Error('Token sesi kosong.');
+  const raw = CacheService.getScriptCache().get('SESI_' + token);
+  if (!raw) throw new Error('Sesi telah berakhir. Silakan login kembali.');
+  const sessionObj = JSON.parse(raw);
+  // Perpanjang TTL cache server saat sesi dipulihkan
+  CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
+  const logoDataUrl = getLogoDataUrlById(sessionObj.logoFileId);
+  return {
+    success: true,
+    session: sessionObj,
+    logoDataUrl: logoDataUrl
+  };
+}

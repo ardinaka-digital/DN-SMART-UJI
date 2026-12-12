@@ -331,6 +331,51 @@
     window.DN_ACTIVE_PDF_FN = null;
     window.DN_PERMS = null;
 
+    const DN_SESSION_STORAGE_KEY = 'dn_smart_session_v1';
+    const DN_SESSION_TIMEOUT_MS = 90 * 60 * 1000; // 1,5 jam (90 menit)
+    let dnLastTouchTs = 0;
+
+    function saveClientSession(token, activeMenu) {
+      if (!token) return;
+      try {
+        localStorage.setItem(DN_SESSION_STORAGE_KEY, JSON.stringify({
+          token: token,
+          lastActivity: Date.now(),
+          activeMenu: activeMenu || window.DN_ACTIVE_MENU || 'menu1'
+        }));
+      } catch (e) {}
+    }
+
+    function updateClientSessionMenu(activeMenu) {
+      try {
+        const raw = localStorage.getItem(DN_SESSION_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        parsed.activeMenu = activeMenu || window.DN_ACTIVE_MENU || 'menu1';
+        parsed.lastActivity = Date.now();
+        localStorage.setItem(DN_SESSION_STORAGE_KEY, JSON.stringify(parsed));
+      } catch (e) {}
+    }
+
+    function touchClientSessionActivity() {
+      if (!window.DN_SESSION) return;
+      const now = Date.now();
+      if (now - dnLastTouchTs < 20000) return;
+      dnLastTouchTs = now;
+      try {
+        const raw = localStorage.getItem(DN_SESSION_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        parsed.lastActivity = now;
+        localStorage.setItem(DN_SESSION_STORAGE_KEY, JSON.stringify(parsed));
+      } catch (e) {}
+    }
+
+    function clearClientSession() {
+      try { localStorage.removeItem(DN_SESSION_STORAGE_KEY); } catch (e) {}
+    }
+
+
     function escapeHtml(v) {
       if (v === null || v === undefined) return '';
       return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -412,10 +457,15 @@
     /**
      * Terapkan Logo Kantor & Hak Akses RBAC saat Login berhasil
      */
-    function applyUserPermissionsUI() {
+    function applyUserPermissionsUI(preferredMenu) {
       const s = window.DN_SESSION;
       if (!s) return;
       window.DN_PERMS = s.permissions || { isOwner: s.isOwner, rolePreset: s.isOwner ? 'Owner' : 'Custom', menus: { menu1: true, menu2: true, menu3: true, menu4: s.isOwner }, actions: { canView: true, canEdit: true, canFinalizePending: true, canUploadFile: true, canDownloadFile: true, canManageBox: true, canDeletePermanent: s.isOwner, canPrintPdf: true } };
+
+      const roleEl = document.getElementById('header-user-role');
+      if (roleEl) roleEl.textContent = (s.namaNotarisPpat || s.namaNotaris || '-') + ' (' + (s.role || '-') + ')';
+      const metaEl = document.getElementById('header-user-meta');
+      if (metaEl) metaEl.textContent = 'Aktif s/d ' + (s.expiredAt || '-') + ' • Kuota ' + (s.quotaLimitMb || 1024) + ' MB';
 
       const logoImg = document.getElementById('sidebar-office-logo');
       const logoIcon = document.getElementById('sidebar-office-icon');
@@ -436,7 +486,8 @@
       document.getElementById('nav-menu4')?.classList.toggle('hidden', !s.isOwner);
 
       if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
-      const firstAllowed = ['menu1', 'menu2', 'menu3', 'menu4'].find(m => m === 'menu4' ? s.isOwner : (s.isOwner || menus[m] !== false)) || 'menu1';
+      const isPreferredOk = preferredMenu && (preferredMenu === 'menu4' ? s.isOwner : (['menu1', 'menu2', 'menu3'].indexOf(preferredMenu) > -1 && (s.isOwner || menus[preferredMenu] !== false)));
+      const firstAllowed = isPreferredOk ? preferredMenu : (['menu1', 'menu2', 'menu3', 'menu4'].find(m => m === 'menu4' ? s.isOwner : (s.isOwner || menus[m] !== false)) || 'menu1');
       switchMainMenu(firstAllowed);
     }
 
@@ -511,6 +562,7 @@
 
     function switchMainMenu(key) {
       window.DN_ACTIVE_MENU = key;
+      updateClientSessionMenu(key);
       ['menu1', 'menu2', 'menu3', 'menu4'].forEach(k => {
         document.getElementById('section-' + k)?.classList.toggle('hidden', k !== key);
         const btn = document.getElementById('nav-' + k);
@@ -634,13 +686,18 @@
       lucide.createIcons();
     }
 
-    function logoutApp() {
+    function logoutApp(isTimeout) {
       if (window.DN_SESSION) google.script.run.logoutToken(window.DN_SESSION.token);
+      clearClientSession();
       window.DN_SESSION = null;
       window.DN_LOGO_DATA_URL = '';
       window.DN_PERMS = null;
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('app-shell')?.classList.add('hidden');
+      document.getElementById('developer-screen')?.classList.add('hidden');
+      document.getElementById('login-screen')?.classList.remove('hidden');
+      if (isTimeout) {
+        showAppAlert('Sesi Berakhir (1,5 Jam)', 'Anda tidak aktif selama 1,5 jam. Silakan login kembali untuk keamanan data.', 'info');
+      }
     }
 
     document.addEventListener('DOMContentLoaded', function() {
@@ -649,6 +706,71 @@
         document.getElementById('theme-mode-label').textContent = 'Tema Kantor: Gelap';
       }
       if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
+
+      ['click', 'keydown', 'touchstart'].forEach(function(evtName) {
+        document.addEventListener(evtName, touchClientSessionActivity, { passive: true });
+      });
+
+      setInterval(function() {
+        if (!window.DN_SESSION) return;
+        try {
+          const raw = localStorage.getItem(DN_SESSION_STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (Date.now() - Number(saved.lastActivity || 0) > DN_SESSION_TIMEOUT_MS) {
+            logoutApp(true);
+          }
+        } catch (e) {}
+      }, 60000);
+
+      try {
+        const raw = localStorage.getItem(DN_SESSION_STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          const age = Date.now() - Number(saved.lastActivity || 0);
+          if (saved.token && age <= DN_SESSION_TIMEOUT_MS) {
+            showToast('Memulihkan sesi login terakhir...', 'info');
+            google.script.run
+              .withSuccessHandler(function(res) {
+                if (!res || !res.session) {
+                  clearClientSession();
+                  document.getElementById('app-shell')?.classList.add('hidden');
+                  document.getElementById('developer-screen')?.classList.add('hidden');
+                  document.getElementById('login-screen')?.classList.remove('hidden');
+                  return;
+                }
+                window.DN_SESSION = res.session;
+                window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
+                document.getElementById('login-screen')?.classList.add('hidden');
+
+                if (res.session.role === 'Developer') {
+                  document.getElementById('app-shell')?.classList.add('hidden');
+                  document.getElementById('developer-screen')?.classList.remove('hidden');
+                  if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
+                  touchClientSessionActivity();
+                  return;
+                }
+
+                document.getElementById('developer-screen')?.classList.add('hidden');
+                document.getElementById('app-shell')?.classList.remove('hidden');
+                if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI(saved.activeMenu || 'menu1');
+                touchClientSessionActivity();
+                loadInitialWorkspaceData();
+              })
+              .withFailureHandler(function() {
+                clearClientSession();
+                document.getElementById('app-shell')?.classList.add('hidden');
+                document.getElementById('developer-screen')?.classList.add('hidden');
+                document.getElementById('login-screen')?.classList.remove('hidden');
+                showToast('Sesi berakhir. Silakan login kembali.', 'info');
+              })
+              .resumeSessionGAS(saved.token);
+          } else {
+            clearClientSession();
+          }
+        }
+      } catch (e) { clearClientSession(); }
+
       lucide.createIcons();
     });
   </script>
