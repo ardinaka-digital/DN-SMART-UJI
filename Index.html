@@ -2,6 +2,9 @@
      FILE: Index.html (VERSI FINAL UPGRADE LENGKAP)
      ===================================================================== -->
 <!-- =====================================================================
+     FILE: Index.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 1 (TAHAP 2 - UPGRADE B) : Index.html
      FUNGSI                       : Kerangka Utama, Sidebar 4 Menu + RBAC,
                                     KPI Atas, Modal PDF Bersama, & Helper
@@ -68,6 +71,41 @@
       <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
         <button type="button" id="app-confirm-cancel-btn" onclick="closeModal('app-confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Batal</button>
         <button type="button" id="app-confirm-ok-btn" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GANTI PASSWORD USER (OWNER & STAF) -->
+  <div id="user-password-modal" class="hidden fixed inset-0 z-[115] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="key-round" class="w-4 h-4 text-amber-300"></i>
+          <h4 class="text-sm font-extrabold">Ganti Kata Sandi Akun</h4>
+        </div>
+        <button type="button" onclick="closeModal('user-password-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">Kata Sandi Lama *</label>
+          <input type="password" id="usr-pwd-old" placeholder="Masukkan sandi saat ini" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Kata Sandi Baru (Min. 6 karakter) *</label>
+          <input type="password" id="usr-pwd-new" minlength="6" placeholder="Min. 6 karakter" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Ulangi Kata Sandi Baru *</label>
+          <input type="password" id="usr-pwd-confirm" minlength="6" placeholder="Ketik ulang sandi baru" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+          <input type="checkbox" id="usr-pwd-send-email" checked class="w-4 h-4 accent-blue-700" />
+          <span>Kirim notifikasi kata sandi baru ke email</span>
+        </label>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button type="button" onclick="closeModal('user-password-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Batal</button>
+        <button type="button" id="usr-pwd-save-btn" onclick="submitUserPasswordUpdate()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Simpan Password</button>
       </div>
     </div>
   </div>
@@ -186,6 +224,11 @@
       </div>
 
       <div class="p-4 border-t border-slate-800 space-y-2 bg-slate-950/50">
+        <button type="button" onclick="openUserPasswordModal()"
+          class="w-full py-2.5 px-3 rounded-xl bg-blue-700/20 hover:bg-blue-700 text-blue-300 hover:text-white text-xs font-bold border border-blue-500/30 flex items-center justify-center gap-2 transition">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span>Ganti Password</span>
+        </button>
         <button type="button" onclick="loadInitialWorkspaceData()"
           class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 flex items-center justify-center gap-2 transition">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -498,8 +541,47 @@
       });
     }
 
-    function loadInitialWorkspaceData() {
-      if (!window.DN_SESSION) return;
+    function openUserPasswordModal() {
+      document.getElementById('usr-pwd-old').value = '';
+      document.getElementById('usr-pwd-new').value = '';
+      document.getElementById('usr-pwd-confirm').value = '';
+      document.getElementById('usr-pwd-send-email').checked = true;
+      document.getElementById('user-password-modal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function submitUserPasswordUpdate() {
+      const oldPassword = document.getElementById('usr-pwd-old').value;
+      const newPassword = document.getElementById('usr-pwd-new').value;
+      const confPassword = document.getElementById('usr-pwd-confirm').value;
+      const sendEmail = document.getElementById('usr-pwd-send-email').checked;
+
+      if (!oldPassword) return showAppAlert('Validasi', 'Kata sandi lama wajib diisi.', 'error');
+      if (newPassword.length < 6) return showAppAlert('Validasi', 'Kata sandi baru minimal 6 karakter.', 'error');
+      if (newPassword !== confPassword) return showAppAlert('Validasi', 'Konfirmasi kata sandi baru tidak cocok.', 'error');
+
+      const btn = document.getElementById('usr-pwd-save-btn');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Simpan Password';
+          closeModal('user-password-modal');
+          showAppAlert('Berhasil', res.message, 'success');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.textContent = 'Simpan Password';
+          showAppAlert('Gagal Update Password', err.message || 'Terjadi kesalahan.', 'error');
+        })
+        .updateOwnPasswordGAS(window.DN_SESSION.token, {
+          oldPassword: oldPassword,
+          newPassword: newPassword,
+          sendEmail: sendEmail
+        });
+    }
+
+    function loadInitialWorkspaceData(onDoneCallback) {
+      if (!window.DN_SESSION) { if (typeof onDoneCallback === 'function') onDoneCallback(false); return; }
       const metaEl = document.getElementById('header-user-meta');
       if (metaEl) metaEl.textContent = 'Aktif s/d ' + (window.DN_SESSION.expiredAt || '-') + ' • Kuota ' + (window.DN_SESSION.quotaLimitMb || 1024) + ' MB';
 
@@ -510,9 +592,11 @@
           window.DN_PENDING = res.pendingOrders || [];
           renderAllWorkspace();
           showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
+          if (typeof onDoneCallback === 'function') onDoneCallback(true);
         })
         .withFailureHandler(function(err) {
           showToast(err.message || 'Gagal memuat data.', 'error');
+          if (typeof onDoneCallback === 'function') onDoneCallback(false);
         })
         .getInitialWorkspaceData(window.DN_SESSION.token);
     }

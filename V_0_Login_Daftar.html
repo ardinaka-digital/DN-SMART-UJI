@@ -2,6 +2,9 @@
      FILE: V_0_Login_Daftar.html (VERSI FINAL UPGRADE LENGKAP)
      ===================================================================== -->
 <!-- =====================================================================
+     FILE: V_0_Login_Daftar.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 4 (TAHAP 1 - UPGRADE A+) : V_0_Login_Daftar.html
      FUNGSI                        : Login & Daftar Kantor Notaris/PPAT
                                      (Alamat, Email, No WA 08.., Logo PDF)
@@ -40,6 +43,15 @@
         <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1.5">Kata Sandi</label>
         <input type="password" id="login-password" required placeholder="••••••••"
           class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+      </div>
+      <div id="login-progress-wrap" class="hidden p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span id="login-progress-label" class="text-blue-700 dark:text-blue-300">Memverifikasi akun...</span>
+          <span id="login-progress-pct" class="text-slate-900 dark:text-white font-extrabold">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div id="login-progress-bar" class="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-200 ease-out" style="width: 0%"></div>
+        </div>
       </div>
       <button type="submit" id="btn-login-submit"
         class="w-full py-3 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow-lg text-sm transition">
@@ -153,11 +165,40 @@
     reader.readAsDataURL(file);
   }
 
+  let loginPctTimer = null;
+  function setLoginProgressUI(pct, labelText) {
+    const wrap = document.getElementById('login-progress-wrap');
+    const bar = document.getElementById('login-progress-bar');
+    const pctEl = document.getElementById('login-progress-pct');
+    const lblEl = document.getElementById('login-progress-label');
+    if (wrap) wrap.classList.remove('hidden');
+    const safePct = Math.max(0, Math.min(100, Math.round(pct)));
+    if (bar) bar.style.width = safePct + '%';
+    if (pctEl) pctEl.textContent = safePct + '%';
+    if (lblEl && labelText) lblEl.textContent = labelText;
+  }
+
+  function resetLoginProgressUI() {
+    if (loginPctTimer) { clearInterval(loginPctTimer); loginPctTimer = null; }
+    document.getElementById('login-progress-wrap')?.classList.add('hidden');
+    setLoginProgressUI(0, '');
+  }
+
   function submitLoginGAS(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-login-submit');
     btn.disabled = true;
-    btn.textContent = 'Memeriksa akun...';
+    btn.textContent = 'Memproses Login...';
+
+    let curPct = 5;
+    setLoginProgressUI(curPct, 'Memverifikasi username & sandi...');
+    if (loginPctTimer) clearInterval(loginPctTimer);
+    loginPctTimer = setInterval(function() {
+      if (curPct < 42) {
+        curPct += 4;
+        setLoginProgressUI(curPct, 'Memverifikasi akun & sesi...');
+      }
+    }, 140);
 
     const payload = {
       username: document.getElementById('login-username').value,
@@ -166,27 +207,60 @@
 
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'Masuk ke Ruang Kerja';
+        if (loginPctTimer) { clearInterval(loginPctTimer); loginPctTimer = null; }
         window.DN_SESSION = res.session;
         window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
-        document.getElementById('login-screen').classList.add('hidden');
 
         if (res.session.role === 'Developer') {
-          document.getElementById('developer-screen').classList.remove('hidden');
-          if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
-        } else {
-          document.getElementById('app-shell').classList.remove('hidden');
-          const roleEl = document.getElementById('header-user-role');
-          if (roleEl) roleEl.textContent = (res.session.namaNotarisPpat || res.session.namaNotaris) + ' (' + res.session.role + ')';
-          if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI();
-          if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData();
+          setLoginProgressUI(100, 'Login Developer berhasil! Membuka panel...');
+          setTimeout(function() {
+            btn.disabled = false;
+            btn.textContent = 'Masuk ke Ruang Kerja';
+            resetLoginProgressUI();
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('developer-screen').classList.remove('hidden');
+            if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
+            if (typeof showToast === 'function') showToast('Login Developer berhasil!', 'success');
+          }, 220);
+          return;
         }
-        if (typeof showToast === 'function') showToast('Login berhasil!', 'success');
+
+        curPct = 55;
+        setLoginProgressUI(curPct, 'Sesi valid! Memuat data kantor & order...');
+        loginPctTimer = setInterval(function() {
+          if (curPct < 92) {
+            curPct += 4;
+            setLoginProgressUI(curPct, 'Sinkronisasi data Google Sheets...');
+          }
+        }, 160);
+
+        const roleEl = document.getElementById('header-user-role');
+        if (roleEl) roleEl.textContent = (res.session.namaNotarisPpat || res.session.namaNotaris) + ' (' + res.session.role + ')';
+        if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI();
+
+        const finishEntry = function() {
+          if (loginPctTimer) { clearInterval(loginPctTimer); loginPctTimer = null; }
+          setLoginProgressUI(100, 'Ruang kerja siap!');
+          setTimeout(function() {
+            btn.disabled = false;
+            btn.textContent = 'Masuk ke Ruang Kerja';
+            resetLoginProgressUI();
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            if (typeof showToast === 'function') showToast('Login berhasil!', 'success');
+          }, 220);
+        };
+
+        if (typeof loadInitialWorkspaceData === 'function') {
+          loadInitialWorkspaceData(finishEntry);
+        } else {
+          finishEntry();
+        }
       })
       .withFailureHandler(function(err) {
         btn.disabled = false;
         btn.textContent = 'Masuk ke Ruang Kerja';
+        resetLoginProgressUI();
         if (typeof showAppAlert === 'function') showAppAlert('Gagal Masuk', err.message || 'Login gagal.', 'error');
         else if (typeof showToast === 'function') showToast(err.message || 'Login gagal.', 'error');
       })

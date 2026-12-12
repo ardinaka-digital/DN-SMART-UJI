@@ -2,6 +2,9 @@
      FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
      ===================================================================== -->
 <!-- =====================================================================
+     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
+     ===================================================================== -->
+<!-- =====================================================================
      FILE 5 (TAHAP 1) : V_9_Developer.html
      FUNGSI           : Dashboard Kontrol Developer (Masa Aktif & Kuota)
      ===================================================================== -->
@@ -17,7 +20,11 @@
         </div>
         <p class="text-xs text-slate-400 mt-1">Pantau sisa masa aktif, pemakaian memori Drive (MB/GB), dan atur batas kuota tiap akun Notaris.</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openDevPasswordModal()"
+          class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl transition">
+          Ganti Password Dev
+        </button>
         <button type="button" onclick="loadDeveloperDashboard()"
           class="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition">
           Refresh Data
@@ -64,6 +71,65 @@
   </div>
 </div>
 
+<!-- Modal Ganti Password Developer -->
+<div id="dev-password-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <h3 class="text-base font-extrabold text-white">Update Password Developer</h3>
+    <div class="space-y-3 text-xs">
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Password Lama Developer *</label>
+        <input type="password" id="dev-pwd-old" placeholder="Masukkan sandi saat ini" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Password Baru (Min. 6 karakter) *</label>
+        <input type="password" id="dev-pwd-new" minlength="6" placeholder="Min. 6 karakter" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Ulangi Password Baru *</label>
+        <input type="password" id="dev-pwd-confirm" minlength="6" placeholder="Ketik ulang sandi baru" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Email Notifikasi Developer</label>
+        <input type="email" id="dev-pwd-email" placeholder="developer@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer font-semibold text-slate-200">
+        <input type="checkbox" id="dev-pwd-send-email" checked class="w-4 h-4 accent-amber-400" />
+        <span>Kirim notifikasi password ke email</span>
+      </label>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="document.getElementById('dev-password-modal').classList.add('hidden')"
+        class="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl">Batal</button>
+      <button type="button" id="dev-pwd-save-btn" onclick="saveDeveloperPassword()"
+        class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl">Simpan Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Reset Password Notaris oleh Developer -->
+<div id="dev-notaris-pwd-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <h3 id="dev-npwd-title" class="text-base font-extrabold text-white">Ganti Password Notaris</h3>
+    <input type="hidden" id="dev-npwd-id" />
+    <div class="space-y-3 text-xs">
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Password Baru (Min. 6 karakter) *</label>
+        <input type="password" id="dev-npwd-new" minlength="6" placeholder="Min. 6 karakter" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer font-semibold text-slate-200">
+        <input type="checkbox" id="dev-npwd-send-email" checked class="w-4 h-4 accent-emerald-500" />
+        <span>Kirim notifikasi password baru ke email kantor</span>
+      </label>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="document.getElementById('dev-notaris-pwd-modal').classList.add('hidden')"
+        class="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl">Batal</button>
+      <button type="button" id="dev-npwd-save-btn" onclick="saveNotarisPasswordByDev()"
+        class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl">Update Password</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Edit Kontrol Notaris -->
 <div id="dev-edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
   <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
@@ -96,6 +162,9 @@
 </div>
 
 <script>
+  let devCachedEmail = '';
+  let devTenantsCache = [];
+
   function loadDeveloperDashboard() {
     if (!window.DN_SESSION) return;
     const tbody = document.getElementById('dev-tenants-tbody');
@@ -103,8 +172,14 @@
 
     google.script.run
       .withSuccessHandler(function(data) {
-        document.getElementById('dev-total-tenants').textContent = data.totalTenants + ' Kantor';
-        document.getElementById('dev-total-storage').textContent = data.totalUsedLabel;
+        if (!data) {
+          tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-400">Gagal memuat data Developer (respons kosong). Silakan Refresh Data.</td></tr>';
+          return;
+        }
+        devCachedEmail = data.devEmail || '';
+        devTenantsCache = data.tenants || [];
+        document.getElementById('dev-total-tenants').textContent = (data.totalTenants || 0) + ' Kantor';
+        document.getElementById('dev-total-storage').textContent = data.totalUsedLabel || '0 MB';
 
         if (!data.tenants.length) {
           tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada akun Notaris terdaftar.</td></tr>';
@@ -140,9 +215,11 @@
               <td class="py-3.5 px-4">
                 <span class="px-2.5 py-1 rounded-lg font-extrabold text-[10px] ${t.status === 'AKTIF' ? 'bg-emerald-600 text-white' : 'bg-rose-700 text-white'}">${t.status}</span>
               </td>
-              <td class="py-3.5 px-4 text-right">
-                <button type="button" onclick="openDevEditModal('${t.notarisId}', '${t.namaNotaris}', '${t.expiredAt}', ${t.quotaLimitMb}, '${t.status}')"
+              <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                <button type="button" onclick="openDevEditById('${t.notarisId}')"
                   class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg">Atur</button>
+                <button type="button" onclick="openNotarisPwdModalById('${t.notarisId}')"
+                  class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg">Password</button>
               </td>
             </tr>
           `;
@@ -152,6 +229,89 @@
         tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-400">' + err.message + '</td></tr>';
       })
       .getDeveloperDashboard(window.DN_SESSION.token);
+  }
+
+  function openDevEditById(id) {
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    if (!t) return;
+    openDevEditModal(t.notarisId, t.namaNotaris, t.expiredAt, t.quotaLimitMb, t.status);
+  }
+
+  function openNotarisPwdModalById(id) {
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    if (!t) return;
+    document.getElementById('dev-npwd-id').value = t.notarisId;
+    document.getElementById('dev-npwd-title').textContent = 'Ganti Password: ' + t.namaNotaris;
+    document.getElementById('dev-npwd-new').value = '';
+    document.getElementById('dev-npwd-send-email').checked = true;
+    document.getElementById('dev-notaris-pwd-modal').classList.remove('hidden');
+  }
+
+  function saveNotarisPasswordByDev() {
+    const notarisId = document.getElementById('dev-npwd-id').value;
+    const newPassword = document.getElementById('dev-npwd-new').value;
+    const sendEmail = document.getElementById('dev-npwd-send-email').checked;
+    if (newPassword.length < 6) {
+      if (typeof showAppAlert === 'function') showAppAlert('Validasi', 'Kata sandi baru minimal 6 karakter.', 'error');
+      return;
+    }
+    const btn = document.getElementById('dev-npwd-save-btn');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Update Password';
+        document.getElementById('dev-notaris-pwd-modal').classList.add('hidden');
+        if (typeof showAppAlert === 'function') showAppAlert('Berhasil', res.message, 'success');
+        else if (typeof showToast === 'function') showToast(res.message, 'success');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Update Password';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal update password.', 'error');
+      })
+      .resetNotarisPasswordByDevGAS(window.DN_SESSION.token, { notarisId: notarisId, newPassword: newPassword, sendEmail: sendEmail });
+  }
+
+  function openDevPasswordModal() {
+    document.getElementById('dev-pwd-old').value = '';
+    document.getElementById('dev-pwd-new').value = '';
+    document.getElementById('dev-pwd-confirm').value = '';
+    document.getElementById('dev-pwd-email').value = devCachedEmail || '';
+    document.getElementById('dev-pwd-send-email').checked = true;
+    document.getElementById('dev-password-modal').classList.remove('hidden');
+  }
+
+  function saveDeveloperPassword() {
+    const oldPassword = document.getElementById('dev-pwd-old').value;
+    const newPassword = document.getElementById('dev-pwd-new').value;
+    const confPassword = document.getElementById('dev-pwd-confirm').value;
+    const email = document.getElementById('dev-pwd-email').value.trim();
+    const sendEmail = document.getElementById('dev-pwd-send-email').checked;
+
+    if (!oldPassword) return showAppAlert('Validasi', 'Password lama Developer wajib diisi.', 'error');
+    if (newPassword.length < 6) return showAppAlert('Validasi', 'Password baru minimal 6 karakter.', 'error');
+    if (newPassword !== confPassword) return showAppAlert('Validasi', 'Konfirmasi password baru tidak cocok.', 'error');
+    if (sendEmail && !email) return showAppAlert('Validasi', 'Isi alamat email tujuan jika centang kirim email aktif.', 'error');
+
+    const btn = document.getElementById('dev-pwd-save-btn');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Simpan Password';
+        if (email) devCachedEmail = email;
+        document.getElementById('dev-password-modal').classList.add('hidden');
+        if (typeof showAppAlert === 'function') showAppAlert('Berhasil', res.message, 'success');
+        else if (typeof showToast === 'function') showToast(res.message, 'success');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Simpan Password';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal update password.', 'error');
+      })
+      .updateDeveloperPasswordGAS(window.DN_SESSION.token, {
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+        email: email,
+        sendEmail: sendEmail
+      });
   }
 
   function openDevEditModal(id, nama, exp, quotaMb, status) {

@@ -1,4 +1,7 @@
 // =====================================================================
+// FILE: 9_Developer.gs (VERSI FINAL UPGRADE LENGKAP)
+// =====================================================================
+// =====================================================================
 // FILE 3 (TAHAP 1 - UPGRADE A+) : 9_Developer.gs
 // FUNGSI                        : Kontrol Masa Aktif, Pantau Memori Drive,
 //                                 Notifikasi Email Perubahan Akun, & Dummy
@@ -36,9 +39,16 @@ function getDeveloperDashboard(token) {
     }
     totalUsedBytesAll += usedBytes;
 
-    const expStr = String(r[13] || '').slice(0, 10);
-    const expDate = expStr ? new Date(expStr + 'T00:00:00') : new Date();
-    const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+    const tz = Session.getScriptTimeZone();
+    const expStr = (r[13] instanceof Date)
+      ? Utilities.formatDate(r[13], tz, 'yyyy-MM-dd')
+      : String(r[13] || '').trim().slice(0, 10);
+    let diffDays = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(expStr)) {
+      const expDate = new Date(expStr + 'T00:00:00');
+      const calc = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+      diffDays = isNaN(calc) ? 0 : calc;
+    }
     const quotaLimitMb = Number(r[14]) || 1024;
     const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
 
@@ -64,8 +74,9 @@ function getDeveloperDashboard(token) {
   }
 
   return {
-    totalTenants: tenants.length,
-    totalUsedLabel: formatUkuranMemori(totalUsedBytesAll),
+    totalTenants: Number(tenants.length) || 0,
+    totalUsedLabel: String(formatUkuranMemori(totalUsedBytesAll) || '0 B'),
+    devEmail: String(getScriptProp('DN_SMART_DEV_EMAIL') || ''),
     tenants: tenants
   };
 }
@@ -266,4 +277,116 @@ function cekKuotaNotarisAman(session, tambahanBytes) {
     );
   }
   return true;
+}
+
+/**
+ * Update Password Akun Developer + Opsi Kirim Notifikasi ke Email
+ */
+function updateDeveloperPasswordGAS(token, payload) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') {
+    throw new Error('Akses ditolak. Hanya untuk akun Developer.');
+  }
+
+  const oldPassword = String(payload.oldPassword || '');
+  const newPassword = String(payload.newPassword || '');
+  const devEmail = String(payload.email || '').trim();
+  const sendEmail = Boolean(payload.sendEmail);
+
+  if (!oldPassword) throw new Error('Kata sandi lama Developer wajib diisi.');
+  if (newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
+
+  const currentHash = getScriptProp('DN_SMART_DEV_PASS_HASH') || '';
+  if (hashPassword(oldPassword) !== currentHash) {
+    throw new Error('Kata sandi lama Developer tidak sesuai.');
+  }
+
+  setScriptProp('DN_SMART_DEV_PASS_HASH', hashPassword(newPassword));
+  if (devEmail) setScriptProp('DN_SMART_DEV_EMAIL', devEmail);
+
+  let emailSent = false;
+  const targetEmail = devEmail || getScriptProp('DN_SMART_DEV_EMAIL') || '';
+  if (sendEmail && targetEmail && typeof sendNotarisNotificationEmail === 'function') {
+    sendNotarisNotificationEmail(
+      targetEmail,
+      'Konfirmasi Update Password Developer — DN Smart',
+      'KEAMANAN AKUN DEVELOPER',
+      'Kata Sandi Developer Berhasil Diperbarui',
+      'Halo <strong>Developer</strong>,<br/>Kata sandi akses panel kontrol <strong>DN Smart</strong> baru saja diperbarui:',
+      [
+        { label: 'Username Developer', value: String(getScriptProp('DN_SMART_DEV_USER') || session.username) },
+        { label: 'Kata Sandi Baru', value: newPassword },
+        { label: 'Waktu Perubahan', value: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm') }
+      ]
+    );
+    emailSent = true;
+  }
+
+  return {
+    success: true,
+    emailSent: emailSent,
+    message: emailSent
+      ? 'Password Developer diperbarui & notifikasi terkirim ke ' + targetEmail + '.'
+      : 'Password Developer berhasil diperbarui.'
+  };
+}
+
+/**
+ * Reset / Ganti Password Akun Notaris oleh Developer + Opsi Kirim Email
+ */
+function resetNotarisPasswordByDevGAS(token, payload) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') {
+    throw new Error('Akses ditolak. Hanya untuk akun Developer.');
+  }
+  const targetId = String(payload.notarisId || '');
+  const newPassword = String(payload.newPassword || '');
+  const sendEmail = Boolean(payload.sendEmail);
+  if (!targetId) throw new Error('ID Notaris tidak valid.');
+  if (newPassword.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
+
+  return runWithLock(function() {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+    const rows = sheet.getDataRange().getValues();
+    let ownerRowIdx = -1;
+    let ownerRow = null;
+
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === targetId) {
+        ownerRowIdx = i + 1;
+        ownerRow = rows[i];
+        break;
+      }
+    }
+    if (ownerRowIdx === -1 || !ownerRow) throw new Error('Akun Notaris tidak ditemukan.');
+
+    sheet.getRange(ownerRowIdx, 4).setValue(hashPassword(newPassword));
+
+    let emailSent = false;
+    const email = String(ownerRow[20] || '').trim();
+    if (sendEmail && email && typeof sendNotarisNotificationEmail === 'function') {
+      sendNotarisNotificationEmail(
+        email,
+        'Pembaruan Kata Sandi Akun Notaris — DN Smart',
+        'PEMBARUAN KATA SANDI',
+        'Kata Sandi Akun Kantor Anda Diperbarui',
+        'Yth. <strong>' + String(ownerRow[16] || ownerRow[1]) + '</strong>,<br/>Developer telah memperbarui kata sandi akun Owner kantor Anda pada <strong>DN Smart</strong>:',
+        [
+          { label: 'ID Kantor', value: targetId },
+          { label: 'Username Login', value: String(ownerRow[2]) },
+          { label: 'Kata Sandi Baru', value: newPassword }
+        ]
+      );
+      emailSent = true;
+    }
+
+    return {
+      success: true,
+      emailSent: emailSent,
+      message: emailSent
+        ? 'Password Notaris diperbarui & dikirim ke email ' + email + '.'
+        : 'Password Notaris berhasil diperbarui.'
+    };
+  });
 }
