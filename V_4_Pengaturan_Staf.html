@@ -1,0 +1,344 @@
+<!-- =====================================================================
+     FILE 2 (TAHAP UPGRADE B) : V_4_Pengaturan_Staf.html
+     FUNGSI                   : Menu 4 (Khusus Owner) - Profil Kantor & Logo,
+                                Pengaturan Akun Karyawan (Izin Akses, Cek,
+                                Edit, Hapus Permanen), & 10 Log Terakhir
+     ===================================================================== -->
+<section id="section-menu4" class="hidden space-y-6 fade-in">
+
+  <!-- BAGIAN 1: PROFIL KANTOR NOTARIS & LOGO CETAKAN -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div>
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="building-2" class="w-5 h-5 text-blue-700 dark:text-blue-400"></i>
+          <span>Profil Kantor Notaris/PPAT &amp; Logo Cetakan PDF</span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Identitas dan logo ini tampil otomatis di semua cetakan PDF kantor Anda.</p>
+      </div>
+      <button type="button" id="m4-btn-save-office" onclick="saveOfficeProfileM4()"
+        class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold shadow-md">
+        Simpan Profil &amp; Logo
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+      <div>
+        <label class="block font-bold mb-1">Nama Kantor</label>
+        <input type="text" id="m4-off-nama" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+      <div class="md:col-span-2">
+        <label class="block font-bold mb-1">Nama Lengkap Notaris &amp; PPAT (Kop PDF)</label>
+        <input type="text" id="m4-off-ppat" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold mb-1">No. WhatsApp (08...)</label>
+        <input type="tel" id="m4-off-wa" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold mb-1">Email Resmi Kantor</label>
+        <input type="email" id="m4-off-email" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold mb-1">Ganti Logo Kantor (PNG/JPG, Maks 1 MB)</label>
+        <div class="flex items-center gap-2">
+          <img id="m4-off-logo-prev" src="" alt="Logo" class="hidden w-9 h-9 rounded-lg object-contain border bg-white p-0.5 shrink-0" />
+          <input type="file" id="m4-off-logo-file" accept="image/png, image/jpeg" onchange="handleM4OfficeLogoChange(event)" class="w-full text-[11px]" />
+        </div>
+      </div>
+      <div class="md:col-span-3">
+        <label class="block font-bold mb-1">Alamat Lengkap Kantor</label>
+        <input type="text" id="m4-off-alamat" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+    </div>
+  </div>
+
+  <!-- BAGIAN 2: PENGATURAN AKUN KARYAWAN / STAF -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div>
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="users" class="w-5 h-5 text-emerald-600"></i>
+          <span>Akun Karyawan &amp; Hak Akses (RBAC)</span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Owner memiliki akses penuh. Atur menu, hak cek, edit, hapus permanen, dan pantau 10 log terakhir tiap karyawan.</p>
+      </div>
+      <button type="button" onclick="openStaffModalM4(null)"
+        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5">
+        <i data-lucide="user-plus" class="w-4 h-4"></i>
+        <span>+ Tambah Karyawan</span>
+      </button>
+    </div>
+
+    <div id="m4-staff-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+  </div>
+</section>
+
+<!-- MODAL TAMBAH / EDIT KARYAWAN & IZIN AKSES -->
+<div id="m4-staff-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <h4 id="m4-staff-modal-title" class="text-sm sm:text-base font-extrabold">Tambah Akun Karyawan</h4>
+      <button type="button" onclick="closeModal('m4-staff-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-5 overflow-y-auto space-y-4 text-xs">
+      <input type="hidden" id="m4-stf-id" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold mb-1">Nama Lengkap Karyawan *</label>
+          <input type="text" id="m4-stf-nama" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">No. WhatsApp (08...)</label>
+          <input type="tel" id="m4-stf-wa" placeholder="0812..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Email Karyawan (Untuk Notifikasi)</label>
+          <input type="email" id="m4-stf-email" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Status Akun</label>
+          <select id="m4-stf-status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none">
+            <option value="AKTIF">AKTIF</option>
+            <option value="NONAKTIF">NONAKTIF</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Username Login *</label>
+          <input type="text" id="m4-stf-username" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Kata Sandi <span id="m4-stf-pass-hint" class="font-normal text-slate-400">(Min 6 karakter)</span></label>
+          <input type="password" id="m4-stf-password" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+      </div>
+
+      <!-- MATRIKS IZIN AKSES -->
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+        <div class="font-extrabold text-blue-700 dark:text-blue-400 uppercase tracking-wider">1. Menu yang Bisa Diakses</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu1" class="accent-blue-700" /> Menu 1 (Input Order)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu2" class="accent-blue-700" /> Menu 2 (Pantau Progres)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu3" class="accent-blue-700" /> Menu 3 (Dokumen &amp; Box)</label>
+        </div>
+        <div class="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider pt-2 border-t border-slate-200 dark:border-slate-700">2. Hak Cek, Edit, &amp; Hapus Permanen</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-view" class="accent-emerald-600" /> Bisa Cek / Lihat Detail Data</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-edit" class="accent-emerald-600" /> Bisa Edit &amp; Simpan Perubahan</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer text-rose-600"><input type="checkbox" id="m4-perm-delete" class="accent-rose-600" /> Bisa Hapus Permanen Order</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-pdf" class="accent-emerald-600" /> Bisa Cetak Laporan PDF</label>
+        </div>
+      </div>
+    </div>
+    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+      <button type="button" onclick="closeModal('m4-staff-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
+      <button type="button" id="m4-btn-save-staff" onclick="saveStaffM4()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Simpan &amp; Kirim Email</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 10 LOG AKTIVITAS TERAKHIR KARYAWAN -->
+<div id="m4-staff-logs-modal" class="hidden fixed inset-0 z-[83] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <h4 id="m4-logs-title" class="text-sm font-extrabold">10 Aktivitas Terakhir Karyawan</h4>
+        <p class="text-[11px] text-slate-300">Diambil ringan maksimal 10 log terbaru dari DB_LOGS.</p>
+      </div>
+      <button type="button" onclick="closeModal('m4-staff-logs-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div id="m4-staff-logs-body" class="p-5 overflow-y-auto space-y-2 text-xs"></div>
+  </div>
+</div>
+
+<script>
+  let m4StaffCache = [];
+  let m4OfficeLogoPayload = null;
+
+  function loadMenu4StaffDashboard() {
+    if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        const off = res.office || {};
+        document.getElementById('m4-off-nama').value = off.namaNotaris || '';
+        document.getElementById('m4-off-ppat').value = off.namaNotarisPpat || '';
+        document.getElementById('m4-off-wa').value = off.noWa || '';
+        document.getElementById('m4-off-email').value = off.emailNotaris || '';
+        document.getElementById('m4-off-alamat').value = off.alamatKantor || '';
+
+        const prev = document.getElementById('m4-off-logo-prev');
+        if (window.DN_LOGO_DATA_URL) { prev.src = window.DN_LOGO_DATA_URL; prev.classList.remove('hidden'); }
+        else prev.classList.add('hidden');
+
+        m4StaffCache = res.staffList || [];
+        renderM4StaffList();
+      })
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .getStaffAndOfficeMenu4GAS(window.DN_SESSION.token);
+  }
+
+  function handleM4OfficeLogoChange(e) {
+    const file = e.target.files[0];
+    const prev = document.getElementById('m4-off-logo-prev');
+    if (!file) { m4OfficeLogoPayload = null; return; }
+    if (file.size > 1048576) { showToast('Ukuran logo maksimal 1 MB.', 'error'); e.target.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      prev.src = ev.target.result;
+      prev.classList.remove('hidden');
+      m4OfficeLogoPayload = { name: file.name, mimeType: file.type || 'image/png', base64: ev.target.result.split(',')[1] };
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function saveOfficeProfileM4() {
+    const btn = document.getElementById('m4-btn-save-office');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const payload = {
+      namaNotaris: document.getElementById('m4-off-nama').value,
+      namaNotarisPpat: document.getElementById('m4-off-ppat').value,
+      noWa: document.getElementById('m4-off-wa').value,
+      emailNotaris: document.getElementById('m4-off-email').value,
+      alamatKantor: document.getElementById('m4-off-alamat').value,
+      logoData: m4OfficeLogoPayload
+    };
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Simpan Profil & Logo';
+        if (res.logoDataUrl) window.DN_LOGO_DATA_URL = res.logoDataUrl;
+        Object.assign(window.DN_SESSION, res.office || {});
+        if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI();
+        m4OfficeLogoPayload = null;
+        showToast(res.message, 'success');
+      })
+      .withFailureHandler(err => { btn.disabled = false; btn.textContent = 'Simpan Profil & Logo'; showToast(err.message, 'error'); })
+      .updateOfficeProfileMenu4GAS(window.DN_SESSION.token, payload);
+  }
+
+  function renderM4StaffList() {
+    const box = document.getElementById('m4-staff-list');
+    if (!m4StaffCache.length) {
+      box.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-400 italic">Belum ada akun karyawan. Klik "+ Tambah Karyawan" untuk membuat.</div>';
+      return;
+    }
+    box.innerHTML = m4StaffCache.map(st => {
+      const p = st.permissions || { menus: {}, actions: {} };
+      const menus = ['menu1', 'menu2', 'menu3'].filter(m => p.menus?.[m]).map(m => m.toUpperCase()).join(', ') || 'Tidak ada';
+      return `
+        <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2.5 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHtml(st.nama)}</div>
+              <div class="text-[11px] text-slate-500">@${escapeHtml(st.username)} • WA: ${escapeHtml(st.noWa || '-')}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${st.status === 'AKTIF' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${escapeHtml(st.status)}</span>
+          </div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-300">
+            <div><strong>Menu:</strong> ${escapeHtml(menus)}</div>
+            <div><strong>Izin:</strong> ${p.actions?.canView ? 'Cek ' : ''}${p.actions?.canEdit ? '• Edit ' : ''}${p.actions?.canDeletePermanent ? '• <span class="text-rose-600 font-bold">Hapus Permanen</span> ' : ''}${p.actions?.canPrintPdf ? '• PDF' : ''}</div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+            <button type="button" onclick="openStaffLogsM4('${escapeHtml(st.username)}', '${escapeHtml(st.nama)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">10 Log Terakhir</button>
+            <button type="button" onclick="openStaffModalM4('${st.staffId}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold">Edit &amp; Izin</button>
+            <button type="button" onclick="deleteStaffPermanentM4('${st.staffId}', '${escapeHtml(st.nama)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">Hapus Permanen</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openStaffModalM4(staffId) {
+    const st = staffId ? m4StaffCache.find(x => x.staffId === staffId) : null;
+    document.getElementById('m4-staff-modal-title').textContent = st ? 'Edit Akun & Izin Karyawan' : 'Tambah Akun Karyawan Baru';
+    document.getElementById('m4-stf-id').value = st ? st.staffId : '';
+    document.getElementById('m4-stf-nama').value = st ? st.nama : '';
+    document.getElementById('m4-stf-wa').value = st ? st.noWa : '';
+    document.getElementById('m4-stf-email').value = st ? st.email : '';
+    document.getElementById('m4-stf-status').value = st ? st.status : 'AKTIF';
+    document.getElementById('m4-stf-username').value = st ? st.username : '';
+    document.getElementById('m4-stf-password').value = '';
+    document.getElementById('m4-stf-pass-hint').textContent = st ? '(Kosongkan jika tidak diganti)' : '(Min 6 karakter)';
+
+    const p = st?.permissions || { menus: { menu1: true, menu2: true, menu3: true }, actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true } };
+    document.getElementById('m4-perm-menu1').checked = Boolean(p.menus?.menu1);
+    document.getElementById('m4-perm-menu2').checked = Boolean(p.menus?.menu2);
+    document.getElementById('m4-perm-menu3').checked = Boolean(p.menus?.menu3);
+    document.getElementById('m4-perm-view').checked = Boolean(p.actions?.canView);
+    document.getElementById('m4-perm-edit').checked = Boolean(p.actions?.canEdit);
+    document.getElementById('m4-perm-delete').checked = Boolean(p.actions?.canDeletePermanent);
+    document.getElementById('m4-perm-pdf').checked = Boolean(p.actions?.canPrintPdf);
+
+    document.getElementById('m4-staff-modal').classList.remove('hidden');
+  }
+
+  function saveStaffM4() {
+    const btn = document.getElementById('m4-btn-save-staff');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const payload = {
+      staffId: document.getElementById('m4-stf-id').value,
+      nama: document.getElementById('m4-stf-nama').value,
+      noWa: document.getElementById('m4-stf-wa').value,
+      email: document.getElementById('m4-stf-email').value,
+      status: document.getElementById('m4-stf-status').value,
+      username: document.getElementById('m4-stf-username').value,
+      password: document.getElementById('m4-stf-password').value,
+      permissions: {
+        isOwner: false,
+        menus: {
+          menu1: document.getElementById('m4-perm-menu1').checked,
+          menu2: document.getElementById('m4-perm-menu2').checked,
+          menu3: document.getElementById('m4-perm-menu3').checked,
+          menu4: false
+        },
+        actions: {
+          canView: document.getElementById('m4-perm-view').checked,
+          canEdit: document.getElementById('m4-perm-edit').checked,
+          canDeletePermanent: document.getElementById('m4-perm-delete').checked,
+          canPrintPdf: document.getElementById('m4-perm-pdf').checked
+        }
+      }
+    };
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Simpan & Kirim Email';
+        closeModal('m4-staff-modal');
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(err => { btn.disabled = false; btn.textContent = 'Simpan & Kirim Email'; showToast(err.message, 'error'); })
+      .saveStaffAccountMenu4GAS(window.DN_SESSION.token, payload);
+  }
+
+  function deleteStaffPermanentM4(staffId, nama) {
+    if (!confirm('Hapus PERMANEN akun karyawan "' + nama + '"? Tindakan ini tidak dapat dibatalkan.')) return;
+    google.script.run
+      .withSuccessHandler(function(res) { showToast(res.message, 'success'); loadMenu4StaffDashboard(); })
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .deleteStaffPermanentMenu4GAS(window.DN_SESSION.token, staffId);
+  }
+
+  function openStaffLogsM4(username, nama) {
+    document.getElementById('m4-logs-title').textContent = '10 Aktivitas Terakhir — ' + nama;
+    const body = document.getElementById('m4-staff-logs-body');
+    body.innerHTML = '<div class="text-slate-400 italic py-6 text-center">Mengambil 10 log terakhir...</div>';
+    document.getElementById('m4-staff-logs-modal').classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(function(logs) {
+        if (!logs || !logs.length) {
+          body.innerHTML = '<div class="text-slate-400 italic py-6 text-center">Belum ada aktivitas tercatat untuk karyawan ini.</div>';
+          return;
+        }
+        body.innerHTML = logs.map(l => `
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+            <div class="flex justify-between font-bold"><span>[${escapeHtml(l.orderId)}] ${escapeHtml(l.action)}</span><span class="text-slate-400">${escapeHtml(l.timestamp)}</span></div>
+            <div class="text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtml(l.note)}</div>
+          </div>
+        `).join('');
+      })
+      .withFailureHandler(err => { body.innerHTML = '<div class="text-rose-600 text-center py-4">' + escapeHtml(err.message) + '</div>'; })
+      .getStaffLast10LogsGAS(window.DN_SESSION.token, username, nama);
+  }
+</script>
+
+

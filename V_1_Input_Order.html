@@ -1,0 +1,413 @@
+<!-- =====================================================================
+     FILE 3 (TAHAP 2 - UPGRADE C) : V_1_Input_Order.html
+     FUNGSI                       : Menu 1 - Form Input Order, Upload Drive,
+                                    Pending, WA, RBAC, & PDF Berlogo Kantor
+     ===================================================================== -->
+<section id="section-menu1" class="space-y-6 fade-in">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+    <div class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="folder-plus" class="w-5 h-5 text-blue-700 dark:text-blue-400"></i>
+          <span id="form-mode-title">Input Order Baru Notaris</span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Isi data dari atas ke bawah dalam satu halaman, lalu pilih Simpan Pending atau Submit OK.</p>
+      </div>
+      <button type="button" onclick="initInputFormMenu1()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg">
+        Kosongkan Form
+      </button>
+    </div>
+
+    <form id="order-input-form" class="p-5 sm:p-6 space-y-6" onsubmit="return false;">
+      <input type="hidden" id="editing-pending-id" value="" />
+      <input type="hidden" id="editing-drive-folder-id" value="" />
+
+      <!-- BAGIAN 1: DATA KONSUMEN & AKTA -->
+      <div class="space-y-4">
+        <div class="flex items-center gap-2.5 pb-2 border-b border-slate-200 dark:border-slate-800">
+          <span class="w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center">1</span>
+          <h4 class="text-sm font-extrabold uppercase tracking-wide">Data Konsumen &amp; Jenis Akta</h4>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-7">
+            <label class="block text-xs font-bold mb-1.5">1. Nama Konsumen / Debitur *</label>
+            <input type="text" id="inp-konsumen" placeholder="Nama lengkap konsumen" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
+          </div>
+          <div class="md:col-span-5">
+            <label class="block text-xs font-bold mb-1.5">2. Jenis Kustomer *</label>
+            <select id="inp-kategori-tipe" onchange="handleCustomerCategoryChange()" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-semibold outline-none">
+              <option value="Bank">Bank</option>
+              <option value="Developer">Developer</option>
+              <option value="PT">PT / Perusahaan</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="bank-details-wrapper" class="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div><label class="block text-xs font-bold mb-1">Nama Bank *</label><input type="text" id="inp-bank-nama" placeholder="Bank BTN" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 rounded-xl text-sm outline-none" /></div>
+          <div><label class="block text-xs font-bold mb-1">Cabang Bank *</label><input type="text" id="inp-bank-cabang" placeholder="KC Batam" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 rounded-xl text-sm outline-none" /></div>
+          <div><label class="block text-xs font-bold mb-1">Kepala Cabang *</label><input type="text" id="inp-bank-kacab" placeholder="Nama Kacab" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 rounded-xl text-sm outline-none" /></div>
+        </div>
+
+        <div id="non-bank-details-wrapper" class="hidden bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+          <label class="block text-xs font-bold mb-1">Nama Developer / PT *</label>
+          <input type="text" id="inp-kategori-nama" placeholder="Nama perusahaan/developer" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">Jenis Akta *</label>
+            <select id="inp-jenis-akta" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
+              <option value="AJB & APHT">AJB &amp; APHT</option>
+              <option value="AJB (Akta Jual Beli)">AJB</option>
+              <option value="APHT">APHT</option>
+              <option value="SKMHT">SKMHT</option>
+              <option value="PK Notariil">PK Notariil</option>
+              <option value="PPJB">PPJB</option>
+              <option value="Akta Pendirian / Perubahan PT">Akta PT</option>
+              <option value="Roya & Balik Nama">Roya &amp; Balik Nama</option>
+            </select>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">Tanggal Akad</label><input type="date" id="inp-tgl-akad" onchange="handleAkadDateChange(this.value)" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
+          <div><label class="block text-xs font-bold mb-1">Nomor Akad</label><input type="text" id="inp-no-akad" placeholder="Opsional" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="md:col-span-2"><label class="block text-xs font-bold mb-1">Nomor SHGB / HM</label><input type="text" id="inp-no-shgb" placeholder="SHGB No. 04512" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
+          <div><label class="block text-xs font-bold mb-1">Rencana Selesai (+3 Bln)</label><input type="date" id="inp-tgl-selesai" class="w-full px-3 py-2.5 bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl text-sm font-semibold outline-none" /></div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Tgl &amp; No. Akta</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="date" id="inp-tgl-akta" class="px-2 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+              <input type="text" id="inp-no-akta" placeholder="No." class="px-2 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BAGIAN 2: PEKERJAAN & BIAYA -->
+      <div class="space-y-3 pt-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center">2</span><h4 class="text-sm font-extrabold uppercase">Pekerjaan &amp; Rincian Biaya</h4></div>
+          <div class="flex gap-2">
+            <button type="button" id="m1-btn-pdf-est" onclick="openQuotationPreviewModal()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Pratinjau PDF Estimasi</button>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="custom-scope-name" placeholder="Tambah pekerjaan lain..." class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+          <input type="number" id="custom-scope-cost" placeholder="Biaya (Rp)" class="w-32 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+          <button type="button" onclick="addCustomScopeM1()" class="px-4 py-2 bg-blue-700 text-white text-xs font-bold rounded-xl">+ Tambah</button>
+        </div>
+        <div id="m1-scopes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <div class="p-3 rounded-xl bg-slate-900 text-white flex justify-between items-center text-xs">
+          <span class="font-bold">Total Estimasi Biaya</span>
+          <span id="m1-total-biaya" class="text-base font-extrabold text-amber-300">Rp 0</span>
+        </div>
+      </div>
+
+      <!-- BAGIAN 3: DOKUMEN AKAD & UPLOAD DRIVE -->
+      <div class="space-y-3 pt-2">
+        <div class="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+          <span class="w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center">3</span>
+          <h4 class="text-sm font-extrabold uppercase">Dokumen Akad &amp; Upload Berkas Drive</h4>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="custom-akad-doc-input" placeholder="Tambah dokumen dibawa saat akad..." class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+          <button type="button" onclick="addCustomAkadDoc()" class="px-4 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl">+ Dokumen</button>
+        </div>
+        <div id="m1-akad-docs-grid" class="flex flex-wrap gap-2"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2">
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+            <label class="block font-bold mb-1">1. Berkas Konsumen &amp; SPPK</label>
+            <input type="file" multiple onchange="handleM1FileSelect(event, 'konsumen')" class="w-full text-[11px]" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+            <label class="block font-bold mb-1">2. Berkas Perusahaan / Mitra</label>
+            <input type="file" multiple onchange="handleM1FileSelect(event, 'perusahaan')" class="w-full text-[11px]" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+            <label class="block font-bold mb-1">3. Sertifikat &amp; Objek</label>
+            <input type="file" multiple onchange="handleM1FileSelect(event, 'agunan')" class="w-full text-[11px]" />
+          </div>
+        </div>
+        <div id="m1-files-queued" class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold"></div>
+      </div>
+
+      <!-- TOMBOL AKSI SIMPAN -->
+      <div id="m1-submit-actions-bar" class="flex flex-wrap justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="openReviewConfirmModal('pending')" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-md">Simpan Pending</button>
+        <button type="button" onclick="openReviewConfirmModal('submit')" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-lg">Submit OK ke Daftar Kerja</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- DAFTAR DRAFT PENDING -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-3">
+    <h4 class="text-sm font-extrabold">Daftar Draft Pending</h4>
+    <div id="pending-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+  </div>
+</section>
+
+<!-- MODAL KONFIRMASI GASS / HOP -->
+<div id="review-confirm-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
+    <h4 id="review-modal-title" class="text-base font-extrabold">Konfirmasi Simpan</h4>
+    <div id="review-modal-body" class="text-xs space-y-1.5 text-slate-600 dark:text-slate-300"></div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="closeModal('review-confirm-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Hop! Cek Lagi</button>
+      <button type="button" id="btn-gass-confirm" onclick="executeGassMenu1()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Gass! (Simpan ke Cloud)</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL WHATSAPP SHARE -->
+<div id="wa-modal" class="hidden fixed inset-0 z-[86] bg-slate-950/75 flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 dark:border-slate-800">
+    <div class="flex justify-between items-center"><h4 class="text-sm font-extrabold">Kirim Ringkasan ke WhatsApp</h4><button type="button" onclick="closeModal('wa-modal')">✕</button></div>
+    <textarea id="wa-message-text" rows="5" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs"></textarea>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal('wa-modal')" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Tutup</button>
+      <a id="wa-direct-link" href="#" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Buka WhatsApp</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  let m1Scopes = [];
+  let m1AkadDocs = [];
+  let m1PendingFiles = [];
+  let m1ReviewAction = 'submit';
+
+  function initInputFormMenu1() {
+    document.getElementById('order-input-form')?.reset();
+    document.getElementById('editing-pending-id').value = '';
+    document.getElementById('editing-drive-folder-id').value = '';
+    m1PendingFiles = [];
+    document.getElementById('m1-files-queued').textContent = '';
+
+    m1Scopes = [
+      { category: 'Akta', name: 'Pembuatan Akta AJB & APHT', cost: 4500000, selected: true },
+      { category: 'BPN', name: 'Cek Sertifikat & Zona Nilai Tanah', cost: 350000, selected: true },
+      { category: 'BPN', name: 'Balik Nama Sertifikat', cost: 2000000, selected: false },
+      { category: 'BPN', name: 'Pemasangan Hak Tanggungan (HT-el)', cost: 1500000, selected: false },
+      { category: 'Pajak', name: 'Validasi SSP & BPHTB', cost: 500000, selected: false }
+    ];
+    m1AkadDocs = [
+      { name: 'Sertifikat Asli', selected: true },
+      { name: 'KTP & KK Para Pihak', selected: true },
+      { name: 'PBB Tahun Berjalan', selected: true },
+      { name: 'Cover Note Bank', selected: false }
+    ];
+    handleCustomerCategoryChange();
+    renderM1Scopes();
+    renderAkadDocsChecklist();
+
+    const canEdit = typeof hasPermAction === 'function' ? hasPermAction('canEdit') : true;
+    const canPdf = typeof hasPermAction === 'function' ? hasPermAction('canPrintPdf') : true;
+    document.getElementById('m1-submit-actions-bar')?.classList.toggle('hidden', !canEdit);
+    document.getElementById('m1-btn-pdf-est')?.classList.toggle('hidden', !canPdf);
+  }
+
+  function handleCustomerCategoryChange() {
+    const tipe = document.getElementById('inp-kategori-tipe').value;
+    document.getElementById('bank-details-wrapper').classList.toggle('hidden', tipe !== 'Bank');
+    document.getElementById('non-bank-details-wrapper').classList.toggle('hidden', tipe === 'Bank');
+  }
+
+  function handleAkadDateChange(val) {
+    if (!val) return;
+    const d = new Date(val);
+    d.setMonth(d.getMonth() + 3);
+    document.getElementById('inp-tgl-selesai').value = d.toISOString().slice(0, 10);
+  }
+
+  function renderM1Scopes() {
+    const grid = document.getElementById('m1-scopes-grid');
+    grid.innerHTML = m1Scopes.map((s, idx) => `
+      <div class="p-3 rounded-xl border ${s.selected ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30' : 'border-slate-200 dark:border-slate-700'} text-xs space-y-1.5">
+        <label class="flex items-center gap-2 font-bold cursor-pointer">
+          <input type="checkbox" ${s.selected ? 'checked' : ''} onchange="m1Scopes[${idx}].selected=this.checked; renderM1Scopes();" class="accent-blue-700" />
+          <span>${escapeHtml(s.name)}</span>
+        </label>
+        <input type="number" value="${s.cost}" onchange="m1Scopes[${idx}].cost=Number(this.value)||0; updateM1Total();" class="w-full px-2.5 py-1 rounded-lg border bg-white dark:bg-slate-900 font-bold text-right" />
+      </div>
+    `).join('');
+    updateM1Total();
+  }
+
+  function updateM1Total() {
+    const total = m1Scopes.filter(s => s.selected).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    document.getElementById('m1-total-biaya').textContent = formatRupiah(total);
+  }
+
+  function addCustomScopeM1() {
+    const n = document.getElementById('custom-scope-name');
+    const c = document.getElementById('custom-scope-cost');
+    if (!n.value.trim()) return;
+    m1Scopes.push({ category: 'Tambahan', name: n.value.trim(), cost: Number(c.value) || 0, selected: true });
+    n.value = ''; c.value = '';
+    renderM1Scopes();
+  }
+
+  function renderAkadDocsChecklist() {
+    document.getElementById('m1-akad-docs-grid').innerHTML = m1AkadDocs.map((d, idx) => `
+      <label class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${d.selected ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700'}">
+        <input type="checkbox" class="hidden" ${d.selected ? 'checked' : ''} onchange="m1AkadDocs[${idx}].selected=this.checked; renderAkadDocsChecklist();" />
+        <span>${d.selected ? '✓' : '+'} ${escapeHtml(d.name)}</span>
+      </label>
+    `).join('');
+  }
+
+  function addCustomAkadDoc() {
+    const inp = document.getElementById('custom-akad-doc-input');
+    if (!inp.value.trim()) return;
+    m1AkadDocs.push({ name: inp.value.trim(), selected: true });
+    inp.value = '';
+    renderAkadDocsChecklist();
+  }
+
+  function handleM1FileSelect(e, bucket) {
+    const files = Array.from(e.target.files || []);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        m1PendingFiles.push({ bucket: bucket, name: file.name, mimeType: file.type, size: file.size, base64: ev.target.result.split(',')[1] });
+        document.getElementById('m1-files-queued').textContent = m1PendingFiles.length + ' file siap diupload ke Drive.';
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function collectFormPayload() {
+    const tipe = document.getElementById('inp-kategori-tipe').value;
+    const bankNama = document.getElementById('inp-bank-nama').value.trim();
+    const bankCabang = document.getElementById('inp-bank-cabang').value.trim();
+    return {
+      editingPendingId: document.getElementById('editing-pending-id').value,
+      driveFolderId: document.getElementById('editing-drive-folder-id').value,
+      konsumen: document.getElementById('inp-konsumen').value.trim(),
+      kategoriTipe: tipe,
+      bankNama: tipe === 'Bank' ? bankNama : '',
+      bankCabang: tipe === 'Bank' ? bankCabang : '',
+      bankKacab: tipe === 'Bank' ? document.getElementById('inp-bank-kacab').value.trim() : '',
+      kategoriNama: tipe === 'Bank' ? [bankNama, bankCabang].filter(Boolean).join(' - ') : document.getElementById('inp-kategori-nama').value.trim(),
+      jenisAkta: document.getElementById('inp-jenis-akta').value,
+      tglAkad: document.getElementById('inp-tgl-akad').value,
+      noAkad: document.getElementById('inp-no-akad').value.trim(),
+      noShgb: document.getElementById('inp-no-shgb').value.trim(),
+      tglSelesai: document.getElementById('inp-tgl-selesai').value,
+      tglAkta: document.getElementById('inp-tgl-akta').value,
+      noAkta: document.getElementById('inp-no-akta').value.trim(),
+      selectedScopes: m1Scopes.filter(s => s.selected),
+      akadBroughtDocs: m1AkadDocs.filter(d => d.selected).map(d => d.name)
+    };
+  }
+
+  function openReviewConfirmModal(actionType) {
+    if (!hasPermAction('canEdit')) return showToast('Akun Anda tidak memiliki izin menyimpan/mengedit.', 'error');
+    const p = collectFormPayload();
+    if (!p.konsumen) return showToast('Nama Konsumen wajib diisi.', 'error');
+    m1ReviewAction = actionType;
+    document.getElementById('review-modal-title').textContent = actionType === 'pending' ? 'Simpan ke Pending?' : 'Submit OK ke Daftar Kerja?';
+    document.getElementById('review-modal-body').innerHTML = `
+      <div><strong>Konsumen:</strong> ${escapeHtml(p.konsumen)}</div>
+      <div><strong>Mitra:</strong> ${escapeHtml(p.kategoriTipe)} - ${escapeHtml(p.kategoriNama)}</div>
+      <div><strong>Pekerjaan:</strong> ${p.selectedScopes.length} item</div>
+      <div><strong>File Upload Drive:</strong> ${m1PendingFiles.length} file</div>
+    `;
+    document.getElementById('review-confirm-modal').classList.remove('hidden');
+  }
+
+  function executeGassMenu1() {
+    const btn = document.getElementById('btn-gass-confirm');
+    btn.disabled = true; btn.textContent = 'Menyimpan ke Cloud...';
+    const fn = m1ReviewAction === 'pending' ? 'savePendingOrderGAS' : 'submitFinalOrderGAS';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false; btn.textContent = 'Gass! (Simpan ke Cloud)';
+        closeModal('review-confirm-modal');
+        showToast(res.message, 'success');
+        initInputFormMenu1();
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false; btn.textContent = 'Gass! (Simpan ke Cloud)';
+        showToast(err.message || 'Gagal menyimpan.', 'error');
+      })[fn](window.DN_SESSION.token, collectFormPayload(), m1PendingFiles);
+  }
+
+  function renderPendingList() {
+    const box = document.getElementById('pending-orders-list');
+    if (!window.DN_PENDING.length) {
+      box.innerHTML = '<div class="col-span-full text-center py-4 text-xs text-slate-400 italic">Belum ada draft pending.</div>';
+      return;
+    }
+    const canDel = hasPermAction('canDeletePermanent');
+    box.innerHTML = window.DN_PENDING.map(p => `
+      <div class="p-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 text-xs">
+        <div class="flex justify-between"><span class="font-extrabold">${escapeHtml(p.id)}</span><span class="text-slate-500">${escapeHtml(p.savedAt || '')}</span></div>
+        <div class="font-extrabold text-sm">${escapeHtml(p.konsumen)}</div>
+        <div class="text-slate-600 dark:text-slate-300">${escapeHtml(p.kategoriNama)} • ${escapeHtml(p.jenisAkta)}</div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="openWhatsAppShare('${p.id}')" class="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-xl">WhatsApp</button>
+          ${canDel ? `<button type="button" onclick="deletePendingM1('${p.id}')" class="px-3 py-1.5 bg-rose-100 text-rose-800 font-bold rounded-xl">Hapus</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function deletePendingM1(id) {
+    if (!confirm('Hapus permanen draft pending ' + id + '?')) return;
+    google.script.run
+      .withSuccessHandler(() => loadInitialWorkspaceData())
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .deletePendingOrderGAS(window.DN_SESSION.token, id);
+  }
+
+  function openWhatsAppShare(id) {
+    const p = window.DN_PENDING.find(x => x.id === id);
+    if (!p) return;
+    const text = `*DN SMART — DRAFT ORDER*\nKonsumen: *${p.konsumen}*\nMitra: ${p.kategoriNama}\nAkta: ${p.jenisAkta}`;
+    document.getElementById('wa-message-text').value = text;
+    document.getElementById('wa-direct-link').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    document.getElementById('wa-modal').classList.remove('hidden');
+  }
+
+  // PDF ESTIMASI BIAYA BERLOGO KANTOR (MILIK MENU 1)
+  function openQuotationPreviewModal() {
+    if (!hasPermAction('canPrintPdf')) return showToast('Akun Anda tidak memiliki izin cetak PDF.', 'error');
+    const p = collectFormPayload();
+    const total = p.selectedScopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — Estimasi Biaya (Menu 1)';
+    document.getElementById('pdf-modal-toolbar').classList.add('hidden');
+    document.getElementById('printable-quotation-sheet').innerHTML = `
+      ${getNotarisPdfHeaderHtml('ESTIMASI BIAYA PENGURUSAN AKTA & BPN')}
+      <div class="text-xs space-y-1">
+        <div><strong>Konsumen:</strong> ${escapeHtml(p.konsumen || '-')}</div>
+        <div><strong>Mitra:</strong> ${escapeHtml(p.kategoriNama || '-')} • <strong>Akta:</strong> ${escapeHtml(p.jenisAkta)}</div>
+      </div>
+      <table class="w-full text-xs border-collapse border border-slate-300">
+        <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Pekerjaan</th><th class="p-2 border text-right">Estimasi Biaya</th></tr></thead>
+        <tbody>${p.selectedScopes.map(s => `<tr><td class="p-2 border">${escapeHtml(s.name)}</td><td class="p-2 border text-right">${formatRupiah(s.cost)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr class="bg-slate-900 text-white font-extrabold"><td class="p-2 border text-right">TOTAL ESTIMASI</td><td class="p-2 border text-right">${formatRupiah(total)}</td></tr></tfoot>
+      </table>
+    `;
+    window.DN_ACTIVE_PDF_FN = function() {
+      const { jsPDF } = window.jspdf;
+      const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
+      const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
+      const startY = drawNotarisPdfHeader(doc, 'ESTIMASI BIAYA PENGURUSAN');
+      doc.setFontSize(10);
+      doc.text('Konsumen: ' + (p.konsumen || '-') + ' | Mitra: ' + (p.kategoriNama || '-'), 14, startY + 2);
+      doc.autoTable({
+        startY: startY + 7,
+        head: [['Pekerjaan', 'Estimasi Biaya']],
+        body: p.selectedScopes.map(s => [s.name, formatRupiah(s.cost)]),
+        foot: [['TOTAL ESTIMASI', formatRupiah(total)]]
+      });
+      doc.save('Estimasi_' + (p.konsumen || 'Order').replace(/\s+/g, '_') + '.pdf');
+    };
+    document.getElementById('quotation-modal').classList.remove('hidden');
+  }
+</script>

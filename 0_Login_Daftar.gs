@@ -1,0 +1,380 @@
+// =====================================================================
+// FILE 2 (TAHAP 1 - UPGRADE A+) : 0_Login_Daftar.gs
+// FUNGSI                        : Setup Drive, DB_GLOBAL_AUTH (22 Kolom),
+//                                 Daftar Notaris + Alamat/Email/WA(0)/Logo,
+//                                 Email HTML Nuansa Notaris, & Login RBAC
+// =====================================================================
+
+function getDefaultOwnerPermissions() {
+  return {
+    isOwner: true,
+    menus: { menu1: true, menu2: true, menu3: true, menu4: true },
+    actions: { canView: true, canEdit: true, canDeletePermanent: true, canPrintPdf: true }
+  };
+}
+
+function getDefaultStaffPermissions() {
+  return {
+    isOwner: false,
+    menus: { menu1: true, menu2: true, menu3: true, menu4: false },
+    actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true }
+  };
+}
+
+/**
+ * Memastikan DB_GLOBAL_AUTH -> Users_Notaris memiliki 22 kolom lengkap
+ */
+function ensureAuthSchemaCols(sheet) {
+  const headers = [
+    'notaris_id', 'nama_notaris', 'username', 'password_hash', 'role',
+    'parent_notaris_id', 'root_folder_id', 'db_master_id', 'db_detail_id',
+    'db_logs_id', 'berkas_folder_id', 'pending_folder_id', 'status',
+    'expired_at', 'quota_limit_mb', 'created_at',
+    'nama_notaris_ppat', 'logo_file_id', 'permissions_json',
+    'alamat_kantor', 'email_notaris', 'no_wa'
+  ];
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    sheet.getRange('V:V').setNumberFormat('@');
+    return;
+  }
+  const lastCol = sheet.getLastColumn();
+  if (lastCol < headers.length) {
+    for (let c = lastCol + 1; c <= headers.length; c++) {
+      sheet.getRange(1, c).setValue(headers[c - 1]);
+    }
+  }
+  sheet.getRange('V:V').setNumberFormat('@');
+}
+
+/**
+ * Mengambil Data URL Base64 dari file Logo di Google Drive (ringan untuk jsPDF)
+ */
+function getLogoDataUrlById(fileId) {
+  if (!fileId) return '';
+  try {
+    const file = DriveApp.getFileById(String(fileId));
+    const blob = file.getBlob();
+    if (blob.getBytes().length > 1500000) return '';
+    const mime = blob.getContentType() || 'image/png';
+    const b64 = Utilities.base64Encode(blob.getBytes());
+    return 'data:' + mime + ';base64,' + b64;
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * Template Email HTML Profesional Nuansa Notaris & PPAT (Navy & Gold)
+ */
+function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introText, detailRows, footerNote) {
+  const cleanEmail = String(toEmail || '').trim();
+  if (!cleanEmail || cleanEmail.indexOf('@') === -1) return false;
+
+  const rowsHtml = (detailRows || []).map(item => `
+    <tr>
+      <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:13px;font-weight:600;width:38%;background:#f8fafc;">${item.label}</td>
+      <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:13px;font-weight:700;">${item.value}</td>
+    </tr>
+  `).join('');
+
+  const htmlBody = `
+  <div style="font-family:'Segoe UI',Arial,sans-serif;background:#f1f5f9;padding:28px 16px;margin:0;">
+    <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 10px 25px rgba(15,23,42,0.08);">
+      <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);padding:26px 28px;border-bottom:4px solid #d97706;">
+        <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,0.18);border:1px solid rgba(251,191,36,0.45);color:#fcd34d;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">
+          ${badgeText || 'DN SMART • DIGITAL NOTARIS'}
+        </div>
+        <h1 style="margin:12px 0 4px;color:#ffffff;font-size:21px;font-weight:800;letter-spacing:-0.3px;">${title}</h1>
+        <p style="margin:0;color:#cbd5e1;font-size:12px;">Sistem Manajemen Kantor Notaris &amp; PPAT Terintegrasi Cloud</p>
+      </div>
+      <div style="padding:26px 28px;color:#334155;font-size:14px;line-height:1.6;">
+        <p style="margin:0 0 18px;">${introText}</p>
+        <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:20px;">
+          ${rowsHtml}
+        </table>
+        <div style="background:#fffbeb;border-left:4px solid #d97706;padding:12px 14px;border-radius:6px;font-size:12px;color:#78350f;">
+          ${footerNote || 'Harap simpan informasi ini dengan aman. Jika Anda tidak merasa melakukan aktivitas ini, segera hubungi Administrator / Developer DN Smart.'}
+        </div>
+      </div>
+      <div style="background:#0f172a;padding:16px 28px;text-align:center;color:#94a3b8;font-size:11px;">
+        Email resmi otomatis dari <strong style="color:#fcd34d;">DN Smart — Digital Notaris Smart</strong>.<br/>
+        Dikirim pada ${Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm')} WIB
+      </div>
+    </div>
+  </div>`;
+
+  try {
+    MailApp.sendEmail({
+      to: cleanEmail,
+      subject: subject,
+      htmlBody: htmlBody,
+      name: 'DN Smart — Digital Notaris'
+    });
+    return true;
+  } catch (e) {
+    Logger.log('Gagal kirim email ke ' + cleanEmail + ': ' + e.message);
+    return false;
+  }
+}
+
+/**
+ * JALANKAN SEKALI SAJA dari editor Apps Script.
+ */
+function initRootDNSmart() {
+  const existingRootId = getScriptProp('DN_SMART_ROOT_ID');
+  const existingAuthId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (existingRootId && existingAuthId) {
+    const authSS = SpreadsheetApp.openById(existingAuthId);
+    ensureAuthSchemaCols(authSS.getSheetByName('Users_Notaris'));
+    return { status: 'ALREADY_EXISTS', rootId: existingRootId, authDbId: existingAuthId };
+  }
+
+  const rootFolder = DriveApp.createFolder('DN - SMART');
+  const authSS = SpreadsheetApp.create('DB_GLOBAL_AUTH');
+  DriveApp.getFileById(authSS.getId()).moveTo(rootFolder);
+
+  const userSheet = authSS.getSheets()[0];
+  userSheet.setName('Users_Notaris');
+  ensureAuthSchemaCols(userSheet);
+
+  setScriptProp('DN_SMART_ROOT_ID', rootFolder.getId());
+  setScriptProp('DN_SMART_AUTH_DB_ID', authSS.getId());
+  if (!getScriptProp('DN_SMART_DEV_USER')) {
+    setScriptProp('DN_SMART_DEV_USER', 'dev.dnsmart');
+  }
+  if (!getScriptProp('DN_SMART_DEV_PASS_HASH')) {
+    setScriptProp('DN_SMART_DEV_PASS_HASH', hashPassword('devsmart2026'));
+  }
+
+  Logger.log('Inisialisasi DN - SMART sukses! Root ID: ' + rootFolder.getId());
+  return { status: 'CREATED', rootId: rootFolder.getId(), authDbId: authSS.getId() };
+}
+
+/**
+ * Daftar Akun Notaris Baru -> Drive + 3 DB + Alamat + Email + WA (0 tetap terjaga) + Kirim Email Selamat Datang
+ */
+function registerNotaris(payload) {
+  return runWithLock(function() {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    const rootId = getScriptProp('DN_SMART_ROOT_ID');
+    if (!authDbId || !rootId) throw new Error('Sistem belum diinisialisasi. Jalankan initRootDNSmart() dulu.');
+
+    const namaNotaris = String(payload.namaNotaris || '').trim();
+    const namaNotarisPpat = String(payload.namaNotarisPpat || namaNotaris).trim();
+    const alamatKantor = String(payload.alamatKantor || '').trim();
+    const emailNotaris = String(payload.emailNotaris || '').trim().toLowerCase();
+    const noWa = String(payload.noWa || '').replace(/[^\d+]/g, '');
+    const username = String(payload.username || '').trim().toLowerCase();
+    const password = String(payload.password || '');
+
+    if (!namaNotaris || !username || password.length < 6) {
+      throw new Error('Nama Kantor/Notaris, username, dan kata sandi (min 6 karakter) wajib diisi.');
+    }
+    if (!payload.skipContactValidation && (!alamatKantor || !emailNotaris || !noWa)) {
+      throw new Error('Alamat kantor, email, dan nomor WhatsApp wajib diisi.');
+    }
+
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const sheet = authSS.getSheetByName('Users_Notaris');
+    ensureAuthSchemaCols(sheet);
+
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][2]).trim().toLowerCase() === username) {
+        throw new Error('Username "' + username + '" sudah terdaftar.');
+      }
+    }
+
+    const notarisId = 'NTR-' + Math.floor(1000 + Math.random() * 9000);
+    const rootFolder = DriveApp.getFolderById(rootId);
+    const safeName = namaNotaris.replace(/[\\/:*?"<>|]/g, '_');
+    const notarisFolder = rootFolder.createFolder(notarisId + ' - ' + safeName);
+
+    const dbFolder = notarisFolder.createFolder('00_DATABASE');
+    const berkasFolder = notarisFolder.createFolder('01_BERKAS_KONSUMEN');
+    const pendingFolder = notarisFolder.createFolder('02_DRAFT_PENDING');
+
+    let logoFileId = '';
+    if (payload.logoData && payload.logoData.base64) {
+      const decoded = Utilities.base64Decode(payload.logoData.base64);
+      const mime = payload.logoData.mimeType || 'image/png';
+      const ext = mime.indexOf('jpeg') > -1 || mime.indexOf('jpg') > -1 ? 'jpg' : 'png';
+      const blob = Utilities.newBlob(decoded, mime, 'LOGO_' + notarisId + '.' + ext);
+      logoFileId = dbFolder.createFile(blob).getId();
+    }
+
+    const masterSS = SpreadsheetApp.create('DB_MASTER_' + notarisId);
+    const detailSS = SpreadsheetApp.create('DB_DETAIL_' + notarisId);
+    const logsSS = SpreadsheetApp.create('DB_LOGS_' + notarisId);
+
+    DriveApp.getFileById(masterSS.getId()).moveTo(dbFolder);
+    DriveApp.getFileById(detailSS.getId()).moveTo(dbFolder);
+    DriveApp.getFileById(logsSS.getId()).moveTo(dbFolder);
+
+    if (typeof setupSheetMenu1 === 'function') setupSheetMenu1(masterSS, detailSS);
+    if (typeof setupSheetMenu2 === 'function') setupSheetMenu2(detailSS, logsSS);
+    if (typeof setupSheetMenu3 === 'function') setupSheetMenu3(detailSS);
+
+    const expDate = new Date();
+    expDate.setDate(expDate.getDate() + 30);
+    const expStr = Utilities.formatDate(expDate, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+
+    const newRowIdx = sheet.getLastRow() + 1;
+    // Pastikan kolom no_wa berformat Teks (@) agar angka 0 di depan tidak hilang
+    sheet.getRange(newRowIdx, 22).setNumberFormat('@');
+    sheet.getRange(newRowIdx, 1, 1, 22).setValues([[
+      notarisId, namaNotaris, username, hashPassword(password), 'Notaris / Kepala Kantor',
+      notarisId, notarisFolder.getId(), masterSS.getId(), detailSS.getId(),
+      logsSS.getId(), berkasFolder.getId(), pendingFolder.getId(), 'AKTIF',
+      expStr, 1024, nowStr,
+      namaNotarisPpat, logoFileId, JSON.stringify(getDefaultOwnerPermissions()),
+      alamatKantor, emailNotaris, String(noWa)
+    ]]);
+
+    // Kirim Email Otomatis Ucapan Terima Kasih + Username & Password
+    let emailSent = false;
+    if (emailNotaris && !payload.skipEmail) {
+      emailSent = sendNotarisNotificationEmail(
+        emailNotaris,
+        'Selamat Datang di DN Smart — Akun Kantor Notaris Anda Aktif (' + notarisId + ')',
+        'PENDAFTARAN KANTOR BERHASIL',
+        'Terima Kasih Telah Bergabung di DN Smart',
+        'Yth. <strong>' + namaNotarisPpat + '</strong>,<br/>Terima kasih telah mendaftarkan kantor Anda pada aplikasi <strong>DN Smart (Digital Notaris Smart)</strong>. Workspace Google Drive, database terpisah, dan panel manajemen akta Anda telah berhasil disiapkan. Berikut adalah detail akses akun Anda:',
+        [
+          { label: 'ID Kantor Notaris', value: notarisId },
+          { label: 'Nama Kantor', value: namaNotaris },
+          { label: 'Nama Notaris & PPAT', value: namaNotarisPpat },
+          { label: 'Alamat Kantor', value: alamatKantor || '-' },
+          { label: 'No. WhatsApp', value: noWa || '-' },
+          { label: 'Username Login', value: username },
+          { label: 'Kata Sandi', value: password },
+          { label: 'Masa Aktif & Kuota', value: 'Aktif s/d ' + expStr + ' (Kuota 1 GB)' }
+        ],
+        'Demi keamanan kantor Anda, segera ubah kata sandi secara berkala atau atur akun staf Anda melalui menu <strong>Pengaturan &amp; Staf</strong> setelah login.'
+      );
+    }
+
+    return {
+      success: true,
+      notarisId: notarisId,
+      expiredAt: expStr,
+      quotaLimitMb: 1024,
+      emailSent: emailSent,
+      message: 'Pendaftaran sukses! ' + (emailSent ? 'Detail akun & kata sandi telah dikirim ke ' + emailNotaris + '.' : 'Silakan login menggunakan username Anda.')
+    };
+  });
+}
+
+/**
+ * Login untuk Developer, Owner Notaris (All Access), maupun Staf/Karyawan (RBAC)
+ */
+function loginUser(payload) {
+  const username = String(payload.username || '').trim().toLowerCase();
+  const password = String(payload.password || '');
+  const passHash = hashPassword(password);
+
+  const devUser = (getScriptProp('DN_SMART_DEV_USER') || '').toLowerCase();
+  const devHash = getScriptProp('DN_SMART_DEV_PASS_HASH') || '';
+  if (devUser && username === devUser && passHash === devHash) {
+    const token = Utilities.getUuid();
+    const sessionObj = {
+      token: token,
+      role: 'Developer',
+      namaNotaris: 'Developer System',
+      username: username,
+      notarisId: 'DEV-ROOT'
+    };
+    CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
+    return { success: true, session: sessionObj, logoDataUrl: '' };
+  }
+
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (!authDbId) throw new Error('Database Auth belum diinisialisasi. Jalankan initRootDNSmart() dulu.');
+
+  const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  ensureAuthSchemaCols(sheet);
+  const rows = sheet.getDataRange().getValues();
+  const todayStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+
+  const ownerMap = {};
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(rows[i][5])) {
+      ownerMap[String(rows[i][0])] = {
+        namaNotarisPpat: String(rows[i][16] || rows[i][1] || ''),
+        logoFileId: String(rows[i][17] || ''),
+        alamatKantor: String(rows[i][19] || ''),
+        emailNotaris: String(rows[i][20] || ''),
+        noWa: String(rows[i][21] || '')
+      };
+    }
+  }
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[2]).trim().toLowerCase() === username && String(r[3]) === passHash) {
+      if (String(r[12]) !== 'AKTIF') {
+        throw new Error('Akun Anda sedang dinonaktifkan.');
+      }
+      const expiredAt = String(r[13] || '').slice(0, 10);
+      if (expiredAt && expiredAt < todayStr) {
+        throw new Error('Masa aktif akun berakhir pada ' + expiredAt + '. Hubungi Developer untuk perpanjangan.');
+      }
+
+      const isOwner = String(r[0]) === String(r[5]);
+      const parentInfo = ownerMap[String(r[5])] || {};
+      const namaNotarisPpat = String(r[16] || parentInfo.namaNotarisPpat || r[1] || '');
+      const logoFileId = String(r[17] || parentInfo.logoFileId || '');
+      const alamatKantor = String(r[19] || parentInfo.alamatKantor || '');
+      const emailNotaris = String(r[20] || parentInfo.emailNotaris || '');
+      const noWa = String(r[21] || parentInfo.noWa || '');
+
+      let permissions = isOwner ? getDefaultOwnerPermissions() : getDefaultStaffPermissions();
+      if (!isOwner && r[18]) {
+        try {
+          permissions = JSON.parse(String(r[18]));
+          permissions.isOwner = false;
+        } catch (e) {}
+      }
+
+      const token = Utilities.getUuid();
+      const sessionObj = {
+        token: token,
+        notarisId: String(r[0]),
+        namaNotaris: String(r[1]),
+        namaNotarisPpat: namaNotarisPpat,
+        alamatKantor: alamatKantor,
+        emailNotaris: emailNotaris,
+        noWa: noWa,
+        username: String(r[2]),
+        role: String(r[4]),
+        isOwner: isOwner,
+        parentNotarisId: String(r[5]),
+        rootFolderId: String(r[6]),
+        dbMasterId: String(r[7]),
+        dbDetailId: String(r[8]),
+        dbLogsId: String(r[9]),
+        berkasFolderId: String(r[10]),
+        pendingFolderId: String(r[11]),
+        expiredAt: expiredAt,
+        quotaLimitMb: Number(r[14]) || 1024,
+        logoFileId: logoFileId,
+        permissions: permissions
+      };
+
+      CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
+      const logoDataUrl = getLogoDataUrlById(logoFileId);
+
+      return { success: true, session: sessionObj, logoDataUrl: logoDataUrl };
+    }
+  }
+
+  throw new Error('Username atau kata sandi salah.');
+}
+
+function logoutToken(token) {
+  if (token) CacheService.getScriptCache().remove('SESI_' + token);
+  return { success: true };
+}

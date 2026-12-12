@@ -1,0 +1,486 @@
+<!-- =====================================================================
+     FILE 1 (TAHAP 2 - UPGRADE B) : Index.html
+     FUNGSI                       : Kerangka Utama, Sidebar 4 Menu + RBAC,
+                                    KPI Atas, Modal PDF Bersama, & Helper
+                                    Kop Surat + Logo Notaris/PPAT untuk PDF
+     ===================================================================== -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DN Smart — Digital Notaris Smart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f4f6f9; color: #1e293b; transition: background-color 0.2s, color 0.2s; }
+    html.dark body { background-color: #0b1120; color: #e2e8f0; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.18s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-[#f4f6f9] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 antialiased">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- 1. HALAMAN LOGIN & DAFTAR -->
+  <?!= include('V_0_Login_Daftar'); ?>
+
+  <!-- 2. HALAMAN KONTROL DEVELOPER -->
+  <?!= include('V_9_Developer'); ?>
+
+  <!-- 3. RUANG KERJA UTAMA NOTARIS & STAF -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row bg-[#f4f6f9] dark:bg-[#0b1120]">
+
+    <!-- MOBILE HEADER -->
+    <header class="lg:hidden bg-slate-900 text-white sticky top-0 z-30 px-4 h-14 flex items-center justify-between shadow-md border-b border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center">
+          <i data-lucide="scale" class="w-4 h-4 text-amber-300"></i>
+        </div>
+        <span class="font-extrabold text-base tracking-tight">DN Smart</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleOfficeTheme()" class="p-2 rounded-lg bg-slate-800 text-amber-300">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+        <button type="button" onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-slate-800 text-slate-200">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </header>
+
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 z-30 bg-slate-900/60 lg:hidden"></div>
+
+    <!-- SIDEBAR NAVIGASI -->
+    <aside id="app-sidebar"
+      class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 shrink-0 bg-slate-900 text-white flex flex-col justify-between border-r border-slate-800 shadow-xl transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <img id="sidebar-office-logo" src="" alt="Logo" class="hidden w-10 h-10 rounded-xl object-contain bg-white p-1 border border-slate-700 shrink-0" />
+            <div id="sidebar-office-icon" class="w-10 h-10 rounded-xl bg-blue-700 flex items-center justify-center border border-blue-500/30 shrink-0">
+              <i data-lucide="scale" class="w-5 h-5 text-amber-300"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-lg leading-none">DN Smart</div>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-blue-300 mt-1">Office Cloud</p>
+            </div>
+          </div>
+          <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Tema Kantor -->
+        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-bold text-slate-200">
+            <i id="theme-mode-icon" data-lucide="sun" class="w-4 h-4 text-amber-300"></i>
+            <span id="theme-mode-label">Tema Kantor: Terang</span>
+          </div>
+          <button type="button" onclick="toggleOfficeTheme()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-blue-600 text-white text-[11px] font-extrabold">Ubah</button>
+        </div>
+
+        <!-- Info Akun & Masa Aktif -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 space-y-1">
+          <div class="flex items-center gap-2">
+            <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Akun Aktif</div>
+          </div>
+          <div id="header-user-role" class="text-xs font-bold text-slate-100 truncate">-</div>
+          <div id="header-user-meta" class="text-[10px] text-amber-300 font-semibold truncate">Masa Aktif: -</div>
+        </div>
+
+        <!-- MENU UTAMA KERJA -->
+        <div class="space-y-1.5">
+          <div class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Menu Utama Kerja</div>
+
+          <button type="button" onclick="switchMainMenu('menu1')" id="nav-menu1"
+            class="w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition bg-blue-700 text-white shadow-md">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-md bg-white/20 text-[11px] flex items-center justify-center font-extrabold shrink-0">1</span>
+              <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Input Order &amp; Pending</span>
+            </div>
+            <span id="badge-pending-count" class="px-2 py-0.5 text-[10px] rounded-full bg-amber-400 text-slate-950 font-extrabold shrink-0">0</span>
+          </button>
+
+          <button type="button" onclick="switchMainMenu('menu2')" id="nav-menu2"
+            class="w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-md bg-slate-800 text-slate-300 text-[11px] flex items-center justify-center font-extrabold shrink-0">2</span>
+              <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Pantau Progres Kerja</span>
+            </div>
+            <span id="badge-orders-count" class="px-2 py-0.5 text-[10px] rounded-full bg-slate-700 text-blue-300 font-extrabold shrink-0">0</span>
+          </button>
+
+          <button type="button" onclick="switchMainMenu('menu3')" id="nav-menu3"
+            class="w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-slate-300 hover:bg-slate-800 hover:text-white">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-md bg-slate-800 text-slate-300 text-[11px] flex items-center justify-center font-extrabold shrink-0">3</span>
+              <i data-lucide="archive" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Dokumen &amp; Box Arsip</span>
+            </div>
+          </button>
+
+          <!-- MENU 4: PENGATURAN & AKUN STAF (KHUSUS OWNER NOTARIS) -->
+          <button type="button" onclick="switchMainMenu('menu4')" id="nav-menu4"
+            class="hidden w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-amber-200 hover:bg-slate-800 hover:text-white border border-amber-500/20 mt-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-md bg-amber-500/20 text-amber-300 text-[11px] flex items-center justify-center font-extrabold shrink-0">4</span>
+              <i data-lucide="users-cog" class="w-4 h-4 shrink-0 text-amber-300"></i>
+              <span class="truncate">Pengaturan &amp; Akun Staf</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-800 space-y-2 bg-slate-950/50">
+        <button type="button" onclick="loadInitialWorkspaceData()"
+          class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 flex items-center justify-center gap-2 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sinkronkan Data Sheets</span>
+        </button>
+        <button type="button" onclick="logoutApp()"
+          class="w-full py-2.5 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- KONTEN KANAN -->
+    <main class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- TOP KPI PANEL -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-blue-700 dark:text-blue-300 shrink-0">
+              <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Ringkasan Angka Kerja Kantor</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Data langsung dari Google Sheets kantor Anda.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="switchKpiTab('summary')" id="kpi-pill-summary" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-blue-700 text-white border-blue-700">Ringkasan Order</button>
+            <button type="button" onclick="switchKpiTab('scopes')" id="kpi-pill-scopes" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">Per Pekerjaan</button>
+            <button type="button" onclick="switchKpiTab('docs')" id="kpi-pill-docs" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">Dokumen &amp; Box</button>
+          </div>
+        </div>
+        <div id="kpi-tab-panel-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        <div id="kpi-tab-panel-scopes" class="hidden"><div id="kpi-scope-breakdown" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div></div>
+        <div id="kpi-tab-panel-docs" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </section>
+
+      <!-- MENU 1 -->
+      <?!= include('V_1_Input_Order'); ?>
+
+      <!-- MENU 2 -->
+      <?!= (function(){ try { return include('V_2_Pantau_Progres'); } catch(e){ return '<section id="section-menu2" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 2 (V_2_Pantau_Progres.html) belum terpasang.</section>'; } })() ?>
+
+      <!-- MENU 3 -->
+      <?!= (function(){ try { return include('V_3_Dokumen_Box'); } catch(e){ return '<section id="section-menu3" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 3 (V_3_Dokumen_Box.html) belum terpasang.</section>'; } })() ?>
+
+      <!-- MENU 4 (PENGATURAN & STAF - KHUSUS OWNER) -->
+      <?!= (function(){ try { return include('V_4_Pengaturan_Staf'); } catch(e){ return '<section id="section-menu4" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 4 (V_4_Pengaturan_Staf.html) belum terpasang.</section>'; } })() ?>
+
+    </main>
+  </div>
+
+  <!-- MODAL PRATINJAU PDF BERSAMA -->
+  <div id="quotation-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+        <div>
+          <h4 id="pdf-preview-modal-title" class="text-sm sm:text-base font-bold">Pratinjau &amp; Unduh Dokumen PDF</h4>
+          <p id="pdf-preview-modal-subtitle" class="text-[11px] text-slate-300">Klik Unduh PDF Sekarang untuk menyimpan file .PDF.</p>
+        </div>
+        <button type="button" onclick="closeModal('quotation-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2 text-xs shrink-0">
+        <span class="font-bold text-slate-700 dark:text-slate-200">Kertas PDF:</span>
+        <select id="pdf-paper-size-select" onchange="window.DN_PDF_CFG.paperSize = this.value" class="px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg font-bold">
+          <option value="A4">A4 (210 x 297 mm)</option>
+          <option value="F4">F4 / Folio (215 x 330 mm)</option>
+        </select>
+        <select id="pdf-orientation-select" onchange="window.DN_PDF_CFG.orientation = this.value" class="px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg font-bold">
+          <option value="portrait">Tegak (Portrait)</option>
+          <option value="landscape">Mendatar (Landscape)</option>
+        </select>
+      </div>
+      <div id="pdf-modal-toolbar" class="hidden px-5 py-2.5 bg-blue-50 dark:bg-slate-800 border-b border-blue-200 dark:border-slate-700 shrink-0"></div>
+      <div class="p-4 sm:p-6 overflow-y-auto bg-slate-200/80 dark:bg-slate-950 flex-1 min-h-0">
+        <div id="printable-quotation-sheet" class="bg-white mx-auto max-w-[820px] p-6 sm:p-8 rounded-xl border border-slate-300 shadow-md space-y-5 text-slate-800"></div>
+      </div>
+      <div class="px-5 py-3.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-2 shrink-0">
+        <button type="button" onclick="closeModal('quotation-modal')" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl">Tutup</button>
+        <button type="button" onclick="if(typeof window.DN_ACTIVE_PDF_FN === 'function') window.DN_ACTIVE_PDF_FN();"
+          class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-lg flex items-center gap-2">
+          <i data-lucide="file-down" class="w-4 h-4 text-amber-300"></i>
+          <span>Unduh PDF Sekarang</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT INTI BERSAMA -->
+  <script>
+    window.DN_ORDERS = [];
+    window.DN_PENDING = [];
+    window.DN_ACTIVE_MENU = 'menu1';
+    window.DN_ACTIVE_KPI = 'summary';
+    window.DN_PDF_CFG = { paperSize: 'A4', orientation: 'portrait' };
+    window.DN_ACTIVE_PDF_FN = null;
+    window.DN_PERMS = null;
+
+    function escapeHtml(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id)?.classList.add('hidden');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const cls = type === 'success' ? 'bg-emerald-700 border-emerald-500 text-white' : type === 'error' ? 'bg-rose-700 border-rose-500 text-white' : 'bg-slate-900 border-slate-700 text-white';
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-bold fade-in ' + cls;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function hasPermAction(actionKey) {
+      if (!window.DN_SESSION) return false;
+      if (window.DN_SESSION.isOwner) return true;
+      return Boolean(window.DN_PERMS?.actions?.[actionKey]);
+    }
+
+    /**
+     * Terapkan Logo Kantor & Hak Akses RBAC saat Login berhasil
+     */
+    function applyUserPermissionsUI() {
+      const s = window.DN_SESSION;
+      if (!s) return;
+      window.DN_PERMS = s.permissions || { isOwner: s.isOwner, menus: { menu1: true, menu2: true, menu3: true, menu4: s.isOwner }, actions: { canView: true, canEdit: true, canDeletePermanent: s.isOwner, canPrintPdf: true } };
+
+      const logoImg = document.getElementById('sidebar-office-logo');
+      const logoIcon = document.getElementById('sidebar-office-icon');
+      if (window.DN_LOGO_DATA_URL && logoImg && logoIcon) {
+        logoImg.src = window.DN_LOGO_DATA_URL;
+        logoImg.classList.remove('hidden');
+        logoIcon.classList.add('hidden');
+      } else if (logoImg && logoIcon) {
+        logoImg.classList.add('hidden');
+        logoIcon.classList.remove('hidden');
+      }
+
+      const menus = window.DN_PERMS.menus || {};
+      ['menu1', 'menu2', 'menu3'].forEach(m => {
+        const allow = s.isOwner || menus[m] !== false;
+        document.getElementById('nav-' + m)?.classList.toggle('hidden', !allow);
+      });
+      document.getElementById('nav-menu4')?.classList.toggle('hidden', !s.isOwner);
+
+      const firstAllowed = ['menu1', 'menu2', 'menu3', 'menu4'].find(m => m === 'menu4' ? s.isOwner : (s.isOwner || menus[m] !== false)) || 'menu1';
+      switchMainMenu(firstAllowed);
+    }
+
+    /**
+     * Helper Kop Surat HTML & Logo untuk Pratinjau PDF (Menu 1, 2, & 3)
+     */
+    function getNotarisPdfHeaderHtml(docTitle, rightText) {
+      const s = window.DN_SESSION || {};
+      const titleName = s.namaNotarisPpat || s.namaNotaris || 'KANTOR NOTARIS & PPAT';
+      const contactLine = [s.alamatKantor, s.noWa ? 'WA: ' + s.noWa : '', s.emailNotaris].filter(Boolean).join(' • ');
+      const logoHtml = window.DN_LOGO_DATA_URL
+        ? `<img src="${window.DN_LOGO_DATA_URL}" alt="Logo" style="width:52px;height:52px;object-fit:contain;" class="shrink-0" />`
+        : '';
+      return `
+        <div class="border-b-2 border-slate-900 pb-3 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            ${logoHtml}
+            <div>
+              <div class="text-base font-extrabold text-slate-900">${escapeHtml(titleName)}</div>
+              <div class="text-[11px] font-bold text-blue-800 uppercase tracking-wide">${escapeHtml(docTitle)}</div>
+              ${contactLine ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(contactLine)}</div>` : ''}
+            </div>
+          </div>
+          <div class="text-right text-xs font-bold shrink-0">${rightText || new Date().toLocaleDateString('id-ID')}</div>
+        </div>
+      `;
+    }
+
+    /**
+     * Helper Kop Surat & Logo untuk jsPDF (mengembalikan posisi startY untuk autoTable)
+     */
+    function drawNotarisPdfHeader(doc, docTitle) {
+      const s = window.DN_SESSION || {};
+      const titleName = s.namaNotarisPpat || s.namaNotaris || 'KANTOR NOTARIS & PPAT';
+      const contactLine = [s.alamatKantor, s.noWa ? 'WA: ' + s.noWa : '', s.emailNotaris].filter(Boolean).join(' | ');
+      let textX = 14;
+      if (window.DN_LOGO_DATA_URL) {
+        try {
+          const fmt = window.DN_LOGO_DATA_URL.indexOf('image/jpeg') > -1 ? 'JPEG' : 'PNG';
+          doc.addImage(window.DN_LOGO_DATA_URL, fmt, 14, 10, 16, 16);
+          textX = 34;
+        } catch (e) {}
+      }
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text(titleName, textX, 15);
+      doc.setFontSize(9.5);
+      doc.setFont(undefined, 'normal');
+      doc.text(docTitle, textX, 20);
+      if (contactLine) {
+        doc.setFontSize(8);
+        doc.text(contactLine.slice(0, 95), textX, 25);
+      }
+      doc.setLineWidth(0.5);
+      doc.line(14, 28, doc.internal.pageSize.getWidth() - 14, 28);
+      return 33;
+    }
+
+    function toggleOfficeTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-mode-label').textContent = isDark ? 'Tema Kantor: Gelap' : 'Tema Kantor: Terang';
+      localStorage.setItem('dn_smart_theme', isDark ? 'dark' : 'light');
+    }
+
+    function toggleMobileSidebar(force) {
+      const sb = document.getElementById('app-sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      const open = typeof force === 'boolean' ? force : sb.classList.contains('-translate-x-full');
+      sb.classList.toggle('-translate-x-full', !open);
+      bd.classList.toggle('hidden', !open);
+    }
+
+    function switchMainMenu(key) {
+      window.DN_ACTIVE_MENU = key;
+      ['menu1', 'menu2', 'menu3', 'menu4'].forEach(k => {
+        document.getElementById('section-' + k)?.classList.toggle('hidden', k !== key);
+        const btn = document.getElementById('nav-' + k);
+        if (btn && !btn.classList.contains('hidden')) {
+          btn.className = k === key
+            ? 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition bg-blue-700 text-white shadow-md'
+            : 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-slate-300 hover:bg-slate-800 hover:text-white';
+        }
+      });
+      if (key !== 'menu4') switchKpiTab(key === 'menu1' ? 'summary' : key === 'menu2' ? 'scopes' : 'docs');
+      toggleMobileSidebar(false);
+      if (key === 'menu2' && typeof renderMenu2 === 'function') renderMenu2();
+      if (key === 'menu3' && typeof renderMenu3 === 'function') renderMenu3();
+      if (key === 'menu4' && typeof loadMenu4StaffDashboard === 'function') loadMenu4StaffDashboard();
+      lucide.createIcons();
+    }
+
+    function switchKpiTab(tabKey) {
+      window.DN_ACTIVE_KPI = tabKey;
+      ['summary', 'scopes', 'docs'].forEach(k => {
+        document.getElementById('kpi-tab-panel-' + k)?.classList.toggle('hidden', k !== tabKey);
+        const pill = document.getElementById('kpi-pill-' + k);
+        if (pill) {
+          pill.className = k === tabKey
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-blue-700 text-white border-blue-700'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        }
+      });
+    }
+
+    function loadInitialWorkspaceData() {
+      if (!window.DN_SESSION) return;
+      const metaEl = document.getElementById('header-user-meta');
+      if (metaEl) metaEl.textContent = 'Aktif s/d ' + (window.DN_SESSION.expiredAt || '-') + ' • Kuota ' + (window.DN_SESSION.quotaLimitMb || 1024) + ' MB';
+
+      showToast('Menghubungkan ke Google Sheets...', 'info');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          window.DN_ORDERS = res.orders || [];
+          window.DN_PENDING = res.pendingOrders || [];
+          renderAllWorkspace();
+          showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
+        })
+        .withFailureHandler(function(err) {
+          showToast(err.message || 'Gagal memuat data.', 'error');
+        })
+        .getInitialWorkspaceData(window.DN_SESSION.token);
+    }
+
+    function renderKPIs() {
+      const orders = window.DN_ORDERS;
+      const total = orders.length;
+      const berjalan = orders.filter(o => (o.scopes || []).some(s => s.status !== 'selesai')).length;
+      const selesai = orders.filter(o => (o.scopes || []).length > 0 && (o.scopes || []).every(s => s.status === 'selesai')).length;
+
+      document.getElementById('badge-pending-count').textContent = window.DN_PENDING.length;
+      document.getElementById('badge-orders-count').textContent = total;
+
+      document.getElementById('kpi-tab-panel-summary').innerHTML = `
+        <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40">
+          <div class="text-[11px] font-bold uppercase text-blue-800 dark:text-blue-300">Total Order Masuk</div>
+          <div class="text-2xl font-extrabold mt-0.5">${total} <span class="text-xs font-medium text-slate-500">Order</span></div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35">
+          <div class="text-[11px] font-bold uppercase text-amber-800 dark:text-amber-300">Order Masih Berjalan</div>
+          <div class="text-2xl font-extrabold mt-0.5">${berjalan} <span class="text-xs font-medium text-slate-500">Order</span></div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35">
+          <div class="text-[11px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Order Selesai Semua</div>
+          <div class="text-2xl font-extrabold mt-0.5">${selesai} <span class="text-xs font-medium text-slate-500">Order</span></div>
+        </div>
+      `;
+    }
+
+    function renderAllWorkspace() {
+      renderKPIs();
+      if (typeof renderPendingList === 'function') renderPendingList();
+      if (typeof renderMenu2 === 'function') renderMenu2();
+      if (typeof renderMenu3 === 'function') renderMenu3();
+      lucide.createIcons();
+    }
+
+    function logoutApp() {
+      if (window.DN_SESSION) google.script.run.logoutToken(window.DN_SESSION.token);
+      window.DN_SESSION = null;
+      window.DN_LOGO_DATA_URL = '';
+      window.DN_PERMS = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      if (localStorage.getItem('dn_smart_theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-mode-label').textContent = 'Tema Kantor: Gelap';
+      }
+      if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
