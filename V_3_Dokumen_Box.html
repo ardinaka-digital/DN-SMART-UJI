@@ -115,7 +115,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h5 class="text-xs font-extrabold uppercase tracking-wider text-blue-800 dark:text-blue-300">4. Daftar Lampiran File Digital (Drive)</h5>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Lihat daftar file di Google Drive, preview, atau unduh langsung.</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Lihat daftar berkas di penyimpanan cloud, pratinjau, atau unduh langsung.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             <span id="m3-drive-sync-status" class="text-[10px] font-bold text-slate-500"></span>
@@ -125,7 +125,7 @@
               <span>Sinkronkan Drive</span>
             </button>
             <a id="m3-btn-open-drive-folder" href="#" target="_blank" rel="noopener"
-              class="hidden px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Folder Drive</a>
+              class="hidden px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Folder Cloud</a>
           </div>
         </div>
         <div id="m3-upload-bar" class="flex flex-wrap items-center gap-2 text-xs">
@@ -157,7 +157,7 @@
     <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0 border-b border-slate-800">
       <div class="min-w-0">
         <h4 id="m3-preview-title" class="text-sm font-extrabold truncate">Preview Dokumen</h4>
-        <p id="m3-preview-subtitle" class="text-[11px] text-slate-300 truncate">Pratinjau Google Drive</p>
+        <p id="m3-preview-subtitle" class="text-[11px] text-slate-300 truncate">Pratinjau Berkas Cloud</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <a id="m3-preview-download-link" href="#" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Download File</a>
@@ -356,7 +356,7 @@
       .withFailureHandler(function(err) {
         if (btn) btn.disabled = false;
         if (statusEl) statusEl.textContent = 'Gagal sinkron';
-        if (!isSilent) showAppAlert('Gagal Sinkron Drive', (err && err.message) || 'Gagal membaca folder Drive.', 'error');
+        if (!isSilent) showAppAlert('Gagal Sinkron Cloud', (err && err.message) || 'Gagal membaca folder penyimpanan cloud.', 'error');
       })
       .syncAndGetOrderFilesMenu3GAS(window.DN_SESSION.token, targetOrderId);
   }
@@ -468,7 +468,7 @@
     };
 
     if (queuedFiles.length > 0 && hasPermAction('canUploadFile')) {
-      btn.disabled = true; btn.textContent = 'Mengupload File...';
+      if (tank) { const t = tank.btn.querySelector('.dn-btn-tank-txt'); if (t) t.textContent = '60% • Mengupload ke Cloud...'; }
       var bucketEl = document.getElementById('m3-upload-bucket');
       var bucket = bucketEl ? bucketEl.value : 'konsumen';
       Promise.all(queuedFiles.map(function(file) {
@@ -690,14 +690,14 @@
   function openFilePreviewM3(fileIdxOrId, optFileName) {
     if (!hasPermAction('canView')) return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin melihat preview dokumen.', 'error');
     var item = typeof fileIdxOrId === 'number' ? m3CurrentFiles[fileIdxOrId] : { fileId: fileIdxOrId, name: optFileName };
-    if (!item || !item.fileId) return showAppAlert('File Tidak Valid', 'ID file Google Drive tidak ditemukan.', 'error');
+    if (!item || !item.fileId) return showAppAlert('File Tidak Valid', 'ID berkas penyimpanan cloud tidak ditemukan.', 'error');
 
     var fileId = item.fileId;
     var fileName = item.name || 'Preview Dokumen';
     var orderId = m3ActiveOrder ? m3ActiveOrder.id : '';
 
     document.getElementById('m3-preview-title').textContent = fileName;
-    document.getElementById('m3-preview-subtitle').textContent = 'Order ' + (orderId || '-') + ' • Pratinjau Google Drive';
+    document.getElementById('m3-preview-subtitle').textContent = 'Order ' + (orderId || '-') + ' • Pratinjau Berkas Cloud';
     var dlLink = document.getElementById('m3-preview-download-link');
     if (dlLink) {
       dlLink.href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId);
@@ -729,3 +729,4 @@
     renderMenu3();
   }
 </script>
+

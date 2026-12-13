@@ -14,7 +14,7 @@
           <span id="dev-active-email" class="px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-emerald-300 text-[11px] font-bold">Email: Ardinaka Digital</span>
         </div>
         <h2 class="text-lg font-extrabold text-white mt-1.5">Kontrol Masa Aktif, Akun &amp; Penyimpanan Notaris</h2>
-        <p class="text-xs text-slate-400 mt-0.5">Pantau sisa masa aktif, pemakaian memori Drive (MB/GB), akun karyawan, serta hapus permanen.</p>
+        <p class="text-xs text-slate-400 mt-0.5">Pantau sisa masa aktif, pemakaian penyimpanan cloud (MB/GB), akun karyawan, serta hapus permanen.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="openDevPasswordModal()"
@@ -57,7 +57,7 @@
         <div id="dev-total-tenants" class="text-2xl font-extrabold text-white mt-1">0</div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-        <div class="text-xs text-slate-400 font-semibold">Total Memori Drive Terpakai (Semua Notaris)</div>
+        <div class="text-xs text-slate-400 font-semibold">Total Penyimpanan Cloud Terpakai (Semua Notaris)</div>
         <div id="dev-total-storage" class="text-2xl font-extrabold text-amber-300 mt-1">0 MB</div>
       </div>
     </div>
@@ -240,6 +240,7 @@
             <div class="flex flex-wrap gap-2 pt-1">
               <button type="button" onclick="previewDevReceiptJpg()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Refresh Preview JPG</button>
               <button type="button" onclick="downloadDevReceiptJpg()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">Download JPG</button>
+              <button type="button" onclick="shareDevReceiptToWhatsApp()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold">Bagikan WA (JPG)</button>
               <button type="button" id="dev-kwt-send-btn" onclick="sendManualReceiptDev()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-lg">Kirim Kuitansi JPG ke Email</button>
             </div>
           </div>
@@ -385,7 +386,7 @@
       <img id="dev-att-img" src="" alt="Preview Lampiran" class="max-h-[60vh] object-contain rounded-lg bg-white" />
     </div>
     <div class="flex justify-end gap-2">
-      <a id="dev-att-drive-link" href="#" target="_blank" class="px-4 py-2 rounded-xl bg-slate-800 text-blue-300 font-bold">Buka di Drive</a>
+      <a id="dev-att-drive-link" href="#" target="_blank" class="px-4 py-2 rounded-xl bg-slate-800 text-blue-300 font-bold">Buka di Cloud</a>
       <button type="button" id="dev-att-dl-btn" onclick="triggerDevAttDownload()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Download JPG</button>
     </div>
   </div>
@@ -588,7 +589,7 @@
   function loadDeveloperDashboard(forceRefresh) {
     if (!window.DN_SESSION) return;
     const tbody = document.getElementById('dev-tenants-tbody');
-    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Menghitung ukuran folder Drive...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Menghitung pemakaian penyimpanan cloud...</td></tr>';
 
     google.script.run
       .withSuccessHandler(function(data) {
@@ -804,7 +805,7 @@
         <div><strong>Tipe Target:</strong> <span class="text-rose-400 font-extrabold">AKUN KANTOR NOTARIS + SELURUH DATA</span></div>
         <div><strong>Nama Kantor:</strong> ${escapeHtml(t.namaNotaris)}</div>
         <div><strong>Username:</strong> @${escapeHtml(t.username)} (${escapeHtml(t.notarisId)})</div>
-        <div><strong>Dampak:</strong> Menghapus permanen akun Owner, <strong>${(t.staffList || []).length} akun karyawan</strong>, 3 Google Sheets, serta folder Google Drive (${escapeHtml(t.usedLabel)}).</div>
+        <div><strong>Dampak:</strong> Menghapus permanen akun Owner, <strong>${(t.staffList || []).length} akun karyawan</strong>, 3 Google Sheets, serta penyimpanan cloud (${escapeHtml(t.usedLabel)}).</div>
       `;
     } else if (t) {
       const st = (t.staffList || []).find(s => s.staffId === targetId);
@@ -1075,16 +1076,15 @@
       nominal: Number(row.querySelector('.dev-p-nominal').value) || 0
     })).filter(p => p.label);
 
-    const btn = document.getElementById('dev-cfg-save-btn');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('dev-cfg-save-btn', 'Menyimpan...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Simpan Pengaturan Masa Aktif, Pembayaran & Notifikasi';
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         if (typeof showAppAlert === 'function') showAppAlert('Berhasil', res.message, 'success');
         loadDeveloperDashboard();
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Simpan Pengaturan Masa Aktif, Pembayaran & Notifikasi';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
         if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal menyimpan pengaturan.', 'error');
       })
       .saveMaintenanceSettingsDevGAS(window.DN_SESSION.token, {
@@ -1252,6 +1252,26 @@
     return dataUrl;
   }
 
+
+  function shareDevReceiptToWhatsApp() {
+    const id = document.getElementById('dev-kwt-tenant')?.value || '';
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    const keterangan = document.getElementById('dev-kwt-desc')?.value.trim() || 'Pemeliharaan Sistem DN Smart';
+    const nominal = Number(document.getElementById('dev-kwt-nominal')?.value || 0);
+    const metodeBayar = document.getElementById('dev-kwt-method')?.value.trim() || 'QRIS / Transfer';
+    const dataUrl = previewDevReceiptJpg();
+    const caption = `*KUITANSI PEMBAYARAN DN SMART*\nKantor: *${t ? t.namaNotaris : id}*\nKeterangan: ${keterangan}\nNominal: *Rp ${Math.round(nominal).toLocaleString('id-ID')}*\nMetode: ${metodeBayar}\n\n_Developed by Ardinaka.Digital_`;
+    if (typeof window.dnShareToWhatsAppHybrid === 'function') {
+      window.dnShareToWhatsAppHybrid({
+        title: 'Kuitansi DN Smart — ' + (t ? t.namaNotaris : id),
+        caption: caption,
+        jpgDataUrl: dataUrl,
+        jpgFilename: 'Kuitansi_DN_Smart_' + (id || 'Kantor') + '.jpg',
+        includeImage: true
+      });
+    }
+  }
+
   function downloadDevReceiptJpg() {
     const dataUrl = previewDevReceiptJpg();
     const a = document.createElement('a');
@@ -1278,15 +1298,14 @@
       tanggal: new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' })
     });
 
-    const btn = document.getElementById('dev-kwt-send-btn');
-    btn.disabled = true; btn.textContent = 'Mengirim JPG...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('dev-kwt-send-btn', 'Mengirim JPG...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Kirim Kuitansi JPG ke Email';
+        if (tank) window.dnFinishTankProgress(tank, 'Terkirim!');
         if (typeof showAppAlert === 'function') showAppAlert('Kuitansi Terkirim', res.message, 'success');
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Kirim Kuitansi JPG ke Email';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
         if (typeof showAppAlert === 'function') showAppAlert('Gagal Mengirim', err.message || 'Gagal kirim kuitansi.', 'error');
       })
       .sendManualReceiptDevGAS(window.DN_SESSION.token, {
@@ -1310,7 +1329,7 @@
       <div><strong>Paket:</strong> ${escapeHtml(r.paketLabel)} (${r.months} Bulan) — <strong>Rp ${Number(r.nominal || 0).toLocaleString('id-ID')}</strong></div>
       <div><strong>Tujuan:</strong> ${escapeHtml(r.bankTujuan || '-')}</div>
       <div><strong>Catatan User:</strong> ${escapeHtml(r.catatan || '-')}</div>
-      ${r.buktiUrl ? `<div><a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Buka Bukti Transfer di Drive</a></div>` : ''}
+      ${r.buktiUrl ? `<div><a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Buka Bukti Transfer di Cloud</a></div>` : ''}
     `;
     document.getElementById('dev-ma-note').value = r.devNote || '';
     document.getElementById('dev-maint-action-modal').classList.remove('hidden');
@@ -1416,17 +1435,16 @@
   }
 
   function saveDevTenantProfile() {
-    const btn = document.getElementById('dev-td-save-btn');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('dev-td-save-btn', 'Menyimpan...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Simpan Profil';
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         document.getElementById('dev-tenant-detail-modal').classList.add('hidden');
         if (typeof showAppAlert === 'function') showAppAlert('Profil Diperbarui', res.message, 'success');
         loadDeveloperDashboard(false);
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Simpan Profil';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
         if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal memperbarui profil.', 'error');
       })
       .updateTenantProfileByDevGAS(window.DN_SESSION.token, {
@@ -1522,6 +1540,7 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 
 

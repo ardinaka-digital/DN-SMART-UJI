@@ -145,7 +145,7 @@
           <div><label class="block font-bold mb-1">Nomor Akta</label><input type="text" id="m2-edit-no-akta" oninput="markM2Dirty()" placeholder="No. Akta" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
         </div>
         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-          <div class="font-bold text-slate-700 dark:text-slate-200">File Terupload di Google Drive Konsumen:</div>
+          <div class="font-bold text-slate-700 dark:text-slate-200">File Terupload di Penyimpanan Cloud Konsumen:</div>
           <div id="m2-drive-files-summary" class="text-slate-600 dark:text-slate-300">-</div>
         </div>
       </div>
@@ -620,8 +620,7 @@
 
   function saveOrderDetailM2() {
     if (!m2ActiveOrder || !hasPermAction('canEdit')) return;
-    const btn = document.getElementById('m2-btn-save-detail');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m2-btn-save-detail', 'Menyimpan...') : null;
     const payload = {
       orderId: m2ActiveOrder.id,
       konsumen: document.getElementById('m2-edit-konsumen').value.trim(),
@@ -641,8 +640,8 @@
       logNote: 'Data diperbarui melalui Pantau Progres.'
     };
     google.script.run
-      .withSuccessHandler(function(res) { btn.disabled = false; btn.textContent = 'Simpan Perubahan'; markM2Dirty(false); showToast(res.message, 'success'); closeModal('order-detail-modal'); loadInitialWorkspaceData(); })
-      .withFailureHandler(function(err) { btn.disabled = false; btn.textContent = 'Simpan Perubahan'; showToast(err.message || 'Gagal menyimpan.', 'error'); })
+      .withSuccessHandler(function(res) { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); markM2Dirty(false); showToast(res.message, 'success'); closeModal('order-detail-modal'); loadInitialWorkspaceData(); })
+      .withFailureHandler(function(err) { if (tank) window.dnFinishTankProgress(tank, 'Gagal'); showToast(err.message || 'Gagal menyimpan.', 'error'); })
       .updateOrderDetailMenu2GAS(window.DN_SESSION.token, payload);
   }
 
@@ -860,3 +859,4 @@
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
 </script>
+

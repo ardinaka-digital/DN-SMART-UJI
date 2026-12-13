@@ -157,10 +157,21 @@
         <div id="m1-files-queued" class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold"></div>
       </div>
 
-      <!-- TOMBOL AKSI SIMPAN -->
-      <div id="m1-submit-actions-bar" class="flex flex-wrap justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <button type="button" onclick="openReviewConfirmModal('pending')" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-md">Simpan Pending</button>
-        <button type="button" onclick="openReviewConfirmModal('submit')" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-lg">Submit OK ke Daftar Kerja</button>
+      <!-- TOMBOL AKSI SIMPAN & BAGIKAN WHATSAPP -->
+      <div id="m1-submit-actions-bar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="shareCurrentOrderToWhatsApp()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5">
+            <span>Bagikan ke WhatsApp</span>
+          </button>
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="m1-wa-include-jpg" checked class="w-4 h-4 rounded accent-emerald-600" />
+            <span>Sertakan Gambar (JPG)</span>
+          </label>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2.5">
+          <button type="button" onclick="openReviewConfirmModal('pending')" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-md">Simpan Pending</button>
+          <button type="button" onclick="openReviewConfirmModal('submit')" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-lg">Submit OK ke Daftar Kerja</button>
+        </div>
       </div>
     </form>
   </div>
@@ -199,10 +210,14 @@
 <div id="wa-modal" class="hidden fixed inset-0 z-[86] bg-slate-950/75 flex items-center justify-center p-4">
   <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 dark:border-slate-800">
     <div class="flex justify-between items-center"><h4 class="text-sm font-extrabold">Kirim Ringkasan ke WhatsApp</h4><button type="button" onclick="closeModal('wa-modal')">✕</button></div>
-    <textarea id="wa-message-text" rows="5" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs"></textarea>
+    <textarea id="wa-message-text" rows="7" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs"></textarea>
+    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+      <input type="checkbox" id="wa-modal-include-jpg" checked class="w-4 h-4 rounded accent-emerald-600" />
+      <span>Sertakan Gambar Ringkasan (JPG)</span>
+    </label>
     <div class="flex justify-end gap-2">
       <button type="button" onclick="closeModal('wa-modal')" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Tutup</button>
-      <a id="wa-direct-link" href="#" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Buka WhatsApp</a>
+      <button type="button" onclick="executeWaModalShare()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">Bagikan ke WhatsApp</button>
     </div>
   </div>
 </div>
@@ -520,19 +535,20 @@
   }
 
   function executeGassMenu1() {
-    const btn = document.getElementById('btn-gass-confirm');
-    btn.disabled = true; btn.textContent = 'Menyimpan ke Cloud...';
+    const tank = typeof window.dnStartTankProgress === 'function'
+      ? window.dnStartTankProgress('btn-gass-confirm', 'Menyimpan ke server...')
+      : null;
     const fn = m1ReviewAction === 'pending' ? 'savePendingOrderGAS' : 'submitFinalOrderGAS';
     google.script.run
       .withSuccessHandler(res => {
-        btn.disabled = false; btn.textContent = 'Konfirmasi & Simpan';
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         closeModal('review-confirm-modal');
         showToast(res.message, 'success');
         initInputFormMenu1();
         loadInitialWorkspaceData();
       })
       .withFailureHandler(err => {
-        btn.disabled = false; btn.textContent = 'Konfirmasi & Simpan';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
         showToast(err.message || 'Gagal menyimpan.', 'error');
       })[fn](window.DN_SESSION.token, collectFormPayload(), m1PendingFiles);
   }
@@ -607,7 +623,7 @@
     renderAkadDocsChecklist();
 
     const upCount = ['konsumen', 'perusahaan', 'agunan'].reduce((a, k) => a + ((p.uploads && p.uploads[k]) ? p.uploads[k].length : 0), 0);
-    document.getElementById('m1-files-queued').textContent = upCount ? (upCount + ' file sudah tersimpan di Drive draft ini.') : '';
+    document.getElementById('m1-files-queued').textContent = upCount ? (upCount + ' file sudah tersimpan di server cloud draft ini.') : '';
     document.getElementById('section-menu1')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast('Draft ' + p.id + ' dimuat ke form. Edit lalu Simpan Pending atau Submit OK ke Monitor.', 'info');
   }
@@ -650,13 +666,187 @@
     );
   }
 
+  let dnWaModalPayload = null;
+
+  function buildDetailedOrderWaCaption(p) {
+    const s = window.DN_SESSION || {};
+    const office = s.namaNotarisPpat || s.namaNotaris || 'Kantor Notaris & PPAT';
+    const scopes = Array.isArray(p.selectedScopes) ? p.selectedScopes : [];
+    const total = scopes.reduce((a, x) => a + (Number(x.cost) || 0), 0);
+    const lines = [
+      `*${office}*`,
+      `*SIMULASI & RINGKASAN ORDER NOTARIS*`,
+      ``,
+      `• *Konsumen/Debitur:* ${p.konsumen || '-'}`,
+      `• *Mitra (${p.kategoriTipe || '-'}):* ${p.kategoriNama || '-'}`,
+      `• *Kategori & Jenis Akta:* ${p.jenisAkta || '-'}`,
+      `• *No. SHGB/SHM:* ${p.noShgb || '-'}`,
+      `• *Target Selesai:* ${p.tglSelesai || '-'}`
+    ];
+    if (scopes.length) {
+      lines.push(``);
+      lines.push(`*Rincian Pekerjaan & Estimasi Biaya:*`);
+      const grouped = {};
+      scopes.forEach(sc => {
+        const cat = sc.category || 'Umum';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(sc);
+      });
+      Object.keys(grouped).forEach(cat => {
+        lines.push(`_[${cat}]_`);
+        grouped[cat].forEach((sc, idx) => {
+          lines.push(`  ${idx + 1}. ${sc.name}: ${formatRupiah(sc.cost)}`);
+        });
+      });
+      lines.push(``);
+      lines.push(`*TOTAL ESTIMASI:* *${formatRupiah(total)}*`);
+    }
+    if (Array.isArray(p.akadDocs) && p.akadDocs.length) {
+      lines.push(`• *Dokumen Bawaan:* ${p.akadDocs.map(d => d.name || d).join(', ')}`);
+    }
+    if (p.catatan) lines.push(`• *Catatan:* ${p.catatan}`);
+    return lines.join('\n');
+  }
+
+  function buildOrderSummaryJpgDataUrl(p) {
+    const s = window.DN_SESSION || {};
+    const office = s.namaNotarisPpat || s.namaNotaris || 'KANTOR NOTARIS & PPAT';
+    const scopes = Array.isArray(p.selectedScopes) ? p.selectedScopes : [];
+    const total = scopes.reduce((a, x) => a + (Number(x.cost) || 0), 0);
+    const height = Math.max(760, 440 + scopes.length * 44 + 140);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1080, height);
+
+    const grad = ctx.createLinearGradient(0, 0, 1080, 0);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 150);
+
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(0, 150, 1080, 7);
+
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillText('RINGKASAN & SIMULASI BIAYA ORDER', 52, 54);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 30px Arial, sans-serif';
+    ctx.fillText(String(office).slice(0, 44), 52, 98);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText('Tanggal: ' + new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' }), 52, 130);
+
+    // Info Card
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(52, 182, 976, 150);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(52, 182, 976, 150);
+
+    const infoRows = [
+      ['Konsumen / Debitur', p.konsumen || '-'],
+      ['Mitra (' + (p.kategoriTipe || '-') + ')', p.kategoriNama || '-'],
+      ['Jenis Akta / SHGB', (p.jenisAkta || '-') + ' • ' + (p.noShgb || '-')]
+    ];
+    let iy = 222;
+    infoRows.forEach(([lbl, val]) => {
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 18px Arial, sans-serif';
+      ctx.fillText(lbl, 76, iy);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText(':  ' + String(val).slice(0, 48), 310, iy);
+      iy += 40;
+    });
+
+    // Scopes Table Header
+    let y = 362;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(52, y, 976, 46);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillText('Rincian Pekerjaan & Biaya', 76, y + 30);
+    ctx.textAlign = 'right';
+    ctx.fillText('Estimasi Biaya', 1004, y + 30);
+    ctx.textAlign = 'left';
+    y += 46;
+
+    scopes.forEach((sc, idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+      ctx.fillRect(52, y, 976, 42);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.strokeRect(52, y, 976, 42);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillText((idx + 1) + '. [' + (sc.category || 'Umum') + '] ' + String(sc.name || '').slice(0, 46), 76, y + 27);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 18px Arial, sans-serif';
+      ctx.fillText(formatRupiah(sc.cost), 1004, y + 27);
+      ctx.textAlign = 'left';
+      y += 42;
+    });
+
+    // Total Bar
+    y += 14;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(52, y, 976, 56);
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.fillText('TOTAL ESTIMASI BIAYA', 76, y + 36);
+    ctx.textAlign = 'right';
+    ctx.fillText(formatRupiah(total), 1004, y + 36);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillText('DN Smart — Digital Notaris Cloud', 52, height - 28);
+
+    return canvas.toDataURL('image/jpeg', 0.93);
+  }
+
+  function shareCurrentOrderToWhatsApp() {
+    const p = collectFormPayload();
+    const caption = buildDetailedOrderWaCaption(p);
+    const includeImg = Boolean(document.getElementById('m1-wa-include-jpg')?.checked);
+    const jpgDataUrl = includeImg ? buildOrderSummaryJpgDataUrl(p) : '';
+    if (typeof window.dnShareToWhatsAppHybrid === 'function') {
+      window.dnShareToWhatsAppHybrid({
+        title: 'Simulasi Order — ' + (p.konsumen || 'DN Smart'),
+        caption: caption,
+        jpgDataUrl: jpgDataUrl,
+        jpgFilename: 'Simulasi_' + (p.konsumen || 'Order').replace(/\s+/g, '_') + '.jpg',
+        includeImage: includeImg
+      });
+    }
+  }
+
   function openWhatsAppShare(id) {
     const p = window.DN_PENDING.find(x => x.id === id);
     if (!p) return;
-    const text = `*DN SMART — DRAFT ORDER*\nKonsumen: *${p.konsumen}*\nMitra: ${p.kategoriNama}\nAkta: ${p.jenisAkta}`;
-    document.getElementById('wa-message-text').value = text;
-    document.getElementById('wa-direct-link').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    dnWaModalPayload = p;
+    document.getElementById('wa-message-text').value = buildDetailedOrderWaCaption(p);
     document.getElementById('wa-modal').classList.remove('hidden');
+  }
+
+  function executeWaModalShare() {
+    const caption = document.getElementById('wa-message-text').value;
+    const includeImg = Boolean(document.getElementById('wa-modal-include-jpg')?.checked);
+    const jpgDataUrl = (includeImg && dnWaModalPayload) ? buildOrderSummaryJpgDataUrl(dnWaModalPayload) : '';
+    if (typeof window.dnShareToWhatsAppHybrid === 'function') {
+      window.dnShareToWhatsAppHybrid({
+        title: 'Draft Order — ' + (dnWaModalPayload?.konsumen || 'DN Smart'),
+        caption: caption,
+        jpgDataUrl: jpgDataUrl,
+        jpgFilename: 'Draft_' + (dnWaModalPayload?.konsumen || 'Order').replace(/\s+/g, '_') + '.jpg',
+        includeImage: includeImg
+      });
+    }
   }
 
   // PDF ESTIMASI BIAYA BERLOGO KANTOR (MILIK MENU 1 - TERKELOMPOK PER KATEGORI)
@@ -724,3 +914,4 @@
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
 </script>
+

@@ -140,32 +140,32 @@
       <i data-lucide="panel-left-open" class="w-4 h-4 text-amber-300"></i>
     </button>
 
-    <!-- BADGE USER MENGAMBANG POJOK KANAN ATAS -->
+    <!-- BADGE USER MENGAMBANG POJOK KANAN ATAS (DESKTOP, TABLET & HP) -->
     <div id="floating-user-pill"
-      class="hidden lg:flex fixed top-3.5 right-5 z-40 items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs">
+      class="flex fixed top-2 lg:top-3.5 right-2.5 lg:right-5 z-40 items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg text-xs">
       <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-      <div class="leading-tight max-w-[190px] pr-1">
-        <div id="floating-user-name" class="font-extrabold text-slate-900 dark:text-white truncate">-</div>
-        <div id="floating-user-role" class="text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">-</div>
+      <div class="leading-tight max-w-[110px] sm:max-w-[190px] pr-0.5 sm:pr-1">
+        <div id="floating-user-name" class="font-extrabold text-[11px] sm:text-xs text-slate-900 dark:text-white truncate">-</div>
+        <div id="floating-user-role" class="text-[9px] sm:text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">-</div>
       </div>
       <button type="button" onclick="toggleOfficeTheme()" title="Ganti Mode Terang / Gelap"
         class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
         <i id="floating-theme-icon" data-lucide="moon" class="w-3.5 h-3.5"></i>
       </button>
       <button type="button" onclick="toggleSidebarPinOrOpen()" title="Buka / Sembunyikan Menu Sidebar"
-        class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition flex items-center gap-1">
+        class="hidden lg:flex px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition items-center gap-1">
         <i data-lucide="menu" class="w-3 h-3"></i>
         <span>Menu</span>
       </button>
       <button type="button" onclick="logoutApp()" title="Keluar dari Aplikasi"
-        class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-600 dark:text-rose-300 hover:text-white text-[10px] font-bold transition flex items-center gap-1">
+        class="px-2 sm:px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-600 dark:text-rose-300 hover:text-white text-[10px] font-bold transition flex items-center gap-1">
         <i data-lucide="log-out" class="w-3 h-3"></i>
-        <span>Keluar</span>
+        <span class="hidden sm:inline">Keluar</span>
       </button>
     </div>
 
-    <!-- MOBILE HEADER -->
-    <header class="lg:hidden bg-slate-900 text-white sticky top-0 z-30 px-4 h-14 flex items-center justify-between shadow-md border-b border-slate-800 gap-2">
+    <!-- MOBILE / TABLET HEADER -->
+    <header class="lg:hidden bg-slate-900 text-white sticky top-0 z-30 px-3.5 h-14 flex items-center justify-between shadow-md border-b border-slate-800 gap-2 pr-44 sm:pr-64">
       <div class="flex items-center gap-2.5 min-w-0">
         <img id="mobile-office-logo" src="" alt="Logo" class="hidden w-8 h-8 rounded-lg object-contain bg-white p-0.5 shrink-0" />
         <div id="mobile-office-icon" class="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center shrink-0">
@@ -176,15 +176,7 @@
           <div class="text-[9px] font-semibold text-blue-300 leading-none">by DN Smart</div>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span id="mobile-user-badge" class="px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-emerald-300 max-w-[110px] truncate">-</span>
-        <button type="button" onclick="toggleOfficeTheme()" class="p-2 rounded-lg bg-slate-800 text-amber-300">
-          <i data-lucide="sun-moon" class="w-4 h-4"></i>
-        </button>
-        <button type="button" onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-slate-800 text-slate-200">
-          <i data-lucide="menu" class="w-5 h-5"></i>
-        </button>
-      </div>
+      <span id="mobile-user-badge" class="hidden">-</span>
     </header>
 
     <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 z-30 bg-slate-900/60 lg:hidden"></div>
@@ -303,7 +295,7 @@
     </aside>
 
     <!-- KONTEN KANAN -->
-    <main id="app-main-content" class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 transition-all duration-200">
+    <main id="app-main-content" class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-6 space-y-5 sm:space-y-6 transition-all duration-200">
 
       <!-- HEADER KANTOR NOTARIS BY DN SMART -->
       <div class="hidden lg:flex items-center justify-between gap-4 pr-56">
@@ -328,7 +320,7 @@
             </div>
             <div>
               <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Ringkasan Angka Kerja Kantor</h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Data langsung dari Google Sheets kantor Anda.</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Data real-time langsung dari server cloud kantor Anda.</p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -378,6 +370,30 @@
       <?!= (function(){ try { return include('V_4_Pengaturan_Staf'); } catch(e){ return '<section id="section-menu4" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 4 (V_4_Pengaturan_Staf.html) belum terpasang.</section>'; } })() ?>
 
     </main>
+
+    <!-- BOTTOM NAVIGATION BAR (KHUSUS HP / TABLET ANDROID & IPHONE) -->
+    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1.5 py-1.5 flex items-center justify-around shadow-2xl">
+      <button type="button" onclick="switchMainMenu('menu1')" id="bnav-menu1"
+        class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-extrabold bg-blue-700 text-white transition">
+        <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+        <span>Input</span>
+      </button>
+      <button type="button" onclick="switchMainMenu('menu2')" id="bnav-menu2"
+        class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:text-white transition">
+        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+        <span>Progres</span>
+      </button>
+      <button type="button" onclick="switchMainMenu('menu3')" id="bnav-menu3"
+        class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:text-white transition">
+        <i data-lucide="archive" class="w-4 h-4"></i>
+        <span>Dokumen</span>
+      </button>
+      <button type="button" onclick="switchMainMenu('menu4')" id="bnav-menu4"
+        class="hidden flex-1 flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-amber-300 hover:text-white transition">
+        <i data-lucide="user-cog" class="w-4 h-4"></i>
+        <span>Staf</span>
+      </button>
+    </nav>
   </div>
 
   <!-- MODAL PRATINJAU PDF BERSAMA -->
@@ -726,8 +742,10 @@
       ['menu1', 'menu2', 'menu3'].forEach(m => {
         const allow = s.isOwner || menus[m] !== false;
         document.getElementById('nav-' + m)?.classList.toggle('hidden', !allow);
+        document.getElementById('bnav-' + m)?.classList.toggle('hidden', !allow);
       });
       document.getElementById('nav-menu4')?.classList.toggle('hidden', !s.isOwner);
+      document.getElementById('bnav-menu4')?.classList.toggle('hidden', !s.isOwner);
 
       if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
       applyDesktopSidebarState(false);
@@ -905,6 +923,12 @@
             ? 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition bg-blue-700 text-white shadow-md'
             : 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-slate-300 hover:bg-slate-800 hover:text-white';
         }
+        const bnav = document.getElementById('bnav-' + k);
+        if (bnav && !bnav.classList.contains('hidden')) {
+          bnav.className = k === key
+            ? 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-extrabold bg-blue-700 text-white shadow-md transition'
+            : 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:text-white transition';
+        }
       });
       if (key !== 'menu4') switchKpiTab(key === 'menu1' ? 'summary' : key === 'menu2' ? 'scopes' : 'docs');
       toggleMobileSidebar(false);
@@ -926,6 +950,81 @@
         }
       });
     }
+
+
+    window.dnStartTankProgress = function(btnOrId, labelText) {
+      const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+      if (!btn) return null;
+      const origHtml = btn.innerHTML;
+      const origClass = btn.className;
+      btn.disabled = true;
+      if (!btn.className.includes('relative')) btn.className += ' relative overflow-hidden';
+      let pct = 8;
+      btn.innerHTML = `<div class="dn-btn-tank-fill absolute bottom-0 left-0 right-0 bg-gradient-to-t from-blue-600 via-cyan-500 to-emerald-400 transition-all duration-200 ease-out" style="height:${pct}%;"><div class="w-full h-1 bg-white/40 animate-pulse"></div></div><span class="dn-btn-tank-txt relative z-10 drop-shadow-xs">${pct}% • ${escapeHtml(labelText || 'Memproses...')}</span>`;
+      const timer = setInterval(function() {
+        if (pct < 92) {
+          pct += 6;
+          const f = btn.querySelector('.dn-btn-tank-fill');
+          const t = btn.querySelector('.dn-btn-tank-txt');
+          if (f) f.style.height = pct + '%';
+          if (t) t.textContent = pct + '% • ' + (labelText || 'Memproses...');
+        }
+      }, 160);
+      return { btn, origHtml, origClass, timer };
+    };
+
+    window.dnFinishTankProgress = function(handle, doneText) {
+      if (!handle || !handle.btn) return;
+      if (handle.timer) clearInterval(handle.timer);
+      const f = handle.btn.querySelector('.dn-btn-tank-fill');
+      const t = handle.btn.querySelector('.dn-btn-tank-txt');
+      if (f) f.style.height = '100%';
+      if (t) t.textContent = '100% • ' + (doneText || 'Selesai!');
+      setTimeout(function() {
+        handle.btn.disabled = false;
+        handle.btn.className = handle.origClass;
+        handle.btn.innerHTML = handle.origHtml;
+      }, 280);
+    };
+
+    window.dnShareToWhatsAppHybrid = async function(opts) {
+      const caption = String(opts.caption || '');
+      const jpgDataUrl = opts.jpgDataUrl || '';
+      const includeImage = Boolean(opts.includeImage && jpgDataUrl);
+      const filename = opts.jpgFilename || ('DN_Smart_' + Date.now() + '.jpg');
+
+      if (!includeImage) {
+        window.open('https://wa.me/?text=' + encodeURIComponent(caption), '_blank', 'noopener');
+        return;
+      }
+
+      try {
+        const res = await fetch(jpgDataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], filename, { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          await navigator.share({
+            files: [file],
+            title: opts.title || 'DN Smart',
+            text: caption
+          });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+
+      try {
+        const a = document.createElement('a');
+        a.href = jpgDataUrl;
+        a.download = filename;
+        a.click();
+      } catch (e) {}
+      if (typeof showToast === 'function') {
+        showToast('Gambar JPG diunduh & WhatsApp dibuka. Lampirkan file JPG yang terunduh bersama caption.', 'info');
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(caption), '_blank', 'noopener');
+    };
 
     function openUserPasswordModal() {
       document.getElementById('usr-pwd-old').value = '';
@@ -987,7 +1086,7 @@
       if (!window.DN_SESSION) { if (typeof onDoneCallback === 'function') onDoneCallback(false); return; }
       updateSidebarAccountMeta(window.DN_STORAGE_INFO);
 
-      showToast('Menghubungkan ke Google Sheets...', 'info');
+      showToast('Menghubungkan ke server cloud...', 'info');
       google.script.run
         .withSuccessHandler(function(res) {
           window.DN_ORDERS = res.orders || [];
@@ -1576,16 +1675,15 @@
 
     function submitMaintenanceRenewal() {
       if (!window.DN_SESSION || !dnSelectedMaintPkg) return;
-      const btn = document.getElementById('maint-req-submit-btn');
-      btn.disabled = true; btn.textContent = 'Mengirim Konfirmasi...';
+      const tank = window.dnStartTankProgress('maint-req-submit-btn', 'Mengirim...');
       google.script.run
         .withSuccessHandler(function(res) {
-          btn.disabled = false; btn.textContent = 'Kirim Konfirmasi Pemeliharaan';
+          window.dnFinishTankProgress(tank, 'Terkirim!');
           closeModal('maintenance-renewal-modal');
           showAppAlert('Konfirmasi Terkirim', res.message, 'success');
         })
         .withFailureHandler(function(err) {
-          btn.disabled = false; btn.textContent = 'Kirim Konfirmasi Pemeliharaan';
+          window.dnFinishTankProgress(tank, 'Gagal');
           showAppAlert('Gagal Mengirim', err.message || 'Terjadi kesalahan.', 'error');
         })
         .submitMaintenanceRenewalGAS(window.DN_SESSION.token, {

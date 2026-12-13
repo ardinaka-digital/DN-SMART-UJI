@@ -231,14 +231,14 @@
     };
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Simpan Profil & Logo';
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         if (res.logoDataUrl) window.DN_LOGO_DATA_URL = res.logoDataUrl;
         Object.assign(window.DN_SESSION, res.office || {});
         if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI();
         m4OfficeLogoPayload = null;
         showToast(res.message, 'success');
       })
-      .withFailureHandler(err => { btn.disabled = false; btn.textContent = 'Simpan Profil & Logo'; showToast(err.message, 'error'); })
+      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); showToast(err.message, 'error'); })
       .updateOfficeProfileMenu4GAS(window.DN_SESSION.token, payload);
   }
 
@@ -337,8 +337,7 @@
   }
 
   function saveStaffM4() {
-    const btn = document.getElementById('m4-btn-save-staff');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m4-btn-save-staff', 'Menyimpan...') : null;
     const payload = {
       staffId: document.getElementById('m4-stf-id').value,
       nama: document.getElementById('m4-stf-nama').value,
@@ -370,12 +369,12 @@
     };
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Simpan & Kirim Email';
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         closeModal('m4-staff-modal');
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
       })
-      .withFailureHandler(err => { btn.disabled = false; btn.textContent = 'Simpan & Kirim Email'; showToast(err.message, 'error'); })
+      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); showToast(err.message, 'error'); })
       .saveStaffAccountMenu4GAS(window.DN_SESSION.token, payload);
   }
 
@@ -447,3 +446,4 @@
       .getStaffLast10LogsGAS(window.DN_SESSION.token, username, nama);
   }
 </script>
+

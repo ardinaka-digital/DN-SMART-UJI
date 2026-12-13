@@ -78,7 +78,7 @@
     <!-- FORM DAFTAR NOTARIS BARU -->
     <form id="register-form" onsubmit="submitRegisterGAS(event)" class="hidden p-6 space-y-3">
       <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-3 text-[11px] text-blue-900 dark:text-blue-200">
-        Otomatis membuatkan folder Drive, 3 database terpisah, menyimpan Logo untuk seluruh cetakan PDF, serta mengirim detail akun ke Email Anda.
+        Otomatis menyiapkan penyimpanan cloud, 3 database terpisah, menyimpan Logo untuk seluruh cetakan PDF, serta mengirim detail akun ke Email Anda.
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -190,17 +190,16 @@
 
   function submitForgotPasswordGAS(e) {
     e.preventDefault();
-    const btn = document.getElementById('fp-submit-btn');
-    btn.disabled = true; btn.textContent = 'Memverifikasi & Mengirim...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('fp-submit-btn', 'Memverifikasi...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Kirim Sandi Baru ke Email';
+        if (tank) window.dnFinishTankProgress(tank, 'Terkirim!');
         document.getElementById('forgot-password-modal').classList.add('hidden');
         if (typeof showAppAlert === 'function') showAppAlert('Reset Sandi Berhasil', res.message, 'success');
         else if (typeof showToast === 'function') showToast(res.message, 'success');
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Kirim Sandi Baru ke Email';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
         if (typeof showAppAlert === 'function') showAppAlert('Verifikasi Gagal', err.message || 'Gagal mereset kata sandi.', 'error');
         else if (typeof showToast === 'function') showToast(err.message || 'Gagal mereset kata sandi.', 'error');
       })
@@ -353,7 +352,7 @@
         loginPctTimer = setInterval(function() {
           if (curPct < 92) {
             curPct += 4;
-            setLoginProgressUI(curPct, 'Sinkronisasi data Google Sheets...');
+            setLoginProgressUI(curPct, 'Sinkronisasi data server cloud...');
           }
         }, 160);
 
