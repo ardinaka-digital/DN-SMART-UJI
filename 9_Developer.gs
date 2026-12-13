@@ -13,7 +13,7 @@
 /**
  * Mengambil ringkasan seluruh akun Notaris, sisa masa aktif, kontak, & pemakaian memori
  */
-function getDeveloperDashboard(token) {
+function getDeveloperDashboard(token, forceRefresh) {
   const session = getSessionFromToken(token);
   if (session.role !== 'Developer') {
     throw new Error('Akses ditolak. Hanya untuk akun Developer.');
@@ -49,12 +49,21 @@ function getDeveloperDashboard(token) {
     const r = rows[i];
     if (String(r[0]) !== String(r[5])) continue;
 
+    const cache = CacheService.getScriptCache();
+    const folderIdStr = String(r[6] || '');
+    const cacheKeyBytes = 'DEV_BYTES_' + folderIdStr;
     let usedBytes = 0;
-    try {
-      const folder = DriveApp.getFolderById(String(r[6]));
-      usedBytes = hitungUkuranFolderBytes(folder);
-    } catch (e) {
-      usedBytes = 0;
+    const cachedBytes = !forceRefresh && folderIdStr ? cache.get(cacheKeyBytes) : null;
+    if (cachedBytes !== null && cachedBytes !== undefined) {
+      usedBytes = Number(cachedBytes) || 0;
+    } else if (folderIdStr) {
+      try {
+        const folder = DriveApp.getFolderById(folderIdStr);
+        usedBytes = hitungUkuranFolderBytes(folder);
+        try { cache.put(cacheKeyBytes, String(usedBytes), 600); } catch (ce) {}
+      } catch (e) {
+        usedBytes = 0;
+      }
     }
     totalUsedBytesAll += usedBytes;
 
@@ -90,8 +99,23 @@ function getDeveloperDashboard(token) {
       quotaLimitMb: quotaLimitMb,
       quotaLabel: quotaLimitMb >= 1024 ? (quotaLimitMb / 1024).toFixed(2) + ' GB' : quotaLimitMb + ' MB',
       usagePct: quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0,
+      incompleteFields: (function() {
+        const miss = [];
+        if (!String(r[20] || '').trim()) miss.push('Email');
+        if (!String(r[19] || '').trim()) miss.push('Alamat');
+        if (!String(r[21] || '').trim()) miss.push('No. WA');
+        if (!String(r[17] || '').trim()) miss.push('Logo');
+        return miss;
+      })(),
       staffList: (function() {
-        const list = (staffByParent[String(r[0])] || []).slice();
+        const nId = String(r[0]);
+        const list = (staffByParent[nId] || []).slice();
+        const cacheKeySt = 'DEV_STAFF_' + nId;
+        const cachedSt = !forceRefresh ? cache.get(cacheKeySt) : null;
+        if (cachedSt) {
+          try { return list.concat(JSON.parse(cachedSt)); } catch (e) {}
+        }
+        const extra = [];
         try {
           if (r[7]) {
             const mSS = SpreadsheetApp.openById(String(r[7]));
@@ -99,7 +123,7 @@ function getDeveloperDashboard(token) {
             if (sSt && sSt.getLastRow() > 1) {
               const sRows = sSt.getRange(2, 1, sSt.getLastRow() - 1, 8).getValues();
               sRows.forEach(sr => {
-                list.push({
+                extra.push({
                   staffId: String(sr[0]),
                   nama: String(sr[1]),
                   username: String(sr[2]),
@@ -109,8 +133,9 @@ function getDeveloperDashboard(token) {
               });
             }
           }
+          try { cache.put(cacheKeySt, JSON.stringify(extra), 600); } catch (ce) {}
         } catch (e) {}
-        return list;
+        return list.concat(extra);
       })()
     });
   }
@@ -171,7 +196,31 @@ function getDeveloperDashboard(token) {
     tenants: tenants,
     maintenanceConfig: typeof getMaintenancePublicConfigGAS === 'function' ? getMaintenancePublicConfigGAS() : {},
     maintenanceRequests: maintenanceRequests,
-    notificationAcks: notificationAcks
+    notificationAcks: notificationAcks,
+    emailLogs: (function() {
+      const list = [];
+      if (maintSheets && maintSheets.sEmail) {
+        const eRows = maintSheets.sEmail.getDataRange().getValues();
+        for (let i = eRows.length - 1; i >= 1; i--) {
+          const er = eRows[i];
+          if (!er[0]) continue;
+          list.push({
+            logId: String(er[0]),
+            sentAt: String(er[1] || ''),
+            toEmail: String(er[2] || ''),
+            subject: String(er[3] || ''),
+            badgeType: String(er[4] || ''),
+            status: String(er[5] || ''),
+            errorMsg: String(er[6] || ''),
+            attachmentName: String(er[7] || ''),
+            attachmentFileId: String(er[8] || ''),
+            attachmentUrl: String(er[9] || '')
+          });
+          if (list.length >= 150) break;
+        }
+      }
+      return list;
+    })()
   };
 }
 
@@ -751,17 +800,27 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
     sheets.sReq.getRange(targetRowIdx, 15).setValue(devNote);
 
     const attachments = [];
+    let attachmentMeta = null;
     if (receiptJpegBase64) {
       const cleanB64 = receiptJpegBase64.replace(/^data:image\/\w+;base64,/, '');
-      const jpgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), 'image/jpeg', 'Kuitansi_DN_Smart_' + reqId + '.jpg');
+      const fileName = 'Kuitansi_DN_Smart_' + reqId + '.jpg';
+      const jpgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), 'image/jpeg', fileName);
       attachments.push(jpgBlob);
+      let fId = '';
+      let fUrl = '';
       const rootId = getScriptProp('DN_SMART_ROOT_ID');
       if (rootId) {
-        try { DriveApp.getFolderById(rootId).createFile(jpgBlob); } catch (e) {}
+        try {
+          const f = DriveApp.getFolderById(rootId).createFile(jpgBlob);
+          fId = f.getId();
+          fUrl = f.getUrl();
+        } catch (e) {}
       }
+      attachmentMeta = { name: fileName, fileId: fId, url: fUrl };
     }
 
-    if (ownerEmail && typeof sendNotarisNotificationEmail === 'function') {
+    let emailSentOk = false;
+    if (typeof sendNotarisNotificationEmail === 'function') {
       const rowsEmail = [
         { label: 'ID Request / Kuitansi', value: reqId },
         { label: 'Paket Pemeliharaan', value: String(reqData[4]) + ' (' + months + ' Bulan)' },
@@ -769,7 +828,7 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
         { label: 'Masa Aktif Baru', value: 'Aktif s/d ' + newExpStr }
       ];
       if (devNote) rowsEmail.push({ label: 'Catatan Developer', value: devNote });
-      sendNotarisNotificationEmail(
+      emailSentOk = sendNotarisNotificationEmail(
         ownerEmail,
         'Kuitansi & Perpanjangan Pemeliharaan Disetujui — DN Smart (' + notarisId + ')',
         'PERPANJANGAN PEMELIHARAAN DISETUJUI',
@@ -777,11 +836,15 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
         'Yth. <strong>' + ownerName + '</strong>,<br/>Pembayaran pemeliharaan Anda telah diverifikasi dan disetujui. Terlampir kuitansi resmi dalam format JPG.',
         rowsEmail,
         'Terima kasih atas kepercayaan Anda menggunakan layanan DN Smart.',
-        attachments
+        attachments,
+        attachmentMeta
       );
     }
 
-    return { success: true, message: 'Perpanjangan ' + ownerName + ' disetujui! Masa aktif baru s/d ' + newExpStr + (attachments.length ? ' (Kuitansi JPG terkirim).' : '.') };
+    const emailNote = ownerEmail
+      ? (emailSentOk ? ' (Kuitansi JPG terkirim ke ' + ownerEmail + ').' : ' (Kuitansi disimpan di Drive, pengiriman email gagal).')
+      : ' (Email kantor belum diisi — kuitansi JPG disimpan di Drive).';
+    return { success: true, message: 'Perpanjangan ' + ownerName + ' disetujui! Masa aktif baru s/d ' + newExpStr + emailNote };
   });
 }
 
@@ -916,13 +979,16 @@ function sendManualReceiptDevGAS(token, payload) {
   const jpgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), 'image/jpeg', 'Kuitansi_' + receiptNo + '.jpg');
 
   const rootId = getScriptProp('DN_SMART_ROOT_ID');
+  let driveFileId = '';
   let driveUrl = '';
   if (rootId) {
     try {
       const f = DriveApp.getFolderById(rootId).createFile(jpgBlob);
+      driveFileId = f.getId();
       driveUrl = f.getUrl();
     } catch (e) {}
   }
+  const attachmentMeta = { name: 'Kuitansi_' + receiptNo + '.jpg', fileId: driveFileId, url: driveUrl };
 
   if (typeof sendNotarisNotificationEmail === 'function') {
     sendNotarisNotificationEmail(
@@ -939,7 +1005,8 @@ function sendManualReceiptDevGAS(token, payload) {
         { label: 'Metode Pembayaran', value: metodeBayar }
       ],
       'Simpan kuitansi JPG terlampir sebagai bukti pembayaran yang sah.',
-      [jpgBlob]
+      [jpgBlob],
+      attachmentMeta
     );
   }
 
@@ -947,5 +1014,122 @@ function sendManualReceiptDevGAS(token, payload) {
     success: true,
     driveUrl: driveUrl,
     message: 'Kuitansi JPG (' + receiptNo + ') berhasil dikirim ke ' + emailTujuan + '!'
+  };
+}
+
+/**
+ * Ambil detail lengkap kantor Notaris + Logo (lazy load saat diklik)
+ */
+function getTenantDetailByDevGAS(token, notarisId) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') throw new Error('Akses ditolak.');
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  if (typeof ensureAuthSchemaCols === 'function') ensureAuthSchemaCols(sheet);
+  const rows = sheet.getDataRange().getValues();
+  const tz = Session.getScriptTimeZone();
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[0]) === String(notarisId) && String(r[0]) === String(r[5])) {
+      const expStr = (r[13] instanceof Date) ? Utilities.formatDate(r[13], tz, 'yyyy-MM-dd') : String(r[13] || '').slice(0, 10);
+      const logoFileId = String(r[17] || '');
+      let logoDataUrl = '';
+      if (logoFileId && typeof getLogoDataUrlById === 'function') {
+        logoDataUrl = getLogoDataUrlById(logoFileId);
+      }
+      return {
+        notarisId: String(r[0]),
+        namaNotaris: String(r[1] || ''),
+        username: String(r[2] || ''),
+        status: String(r[12] || 'AKTIF'),
+        expiredAt: expStr,
+        quotaLimitMb: Number(r[14]) || 1024,
+        namaNotarisPpat: String(r[16] || ''),
+        logoFileId: logoFileId,
+        logoDataUrl: logoDataUrl,
+        alamatKantor: String(r[19] || ''),
+        email: String(r[20] || ''),
+        noWa: String(r[21] || '')
+      };
+    }
+  }
+  throw new Error('Akun Notaris tidak ditemukan.');
+}
+
+/**
+ * Update profil kantor Notaris oleh Developer (Email, Alamat, WA, Nama) + Opsional kirim email
+ */
+function updateTenantProfileByDevGAS(token, payload) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') throw new Error('Akses ditolak.');
+  const notarisId = String(payload.notarisId || '').trim();
+  const namaNotaris = String(payload.namaNotaris || '').trim();
+  const namaNotarisPpat = String(payload.namaNotarisPpat || '').trim();
+  const email = String(payload.email || '').trim();
+  const noWa = String(payload.noWa || '').trim();
+  const alamatKantor = String(payload.alamatKantor || '').trim();
+  const sendEmail = Boolean(payload.sendEmail);
+
+  return runWithLock(function() {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+    if (typeof ensureAuthSchemaCols === 'function') ensureAuthSchemaCols(sheet);
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === notarisId && String(rows[i][0]) === String(rows[i][5])) {
+        if (namaNotaris) sheet.getRange(i + 1, 2).setValue(namaNotaris);
+        sheet.getRange(i + 1, 17).setValue(namaNotarisPpat);
+        sheet.getRange(i + 1, 20).setValue(alamatKantor);
+        sheet.getRange(i + 1, 21).setValue(email);
+        sheet.getRange(i + 1, 22).setValue(noWa);
+
+        let emailNote = '';
+        if (sendEmail) {
+          if (email && typeof sendNotarisNotificationEmail === 'function') {
+            const ok = sendNotarisNotificationEmail(
+              email,
+              'Pembaruan Profil Kantor Notaris — DN Smart (' + notarisId + ')',
+              'PEMBARUAN PROFIL KANTOR',
+              'Data Profil Kantor Anda Telah Diperbarui',
+              'Yth. <strong>' + (namaNotarisPpat || namaNotaris || notarisId) + '</strong>,<br/>Developer telah memperbarui data profil kantor Anda pada sistem <strong>DN Smart</strong>:',
+              [
+                { label: 'ID Kantor', value: notarisId },
+                { label: 'Nama Kantor', value: namaNotaris || String(rows[i][1]) },
+                { label: 'Nama Notaris & PPAT', value: namaNotarisPpat || '-' },
+                { label: 'Email Resmi', value: email },
+                { label: 'No. WhatsApp', value: noWa || '-' },
+                { label: 'Alamat Kantor', value: alamatKantor || '-' }
+              ],
+              'Periksa kembali data di atas. Jika ada perubahan, hubungi Developer.'
+            );
+            emailNote = ok ? ' Notifikasi terkirim ke ' + email + '.' : ' Gagal mengirim notifikasi email.';
+          } else {
+            emailNote = ' Email kosong sehingga notifikasi tidak terkirim.';
+          }
+        }
+        return { success: true, message: 'Profil kantor ' + (namaNotaris || notarisId) + ' berhasil diperbarui.' + emailNote };
+      }
+    }
+    throw new Error('Akun Notaris tidak ditemukan.');
+  });
+}
+
+/**
+ * Preview / Download lampiran dari Google Drive berdasarkan File ID
+ */
+function getEmailAttachmentPreviewDevGAS(token, fileId) {
+  const session = getSessionFromToken(token);
+  if (session.role !== 'Developer') throw new Error('Akses ditolak.');
+  if (!fileId) throw new Error('File ID lampiran kosong.');
+  const f = DriveApp.getFileById(String(fileId));
+  const blob = f.getBlob();
+  const mime = blob.getContentType() || 'image/jpeg';
+  const b64 = Utilities.base64Encode(blob.getBytes());
+  return {
+    name: f.getName(),
+    mimeType: mime,
+    dataUrl: 'data:' + mime + ';base64,' + b64,
+    url: f.getUrl()
   };
 }

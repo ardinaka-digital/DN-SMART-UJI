@@ -21,7 +21,7 @@
           class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl transition">
           Update User &amp; Password Dev
         </button>
-        <button type="button" onclick="loadDeveloperDashboard()"
+        <button type="button" onclick="loadDeveloperDashboard(true)"
           class="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition">
           Refresh Data
         </button>
@@ -46,6 +46,10 @@
     </div>
 
     <div id="dev-tab-tenants" class="space-y-6">
+    <div id="dev-incomplete-alert" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 text-xs text-amber-200 flex items-start gap-3">
+      <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold uppercase shrink-0">Perhatian Data</span>
+      <div id="dev-incomplete-alert-text" class="leading-relaxed"></div>
+    </div>
     <!-- KPI Ringkas Developer -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -264,8 +268,122 @@
           </table>
         </div>
       </div>
+
+      <!-- Riwayat Pengiriman Email & Lampiran Kuitansi -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Riwayat Pengiriman Email &amp; Lampiran Kuitansi</h3>
+            <p class="text-[11px] text-slate-400">Lacak seluruh email keluar (kuitansi JPG, aktivasi, reset sandi, status perpanjangan) beserta review &amp; download lampiran.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <input type="text" id="dev-eml-search" oninput="renderDevEmailLogsTable()" placeholder="Cari email, subjek, tipe..."
+              class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+            <select id="dev-eml-filter" onchange="renderDevEmailLogsTable()" class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none">
+              <option value="ALL">Semua Status Email</option>
+              <option value="TERKIRIM">Terkirim</option>
+              <option value="GAGAL">Gagal</option>
+              <option value="NO_EMAIL">Email Kosong (NO_EMAIL)</option>
+              <option value="WITH_ATT">Ada Lampiran (Kuitansi JPG)</option>
+            </select>
+            <input type="date" id="dev-eml-date-from" onchange="renderDevEmailLogsTable()" title="Dari Tanggal"
+              class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+            <input type="date" id="dev-eml-date-to" onchange="renderDevEmailLogsTable()" title="Sampai Tanggal"
+              class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-800 text-slate-300 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4">Email Tujuan</th>
+                <th class="py-3 px-4">Subjek &amp; Tipe</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Lampiran</th>
+              </tr>
+            </thead>
+            <tbody id="dev-email-logs-tbody" class="divide-y divide-slate-800">
+              <tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada riwayat email.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div><!-- end dev-tab-control -->
 
+  </div>
+</div>
+
+<!-- Modal Detail & Update Profil Kantor Notaris -->
+<div id="dev-tenant-detail-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl text-xs">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+      <div>
+        <h3 class="text-base font-extrabold text-white">Detail &amp; Profil Akun Kantor</h3>
+        <p id="dev-td-subtitle" class="text-[11px] text-slate-400 mt-0.5">-</p>
+      </div>
+      <button type="button" onclick="document.getElementById('dev-tenant-detail-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">&times;</button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1 min-h-0 space-y-4">
+      <input type="hidden" id="dev-td-id" />
+      <div class="flex items-center gap-4 p-3 rounded-xl bg-slate-950 border border-slate-800">
+        <div class="w-16 h-16 rounded-xl bg-white border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+          <img id="dev-td-logo-img" src="" alt="Logo Kantor" class="hidden w-full h-full object-contain p-1" />
+          <span id="dev-td-logo-empty" class="text-[10px] text-slate-500 text-center px-1">Tanpa Logo</span>
+        </div>
+        <div class="space-y-1">
+          <div class="text-slate-400">Username Login: <strong id="dev-td-username" class="text-amber-300">-</strong></div>
+          <div class="text-slate-400">Status &amp; Masa Aktif: <strong id="dev-td-status" class="text-emerald-300">-</strong></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Nama Kantor *</label>
+          <input type="text" id="dev-td-nama" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">No. WhatsApp</label>
+          <input type="text" id="dev-td-wa" placeholder="0812..." class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Nama Lengkap Notaris &amp; PPAT</label>
+        <input type="text" id="dev-td-ppat" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Email Resmi Kantor (Untuk Kuitansi &amp; Notifikasi)</label>
+        <input type="email" id="dev-td-email" placeholder="email.notaris@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Alamat Lengkap Kantor</label>
+        <textarea id="dev-td-alamat" rows="2" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none"></textarea>
+      </div>
+      <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer font-semibold text-slate-200">
+        <input type="checkbox" id="dev-td-send-email" class="w-4 h-4 accent-amber-400" />
+        <span>Kirim notifikasi pembaruan profil ke email kantor</span>
+      </label>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-800 flex justify-end gap-2 shrink-0">
+      <button type="button" onclick="document.getElementById('dev-tenant-detail-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold">Tutup</button>
+      <button type="button" id="dev-td-save-btn" onclick="saveDevTenantProfile()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Simpan Profil</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Preview & Download Lampiran Email -->
+<div id="dev-att-preview-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl text-xs">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <h3 id="dev-att-title" class="text-sm font-extrabold text-white truncate">Preview Lampiran</h3>
+      <button type="button" onclick="document.getElementById('dev-att-preview-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">&times;</button>
+    </div>
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-center min-h-[220px]">
+      <img id="dev-att-img" src="" alt="Preview Lampiran" class="max-h-[60vh] object-contain rounded-lg bg-white" />
+    </div>
+    <div class="flex justify-end gap-2">
+      <a id="dev-att-drive-link" href="#" target="_blank" class="px-4 py-2 rounded-xl bg-slate-800 text-blue-300 font-bold">Buka di Drive</a>
+      <button type="button" id="dev-att-dl-btn" onclick="triggerDevAttDownload()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Download JPG</button>
+    </div>
   </div>
 </div>
 
@@ -443,6 +561,8 @@
   let devMaintCfg = {};
   let devMaintRequests = [];
   let devNotifAcks = [];
+  let devEmailLogs = [];
+  let devAttPreviewState = { dataUrl: '', name: 'lampiran.jpg' };
   let devPendingQrisData = null;
   let devRemoveQrisFlag = false;
 
@@ -461,7 +581,7 @@
     }
   }
 
-  function loadDeveloperDashboard() {
+  function loadDeveloperDashboard(forceRefresh) {
     if (!window.DN_SESSION) return;
     const tbody = document.getElementById('dev-tenants-tbody');
     tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Menghitung ukuran folder Drive...</td></tr>';
@@ -478,7 +598,21 @@
         devMaintCfg = data.maintenanceConfig || {};
         devMaintRequests = data.maintenanceRequests || [];
         devNotifAcks = data.notificationAcks || [];
+        devEmailLogs = data.emailLogs || [];
         renderDevMaintenanceTab();
+        renderDevEmailLogsTable();
+        const incList = (devTenantsCache || []).filter(t => Array.isArray(t.incompleteFields) && t.incompleteFields.length > 0);
+        const incBox = document.getElementById('dev-incomplete-alert');
+        const incTxt = document.getElementById('dev-incomplete-alert-text');
+        if (incBox && incTxt) {
+          if (incList.length) {
+            incTxt.innerHTML = 'Terdapat <strong>' + incList.length + ' kantor</strong> dengan data belum lengkap (dapat menyebabkan email kuitansi tidak terkirim): ' +
+              incList.map(t => `<button type="button" onclick="openDevTenantDetailModal('${escapeHtml(t.notarisId)}')" class="underline font-bold text-amber-300 mr-2">${escapeHtml(t.namaNotaris)} (${escapeHtml(t.incompleteFields.join(', '))})</button>`).join('');
+            incBox.classList.remove('hidden');
+          } else {
+            incBox.classList.add('hidden');
+          }
+        }
         document.getElementById('dev-active-username').textContent = 'User: @' + devCachedUsername;
         document.getElementById('dev-active-email').textContent = 'Email: ' + devCachedEmail;
         document.getElementById('dev-total-tenants').textContent = (data.totalTenants || 0) + ' Kantor';
@@ -510,8 +644,11 @@
           return `
             <tr class="hover:bg-slate-800/60 align-top">
               <td class="py-3.5 px-4">
-                <div class="font-extrabold text-white">${escapeHtml(t.namaNotaris)}</div>
-                <div class="text-[11px] text-slate-400">${escapeHtml(t.notarisId)} • @${escapeHtml(t.username)}</div>
+                <button type="button" onclick="openDevTenantDetailModal('${escapeHtml(t.notarisId)}')" class="text-left group">
+                  <div class="font-extrabold text-white group-hover:text-amber-300 underline decoration-dotted">${escapeHtml(t.namaNotaris)}</div>
+                  <div class="text-[11px] text-slate-400">${escapeHtml(t.notarisId)} &bull; @${escapeHtml(t.username)} &bull; ${escapeHtml(t.email || 'Email belum diisi')}</div>
+                </button>
+                ${(t.incompleteFields && t.incompleteFields.length) ? `<div class="mt-1"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">Belum lengkap: ${escapeHtml(t.incompleteFields.join(', '))}</span></div>` : ''}
                 ${staffHtml}
               </td>
               <td class="py-3.5 px-4 space-y-1">
@@ -531,6 +668,8 @@
                 <span class="px-2.5 py-1 rounded-lg font-extrabold text-[10px] ${t.status === 'AKTIF' ? 'bg-emerald-600 text-white' : 'bg-rose-700 text-white'}">${escapeHtml(t.status)}</span>
               </td>
               <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                <button type="button" onclick="openDevTenantDetailModal('${escapeHtml(t.notarisId)}')"
+                  class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg">Profil</button>
                 <button type="button" onclick="openDevEditById('${escapeHtml(t.notarisId)}')"
                   class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg">Atur</button>
                 <button type="button" onclick="openNotarisPwdModalById('${escapeHtml(t.notarisId)}')"
@@ -545,7 +684,7 @@
       .withFailureHandler(function(err) {
         tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-400">' + err.message + '</td></tr>';
       })
-      .getDeveloperDashboard(window.DN_SESSION.token);
+      .getDeveloperDashboard(window.DN_SESSION.token, Boolean(forceRefresh));
   }
 
   function openDevEditById(id) {
@@ -1197,6 +1336,148 @@
     }
   }
 
+
+  function openDevTenantDetailModal(notarisId) {
+    const t = devTenantsCache.find(x => x.notarisId === notarisId);
+    document.getElementById('dev-td-id').value = notarisId;
+    document.getElementById('dev-td-subtitle').textContent = (t ? t.namaNotaris : notarisId) + ' (' + notarisId + ')';
+    document.getElementById('dev-td-username').textContent = t ? ('@' + t.username) : '-';
+    document.getElementById('dev-td-status').textContent = t ? (t.status + ' s/d ' + (t.expiredAt || '-')) : '-';
+    document.getElementById('dev-td-nama').value = t ? t.namaNotaris : '';
+    document.getElementById('dev-td-ppat').value = t ? (t.namaNotarisPpat || '') : '';
+    document.getElementById('dev-td-email').value = t ? (t.email || '') : '';
+    document.getElementById('dev-td-wa').value = t ? (t.noWa || '') : '';
+    document.getElementById('dev-td-alamat').value = t ? (t.alamatKantor || '') : '';
+    document.getElementById('dev-td-send-email').checked = false; // Default mati
+
+    const img = document.getElementById('dev-td-logo-img');
+    const empty = document.getElementById('dev-td-logo-empty');
+    img.classList.add('hidden');
+    empty.classList.remove('hidden');
+    empty.textContent = 'Memuat logo...';
+    document.getElementById('dev-tenant-detail-modal').classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res) return;
+        document.getElementById('dev-td-nama').value = res.namaNotaris || '';
+        document.getElementById('dev-td-ppat').value = res.namaNotarisPpat || '';
+        document.getElementById('dev-td-email').value = res.email || '';
+        document.getElementById('dev-td-wa').value = res.noWa || '';
+        document.getElementById('dev-td-alamat').value = res.alamatKantor || '';
+        if (res.logoDataUrl) {
+          img.src = res.logoDataUrl;
+          img.classList.remove('hidden');
+          empty.classList.add('hidden');
+        } else {
+          empty.textContent = 'Tanpa Logo';
+        }
+      })
+      .withFailureHandler(function() {
+        empty.textContent = 'Tanpa Logo';
+      })
+      .getTenantDetailByDevGAS(window.DN_SESSION.token, notarisId);
+  }
+
+  function saveDevTenantProfile() {
+    const btn = document.getElementById('dev-td-save-btn');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Simpan Profil';
+        document.getElementById('dev-tenant-detail-modal').classList.add('hidden');
+        if (typeof showAppAlert === 'function') showAppAlert('Profil Diperbarui', res.message, 'success');
+        loadDeveloperDashboard(false);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Simpan Profil';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal memperbarui profil.', 'error');
+      })
+      .updateTenantProfileByDevGAS(window.DN_SESSION.token, {
+        notarisId: document.getElementById('dev-td-id').value,
+        namaNotaris: document.getElementById('dev-td-nama').value.trim(),
+        namaNotarisPpat: document.getElementById('dev-td-ppat').value.trim(),
+        email: document.getElementById('dev-td-email').value.trim(),
+        noWa: document.getElementById('dev-td-wa').value.trim(),
+        alamatKantor: document.getElementById('dev-td-alamat').value.trim(),
+        sendEmail: document.getElementById('dev-td-send-email').checked
+      });
+  }
+
+  function renderDevEmailLogsTable() {
+    const tbody = document.getElementById('dev-email-logs-tbody');
+    if (!tbody) return;
+    const q = String(document.getElementById('dev-eml-search')?.value || '').trim().toLowerCase();
+    const flt = document.getElementById('dev-eml-filter')?.value || 'ALL';
+    const dFrom = document.getElementById('dev-eml-date-from')?.value || '';
+    const dTo = document.getElementById('dev-eml-date-to')?.value || '';
+
+    const filtered = (devEmailLogs || []).filter(item => {
+      if (q) {
+        const hay = (item.toEmail + ' ' + item.subject + ' ' + item.badgeType + ' ' + item.attachmentName).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (flt === 'WITH_ATT') {
+        if (!item.attachmentFileId && !item.attachmentUrl && !item.attachmentName) return false;
+      } else if (flt !== 'ALL' && item.status !== flt) {
+        return false;
+      }
+      const datePart = String(item.sentAt || '').slice(0, 10);
+      if (dFrom && datePart && datePart < dFrom) return false;
+      if (dTo && datePart && datePart > dTo) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada riwayat email yang cocok.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(item => {
+      const stCls = item.status === 'TERKIRIM' ? 'bg-emerald-600 text-white' : (item.status === 'NO_EMAIL' ? 'bg-amber-500 text-slate-950' : 'bg-rose-700 text-white');
+      const attHtml = item.attachmentFileId
+        ? `<button type="button" onclick="previewDevEmailAttachment('${escapeHtml(item.attachmentFileId)}', '${escapeHtml(item.attachmentName || 'Kuitansi.jpg')}', '${escapeHtml(item.attachmentUrl || '')}', false)" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">Review</button>
+           <button type="button" onclick="previewDevEmailAttachment('${escapeHtml(item.attachmentFileId)}', '${escapeHtml(item.attachmentName || 'Kuitansi.jpg')}', '${escapeHtml(item.attachmentUrl || '')}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Download</button>`
+        : (item.attachmentUrl ? `<a href="${escapeHtml(item.attachmentUrl)}" target="_blank" class="text-blue-400 underline font-bold">Buka Lampiran</a>` : '<span class="text-slate-500">-</span>');
+      return `<tr class="hover:bg-slate-800/50 align-top">
+        <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(item.sentAt || '-')}</td>
+        <td class="py-2.5 px-4 font-bold text-white">${escapeHtml(item.toEmail || '-')}</td>
+        <td class="py-2.5 px-4"><div class="font-bold text-slate-200">${escapeHtml(item.subject || '-')}</div><div class="text-[10px] text-slate-400">${escapeHtml(item.badgeType || '')}${item.errorMsg ? ' • ' + escapeHtml(item.errorMsg) : ''}</div></td>
+        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-extrabold text-[10px] ${stCls}">${escapeHtml(item.status)}</span></td>
+        <td class="py-2.5 px-4 text-right whitespace-nowrap space-x-1">${attHtml}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function previewDevEmailAttachment(fileId, fileName, driveUrl, autoDownload) {
+    if (typeof showToast === 'function') showToast('Memuat lampiran...', 'info');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        devAttPreviewState = { dataUrl: res.dataUrl, name: res.name || fileName || 'lampiran.jpg' };
+        if (autoDownload) {
+          triggerDevAttDownload();
+          return;
+        }
+        document.getElementById('dev-att-title').textContent = devAttPreviewState.name;
+        document.getElementById('dev-att-img').src = res.dataUrl;
+        const lnk = document.getElementById('dev-att-drive-link');
+        lnk.href = res.url || driveUrl || '#';
+        document.getElementById('dev-att-preview-modal').classList.remove('hidden');
+      })
+      .withFailureHandler(function(err) {
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Memuat Lampiran', err.message || 'File tidak ditemukan.', 'error');
+      })
+      .getEmailAttachmentPreviewDevGAS(window.DN_SESSION.token, fileId);
+  }
+
+  function triggerDevAttDownload() {
+    if (!devAttPreviewState.dataUrl) return;
+    const a = document.createElement('a');
+    a.href = devAttPreviewState.dataUrl;
+    a.download = devAttPreviewState.name || 'Kuitansi_DN_Smart.jpg';
+    a.click();
+  }
+
   function logoutDeveloper() {
     const tok = window.DN_SESSION ? window.DN_SESSION.token : '';
     if (tok) google.script.run.logoutToken(tok);
@@ -1205,5 +1486,6 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 

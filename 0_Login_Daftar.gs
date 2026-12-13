@@ -233,7 +233,39 @@ function ensureMaintenanceSheetsGAS(authSS) {
     ]]);
     sAck.setFrozenRows(1);
   }
-  return { sReq: sReq, sAck: sAck };
+  let sEmail = authSS.getSheetByName('Email_Send_Logs');
+  if (!sEmail) {
+    sEmail = authSS.insertSheet('Email_Send_Logs');
+    sEmail.getRange(1, 1, 1, 10).setValues([[
+      'log_id', 'sent_at', 'to_email', 'subject', 'badge_type',
+      'status', 'error_msg', 'attachment_name', 'attachment_file_id', 'attachment_url'
+    ]]);
+    sEmail.setFrozenRows(1);
+  }
+  return { sReq: sReq, sAck: sAck, sEmail: sEmail };
+}
+
+function logEmailSendGAS(toEmail, subject, badgeType, status, errorMsg, attachmentMeta) {
+  try {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    if (!authDbId) return;
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const meta = attachmentMeta || {};
+    sheets.sEmail.appendRow([
+      'EML-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      nowStr,
+      String(toEmail || ''),
+      String(subject || ''),
+      String(badgeType || 'SYSTEM'),
+      String(status || 'TERKIRIM'),
+      String(errorMsg || ''),
+      String(meta.name || ''),
+      String(meta.fileId || ''),
+      String(meta.url || '')
+    ]);
+  } catch (e) {}
 }
 
 
@@ -322,9 +354,13 @@ function getLogoDataUrlById(fileId) {
 /**
  * Template Email HTML Profesional Nuansa Notaris & PPAT (Navy & Gold)
  */
-function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introText, detailRows, footerNote, attachments) {
+function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introText, detailRows, footerNote, attachments, attachmentMeta) {
   const cleanEmail = String(toEmail || '').trim();
-  if (!cleanEmail || cleanEmail.indexOf('@') === -1) return false;
+  const meta = attachmentMeta || (attachments && attachments.length ? { name: attachments[0].getName() } : null);
+  if (!cleanEmail || cleanEmail.indexOf('@') === -1) {
+    logEmailSendGAS(cleanEmail || '(Email Kosong)', subject, badgeText, 'NO_EMAIL', 'Alamat email belum diisi / tidak valid', meta);
+    return false;
+  }
 
   const rowsHtml = (detailRows || []).map(item => `
     <tr>
@@ -371,9 +407,11 @@ function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introT
       mailOpts.attachments = attachments;
     }
     MailApp.sendEmail(mailOpts);
+    logEmailSendGAS(cleanEmail, subject, badgeText, 'TERKIRIM', '', meta);
     return true;
   } catch (e) {
     Logger.log('Gagal kirim email ke ' + cleanEmail + ': ' + e.message);
+    logEmailSendGAS(cleanEmail, subject, badgeText, 'GAGAL', e.message, meta);
     return false;
   }
 }
