@@ -9,30 +9,57 @@
      FUNGSI                        : Login & Daftar Kantor Notaris/PPAT
                                      (Alamat, Email, No WA 08.., Logo PDF)
      ===================================================================== -->
-<div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-4">
-  <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-200/70 dark:border-slate-800 fade-in">
-    <!-- Brand Header -->
-    <div class="bg-gradient-to-br from-slate-950 via-blue-900 to-slate-900 p-6 text-white text-center border-b border-blue-800/50">
-      <div class="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-white/20 shadow-lg">
-        <i data-lucide="scale" class="w-8 h-8 text-amber-300"></i>
+<div id="login-screen" class="min-h-screen flex flex-col justify-between luxury-surface-bg p-4 sm:p-6">
+  <!-- Bar Tema Pojok Kanan Atas (Halaman Login) -->
+  <div class="w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 relative z-10">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Multi-Notaris Cloud</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="cycleColorTheme()"
+        class="px-3 py-1.5 rounded-xl bg-white/90 dark:bg-obsidian-900/90 border border-ivory-200 dark:border-gold-500/30 text-gold-700 dark:text-gold-300 text-xs font-extrabold flex items-center gap-1.5 hover:border-gold-500 transition shadow-xs">
+        <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+        <span class="dn-color-theme-label">Gold</span>
+      </button>
+      <button type="button" onclick="toggleOfficeTheme()"
+        class="px-3 py-1.5 rounded-xl bg-white/90 dark:bg-obsidian-900/90 border border-ivory-200 dark:border-gold-500/30 text-slate-700 dark:text-gold-300 text-xs font-bold flex items-center gap-1.5 hover:border-gold-500 transition shadow-xs">
+        <i data-lucide="sun-moon" class="w-3.5 h-3.5 text-gold-600 dark:text-gold-400"></i>
+        <span class="dn-login-theme-label">Mode Terang</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="w-full max-w-lg mx-auto my-auto py-5 relative z-10 fade-slide-in">
+    <!-- Emblem Timbangan Emas -->
+    <div class="flex justify-center -mb-7 relative z-20">
+      <div class="gold-emblem-glow w-16 h-16 rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 p-[2.5px] shadow-xl">
+        <div class="w-full h-full rounded-full bg-white dark:bg-obsidian-950 border border-gold-400/60 flex items-center justify-center">
+          <i data-lucide="scale" class="w-8 h-8 text-gold-700 dark:text-gold-400"></i>
+        </div>
       </div>
-      <h1 class="text-2xl font-extrabold tracking-tight">DN Smart</h1>
-      <p class="text-blue-200 text-xs mt-1 font-semibold uppercase tracking-wider">Digital Notaris Smart &bull; Multi-Notaris Cloud</p>
-      <p class="text-slate-300 text-[11px] mt-2 leading-relaxed">Monitoring progres akta, dokumen, &amp; tagihan kantor secara real-time dalam satu ruang kerja cloud terpadu.</p>
-      <div class="mt-3 pt-2.5 border-t border-white/15 text-[11px] font-bold tracking-wide text-amber-300">Developed by Ardinaka.Digital</div>
     </div>
 
-    <!-- Switcher Tab: Login vs Daftar -->
-    <div class="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-      <button type="button" onclick="switchAuthTab('login')" id="auth-tab-login"
-        class="py-3 text-xs font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 border-b-2 border-blue-700 bg-white dark:bg-slate-900">
-        Masuk (Login)
-      </button>
-      <button type="button" onclick="switchAuthTab('daftar')" id="auth-tab-daftar"
-        class="py-3 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 dark:text-slate-400">
-        Daftar Notaris Baru
-      </button>
-    </div>
+    <div class="bg-white/95 dark:bg-obsidian-900/90 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-ivory-200 dark:border-gold-500/30 border-t-4 border-t-gold-500 pt-9">
+      <!-- Brand Header -->
+      <div class="px-6 pb-4 text-center space-y-1">
+        <h1 class="text-2xl font-extrabold tracking-tight text-gold-metallic">DN Smart</h1>
+        <p class="text-slate-600 dark:text-gold-300/90 text-[11px] font-bold uppercase tracking-wider">Digital Notaris Smart &bull; Multi-Notaris Cloud</p>
+        <p class="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">Monitoring progres akta, dokumen, &amp; tagihan kantor secara real-time dalam satu ruang kerja cloud terpadu.</p>
+        <div class="pt-1.5 text-[11px] font-bold tracking-wide text-slate-500 dark:text-slate-400">Developed by <strong class="text-gold-700 dark:text-gold-400">Ardinaka.Digital</strong></div>
+      </div>
+
+      <!-- Switcher Tab: Login vs Daftar -->
+      <div class="grid grid-cols-2 mx-6 p-1 rounded-2xl bg-ivory-100 dark:bg-obsidian-950 border border-ivory-200 dark:border-gold-500/20">
+        <button type="button" onclick="switchAuthTab('login')" id="auth-tab-login"
+          class="py-2 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition bg-white dark:bg-obsidian-850 text-gold-700 dark:text-gold-400 shadow-xs border border-ivory-200 dark:border-gold-500/30">
+          Masuk (Login)
+        </button>
+        <button type="button" onclick="switchAuthTab('daftar')" id="auth-tab-daftar"
+          class="py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+          Daftar Notaris Baru
+        </button>
+      </div>
 
     <!-- FORM LOGIN -->
     <form id="login-form" autocomplete="on" onsubmit="submitLoginGAS(event)" class="p-6 space-y-4">
@@ -62,7 +89,7 @@
         </label>
       </div>
       <button type="submit" id="btn-login-submit"
-        class="relative overflow-hidden w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold rounded-xl shadow-lg text-sm transition select-none border border-blue-500/30">
+        class="relative overflow-hidden w-full py-3.5 btn-gold-luxury font-extrabold rounded-xl shadow-lg text-sm transition select-none">
         <div id="login-tank-fill" class="hidden absolute bottom-0 left-0 right-0 bg-gradient-to-t from-blue-600 via-cyan-500 to-emerald-400 transition-all duration-200 ease-out" style="height: 0%;">
           <div class="w-full h-1.5 bg-white/35 animate-pulse"></div>
         </div>
@@ -141,7 +168,9 @@
         Daftar, Buat Workspace &amp; Kirim Email
       </button>
     </form>
+    </div>
   </div>
+  <div class="h-2"></div>
 </div>
 
 <!-- Modal Lupa Kata Sandi -->
@@ -214,12 +243,10 @@
     const isLogin = tab === 'login';
     document.getElementById('login-form').classList.toggle('hidden', !isLogin);
     document.getElementById('register-form').classList.toggle('hidden', isLogin);
-    document.getElementById('auth-tab-login').className = isLogin
-      ? 'py-3 text-xs font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 border-b-2 border-blue-700 bg-white dark:bg-slate-900'
-      : 'py-3 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 dark:text-slate-400';
-    document.getElementById('auth-tab-daftar').className = !isLogin
-      ? 'py-3 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 border-b-2 border-emerald-600 bg-white dark:bg-slate-900'
-      : 'py-3 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 dark:text-slate-400';
+    const activeCls = 'py-2 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition bg-white dark:bg-obsidian-850 text-gold-700 dark:text-gold-400 shadow-xs border border-ivory-200 dark:border-gold-500/30';
+    const idleCls = 'py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+    document.getElementById('auth-tab-login').className = isLogin ? activeCls : idleCls;
+    document.getElementById('auth-tab-daftar').className = !isLogin ? activeCls : idleCls;
   }
 
   function handleRegLogoChange(e) {
@@ -336,14 +363,16 @@
         if (typeof saveClientSession === 'function') saveClientSession(res.session.token, res.session.role === 'Developer' ? 'developer' : (window.DN_ACTIVE_MENU || 'menu1'));
         if (res.session.role === 'Developer') {
           setLoginProgressUI(100, 'Login Developer berhasil! Membuka panel...');
-          setTimeout(function() {
-            btn.disabled = false;
-            resetLoginProgressUI();
+          btn.disabled = false;
+          resetLoginProgressUI();
+          const enterDev = function() {
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('developer-screen').classList.remove('hidden');
             if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
             if (typeof showToast === 'function') showToast('Login Developer berhasil!', 'success');
-          }, 220);
+          };
+          if (typeof triggerDnsSplash === 'function') triggerDnsSplash('login', enterDev);
+          else enterDev();
           return;
         }
 
@@ -363,14 +392,16 @@
         const finishEntry = function() {
           if (loginPctTimer) { clearInterval(loginPctTimer); loginPctTimer = null; }
           setLoginProgressUI(100, 'Ruang kerja siap!');
-          setTimeout(function() {
-            btn.disabled = false;
-            resetLoginProgressUI();
+          btn.disabled = false;
+          resetLoginProgressUI();
+          const enterWorkspaceAfterSplash = function() {
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
             if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
             if (typeof showToast === 'function') showToast('Login berhasil!', 'success');
-          }, 220);
+          };
+          if (typeof triggerDnsSplash === 'function') triggerDnsSplash('login', enterWorkspaceAfterSplash);
+          else enterWorkspaceAfterSplash();
         };
 
         if (typeof loadInitialWorkspaceData === 'function') {

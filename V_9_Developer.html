@@ -17,6 +17,11 @@
         <p class="text-xs text-slate-400 mt-0.5">Pantau sisa masa aktif, pemakaian penyimpanan cloud (MB/GB), akun karyawan, serta hapus permanen.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="cycleColorTheme()" title="Ganti Tema Warna (Gold / Hangat / Sejuk)"
+          class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-gold-500/30 text-gold-300 text-xs font-extrabold rounded-xl transition flex items-center gap-1.5">
+          <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+          <span class="dn-color-theme-label">Gold</span>
+        </button>
         <button type="button" onclick="openDevPasswordModal()"
           class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl transition">
           Update User &amp; Password Dev
@@ -573,15 +578,23 @@
 
   function switchDevTab(tab) {
     const isCtrl = tab === 'control';
-    document.getElementById('dev-tab-tenants').classList.toggle('hidden', isCtrl);
-    document.getElementById('dev-tab-control').classList.toggle('hidden', !isCtrl);
+    const p1 = document.getElementById('dev-tab-tenants');
+    const p2 = document.getElementById('dev-tab-control');
+    p1?.classList.toggle('hidden', isCtrl);
+    p2?.classList.toggle('hidden', !isCtrl);
+    const activePanel = isCtrl ? p2 : p1;
+    if (activePanel) {
+      activePanel.classList.remove('fade-slide-in');
+      void activePanel.offsetWidth;
+      activePanel.classList.add('fade-slide-in');
+    }
     const b1 = document.getElementById('dev-tab-btn-tenants');
     const b2 = document.getElementById('dev-tab-btn-control');
     if (isCtrl) {
       b1.className = 'px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:bg-slate-800 transition';
-      b2.className = 'px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition flex items-center gap-2';
+      b2.className = 'px-4 py-2 rounded-xl text-xs font-extrabold btn-gold-luxury transition flex items-center gap-2';
     } else {
-      b1.className = 'px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition';
+      b1.className = 'px-4 py-2 rounded-xl text-xs font-extrabold btn-gold-luxury transition';
       b2.className = 'px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-2';
     }
   }
@@ -1540,6 +1553,7 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 
 

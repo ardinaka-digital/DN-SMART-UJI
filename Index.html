@@ -11,7 +11,7 @@
                                     Kop Surat + Logo Notaris/PPAT untuk PDF
      ===================================================================== -->
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark" data-dn-theme="gold">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -27,20 +27,407 @@
   <script>
     tailwind.config = {
       darkMode: 'class',
-      theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            obsidian: { 950: '#070D19', 900: '#0E172A', 850: '#131F38', 800: '#1A2947' },
+            ivory: { 50: '#FAF8F5', 100: '#F3EFE6', 200: '#E7DEC8' },
+            gold: { 300: '#F8E08E', 400: '#F5D061', 500: '#D4AF37', 600: '#B4831D', 700: '#9A6B12' }
+          }
+        }
+      }
     };
   </script>
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #f4f6f9; color: #1e293b; transition: background-color 0.2s, color 0.2s; }
-    html.dark body { background-color: #0b1120; color: #e2e8f0; }
+    :root, html[data-dn-theme="gold"] {
+      --dn-bg-light: #FAF8F5;
+      --dn-bg-dark: #070D19;
+      --dn-surface-light: rgba(255, 255, 255, 0.96);
+      --dn-surface-dark: rgba(14, 23, 42, 0.90);
+      --dn-sidebar-bg: #0E172A;
+      --dn-accent: #D4AF37;
+      --dn-accent-strong: #F5D061;
+      --dn-accent-text-light: #9A6B12;
+      --dn-accent-text-dark: #F5D061;
+      --dn-border-light: rgba(212, 175, 55, 0.30);
+      --dn-border-dark: rgba(212, 175, 55, 0.26);
+      --dn-btn-grad: linear-gradient(135deg, #F5D061 0%, #D4AF37 52%, #B48811 100%);
+      --dn-btn-text: #070D19;
+      --dn-btn-shadow: 0 10px 24px -6px rgba(212, 175, 55, 0.42);
+      --dn-glow-1: rgba(212, 175, 55, 0.14);
+      --dn-glow-2: rgba(30, 58, 138, 0.20);
+      --dn-scroll: rgba(212, 175, 55, 0.35);
+      --dn-thead-bg-light: #F3EFE6;
+      --dn-thead-bg-dark: #070D19;
+      --dn-header-bg-light: #FAF8F5;
+      --dn-header-bg-dark: rgba(19, 31, 56, 0.85);
+      --dn-row-hover-light: rgba(212, 175, 55, 0.08);
+      --dn-row-hover-dark: rgba(212, 175, 55, 0.09);
+      --dn-input-border-light: rgba(180, 131, 29, 0.28);
+      --dn-input-border-dark: rgba(212, 175, 55, 0.22);
+    }
+    html[data-dn-theme="warm"] {
+      --dn-bg-light: #FDF8F3;
+      --dn-bg-dark: #160F0B;
+      --dn-surface-light: rgba(255, 252, 248, 0.96);
+      --dn-surface-dark: rgba(34, 23, 18, 0.92);
+      --dn-sidebar-bg: #1F140F;
+      --dn-accent: #D97706;
+      --dn-accent-strong: #FBBF24;
+      --dn-accent-text-light: #B45309;
+      --dn-accent-text-dark: #FBBF24;
+      --dn-border-light: rgba(217, 119, 6, 0.28);
+      --dn-border-dark: rgba(245, 158, 11, 0.26);
+      --dn-btn-grad: linear-gradient(135deg, #FBBF24 0%, #D97706 55%, #B45309 100%);
+      --dn-btn-text: #160F0B;
+      --dn-btn-shadow: 0 10px 24px -6px rgba(217, 119, 6, 0.40);
+      --dn-glow-1: rgba(217, 119, 6, 0.14);
+      --dn-glow-2: rgba(154, 52, 18, 0.18);
+      --dn-scroll: rgba(217, 119, 6, 0.38);
+      --dn-thead-bg-light: #F7EDE2;
+      --dn-thead-bg-dark: #160F0B;
+      --dn-header-bg-light: #FDF8F3;
+      --dn-header-bg-dark: rgba(45, 29, 21, 0.85);
+      --dn-row-hover-light: rgba(217, 119, 6, 0.08);
+      --dn-row-hover-dark: rgba(245, 158, 11, 0.09);
+      --dn-input-border-light: rgba(180, 83, 9, 0.26);
+      --dn-input-border-dark: rgba(245, 158, 11, 0.22);
+    }
+    html[data-dn-theme="cool"] {
+      --dn-bg-light: #F2F8FA;
+      --dn-bg-dark: #06111A;
+      --dn-surface-light: rgba(255, 255, 255, 0.96);
+      --dn-surface-dark: rgba(12, 27, 40, 0.92);
+      --dn-sidebar-bg: #0A1824;
+      --dn-accent: #0EA5E9;
+      --dn-accent-strong: #38BDF8;
+      --dn-accent-text-light: #0369A1;
+      --dn-accent-text-dark: #38BDF8;
+      --dn-border-light: rgba(14, 165, 233, 0.26);
+      --dn-border-dark: rgba(56, 189, 248, 0.25);
+      --dn-btn-grad: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 52%, #0284C7 100%);
+      --dn-btn-text: #06111A;
+      --dn-btn-shadow: 0 10px 24px -6px rgba(14, 165, 233, 0.38);
+      --dn-glow-1: rgba(14, 165, 233, 0.13);
+      --dn-glow-2: rgba(20, 184, 166, 0.16);
+      --dn-scroll: rgba(14, 165, 233, 0.38);
+      --dn-thead-bg-light: #E6F1F5;
+      --dn-thead-bg-dark: #06111A;
+      --dn-header-bg-light: #F2F8FA;
+      --dn-header-bg-dark: rgba(16, 36, 54, 0.85);
+      --dn-row-hover-light: rgba(14, 165, 233, 0.08);
+      --dn-row-hover-dark: rgba(56, 189, 248, 0.09);
+      --dn-input-border-light: rgba(3, 105, 161, 0.24);
+      --dn-input-border-dark: rgba(56, 189, 248, 0.22);
+    }
+
+    body { font-family: 'Inter', sans-serif; background-color: var(--dn-bg-light); color: #1e293b; transition: background-color 0.22s ease, color 0.22s ease; overflow-x: hidden; }
+    html.dark body { background-color: var(--dn-bg-dark); color: #e2e8f0; }
+
+    .luxury-surface-bg {
+      background-color: var(--dn-bg-light);
+      background-image:
+        radial-gradient(ellipse at 18% 15%, var(--dn-glow-1) 0%, transparent 52%),
+        radial-gradient(ellipse at 85% 85%, var(--dn-glow-2) 0%, transparent 54%);
+    }
+    html.dark .luxury-surface-bg {
+      background-color: var(--dn-bg-dark);
+      background-image:
+        radial-gradient(ellipse at 18% 18%, var(--dn-glow-1) 0%, transparent 52%),
+        radial-gradient(ellipse at 82% 80%, var(--dn-glow-2) 0%, transparent 56%);
+    }
+
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-    .fade-in { animation: fadeIn 0.18s ease-out forwards; }
+    @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(12px) scale(0.988); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes orbitClockwise { 0% { transform: rotateX(66deg) rotateY(-16deg) rotateZ(0deg); } 100% { transform: rotateX(66deg) rotateY(-16deg) rotateZ(360deg); } }
+    @keyframes orbitCounter { 0% { transform: rotateX(66deg) rotateY(20deg) rotateZ(360deg); } 100% { transform: rotateX(66deg) rotateY(20deg) rotateZ(0deg); } }
+    @keyframes emblemPulse {
+      0%, 100% { box-shadow: 0 0 24px rgba(212, 175, 55, 0.32), inset 0 0 16px rgba(245, 208, 97, 0.22); }
+      50% { box-shadow: 0 0 42px rgba(245, 208, 97, 0.62), inset 0 0 24px rgba(245, 208, 97, 0.42); }
+    }
+    @keyframes shimmerSweep { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+
+    .fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    .fade-slide-in { animation: fadeSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .orbit-ring-primary { animation: orbitClockwise 2.2s linear infinite; }
+    .orbit-ring-secondary { animation: orbitCounter 2.9s linear infinite; }
+    .gold-emblem-glow { animation: emblemPulse 2.4s ease-in-out infinite; }
+
+    .text-gold-metallic {
+      background: linear-gradient(110deg, #B4831D 0%, #F5D061 38%, #FFF2B2 50%, #D4AF37 68%, #9A6B12 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerSweep 4s linear infinite;
+    }
+    html:not(.dark) .text-gold-metallic {
+      background: linear-gradient(110deg, #7C5309 0%, #B4831D 42%, #D4AF37 52%, #8C5E0B 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerSweep 4s linear infinite;
+    }
+
+    .btn-gold-luxury, .dn-nav-active {
+      background: var(--dn-btn-grad) !important;
+      color: var(--dn-btn-text) !important;
+      box-shadow: var(--dn-btn-shadow);
+      border-color: transparent !important;
+      transition: all 0.2s ease;
+    }
+    .btn-gold-luxury:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    /* Penyelarasan Outline, Sidebar & Permukaan Kartu Mengikuti Tema Aktif */
+    #app-sidebar { background-color: var(--dn-sidebar-bg) !important; border-right-color: var(--dn-border-dark) !important; }
+    #mobile-bottom-nav { background-color: var(--dn-sidebar-bg) !important; border-top-color: var(--dn-border-dark) !important; }
+    #floating-user-pill { border-color: var(--dn-border-light) !important; }
+    html.dark #floating-user-pill { background-color: var(--dn-surface-dark) !important; border-color: var(--dn-border-dark) !important; }
+    /* Penyelarasan Kartu, Panel, Modal, & Developer Screen Mengikuti Tema Aktif */
+    #app-main-content section,
+    #app-main-content .bg-white.rounded-2xl,
+    #app-main-content .bg-white.rounded-xl,
+    #developer-screen .rounded-2xl,
+    .fixed .rounded-2xl:not(#printable-quotation-sheet) {
+      border-color: var(--dn-border-light) !important;
+      box-shadow: 0 8px 26px -12px rgba(7, 13, 25, 0.10);
+    }
+    html.dark #app-main-content section,
+    html.dark #app-main-content .dark\:bg-slate-900.rounded-2xl,
+    html.dark #app-main-content .dark\:bg-slate-900.rounded-xl,
+    html.dark #developer-screen .bg-slate-900.rounded-2xl,
+    html.dark .fixed .dark\:bg-slate-900.rounded-2xl:not(#printable-quotation-sheet) {
+      background-color: var(--dn-surface-dark) !important;
+      border-color: var(--dn-border-dark) !important;
+      box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.55);
+    }
+    #developer-screen {
+      background-color: var(--dn-bg-dark) !important;
+      background-image:
+        radial-gradient(ellipse at 18% 18%, var(--dn-glow-1) 0%, transparent 52%),
+        radial-gradient(ellipse at 82% 80%, var(--dn-glow-2) 0%, transparent 56%) !important;
+    }
+
+    /* Sub-header Card di Menu 1, 2, 3, 4 & Modal */
+    #app-main-content .bg-slate-50.border-b,
+    #app-main-content .bg-slate-100.border-b {
+      background-color: var(--dn-header-bg-light) !important;
+      border-bottom-color: var(--dn-border-light) !important;
+    }
+    html.dark #app-main-content .dark\:bg-slate-800\/50.border-b,
+    html.dark #app-main-content .dark\:bg-slate-800.border-b {
+      background-color: var(--dn-header-bg-dark) !important;
+      border-bottom-color: var(--dn-border-dark) !important;
+    }
+
+    /* Seluruh Tabel di Menu 1, 2, 3, 4, Modal & Developer (kecuali Kertas Cetak PDF) */
+    #app-main-content table,
+    #developer-screen table {
+      animation: fadeSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #app-main-content table thead tr,
+    #developer-screen table thead tr {
+      background: var(--dn-thead-bg-light) !important;
+      color: var(--dn-accent-text-light) !important;
+      border-bottom: 1.5px solid var(--dn-border-light) !important;
+    }
+    html.dark #app-main-content table thead tr,
+    html.dark #developer-screen table thead tr,
+    #developer-screen table thead tr {
+      background: var(--dn-thead-bg-dark) !important;
+      color: var(--dn-accent-text-dark) !important;
+      border-bottom: 1.5px solid var(--dn-border-dark) !important;
+    }
+    #app-main-content table thead th,
+    #developer-screen table thead th {
+      color: inherit !important;
+    }
+    #app-main-content table tbody tr,
+    #developer-screen table tbody tr {
+      border-color: var(--dn-border-light) !important;
+      transition: background-color 0.16s ease;
+    }
+    html.dark #app-main-content table tbody tr,
+    #developer-screen table tbody tr {
+      border-color: var(--dn-border-dark) !important;
+    }
+    #app-main-content table tbody tr:hover {
+      background-color: var(--dn-row-hover-light) !important;
+    }
+    html.dark #app-main-content table tbody tr:hover,
+    #developer-screen table tbody tr:hover {
+      background-color: var(--dn-row-hover-dark) !important;
+    }
+
+    /* Input & Select Outline Elegan Mengikuti Tema */
+    #app-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    #app-main-content select,
+    #app-main-content textarea,
+    #developer-screen input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    #developer-screen select,
+    #developer-screen textarea {
+      border-color: var(--dn-input-border-light) !important;
+    }
+    html.dark #app-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    html.dark #app-main-content select,
+    html.dark #app-main-content textarea,
+    #developer-screen input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    #developer-screen select,
+    #developer-screen textarea {
+      border-color: var(--dn-input-border-dark) !important;
+    }
+    #app-main-content input:focus,
+    #app-main-content select:focus,
+    #app-main-content textarea:focus,
+    #developer-screen input:focus,
+    #developer-screen select:focus,
+    #developer-screen textarea:focus {
+      border-color: var(--dn-accent) !important;
+      box-shadow: 0 0 0 2px var(--dn-border-light) !important;
+    }
+
+    /* Tipografi, Badge, KPI Card & Aksen Teks Mengikuti Tema Aktif */
+    #app-main-content h1, #app-main-content h2, #app-main-content h3, #app-main-content h4,
+    #developer-screen h2, #developer-screen h3, #developer-screen h4 {
+      letter-spacing: -0.01em;
+    }
+    #app-main-content .text-blue-700,
+    #app-main-content .text-blue-600,
+    #app-main-content .text-amber-700 {
+      color: var(--dn-accent-text-light) !important;
+    }
+    html.dark #app-main-content .dark\:text-blue-400,
+    html.dark #app-main-content .dark\:text-blue-300,
+    html.dark #app-main-content .text-blue-400,
+    html.dark #app-main-content .dark\:text-amber-300,
+    html.dark #app-main-content .text-amber-300,
+    #developer-screen .text-amber-300 {
+      color: var(--dn-accent-text-dark) !important;
+    }
+    #app-main-content .bg-blue-50,
+    #app-main-content .bg-blue-100 {
+      background-color: var(--dn-row-hover-light) !important;
+      border-color: var(--dn-border-light) !important;
+    }
+    html.dark #app-main-content .dark\:bg-blue-950,
+    html.dark #app-main-content .dark\:bg-blue-950\/40,
+    html.dark #app-main-content .dark\:bg-blue-950\/30,
+    html.dark #app-main-content .dark\:bg-blue-900\/30 {
+      background-color: var(--dn-row-hover-dark) !important;
+      border-color: var(--dn-border-dark) !important;
+    }
+    html.dark #kpi-tab-panel-summary > div,
+    html.dark #kpi-scope-breakdown > div,
+    html.dark #kpi-tab-panel-docs > div {
+      background-color: rgba(7, 13, 25, 0.55) !important;
+      border-color: var(--dn-border-dark) !important;
+    }
+    #app-main-content table td,
+    #developer-screen table td {
+      padding-top: 0.85rem;
+      padding-bottom: 0.85rem;
+    }
+    html.dark #app-main-content table button.bg-slate-100,
+    html.dark #app-main-content table button.dark\:bg-slate-800,
+    html.dark #developer-screen table button.bg-slate-800 {
+      background-color: rgba(19, 31, 56, 0.85) !important;
+      border: 1px solid var(--dn-border-dark) !important;
+      color: var(--dn-accent-text-dark) !important;
+      font-weight: 700;
+    }
+
+    /* Tombol Aksi Utama Non-Semantik Mengikuti Gradien Tema */
+    #app-main-content button.bg-blue-700,
+    #app-main-content button.bg-blue-600,
+    #quotation-modal button.bg-blue-700,
+    #app-alert-modal button.bg-blue-700,
+    #app-confirm-modal button.bg-blue-700 {
+      background: var(--dn-btn-grad) !important;
+      color: var(--dn-btn-text) !important;
+      box-shadow: var(--dn-btn-shadow);
+      border-color: transparent !important;
+      font-weight: 800;
+    }
+    #app-main-content button.bg-blue-700:hover,
+    #app-main-content button.bg-blue-600:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--dn-scroll); border-radius: 9999px; }
   </style>
 </head>
-<body class="bg-[#f4f6f9] dark:bg-[#0b1120] text-slate-800 dark:text-slate-100 antialiased">
+<body class="luxury-surface-bg text-slate-800 dark:text-slate-100 antialiased selection:bg-gold-500/30">
 
   <!-- TOAST CONTAINER -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[130] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ANIMATED SPLASH SCREEN (#dn-splash-screen) -->
+  <div id="dn-splash-screen" class="fixed inset-0 z-[125] luxury-surface-bg flex flex-col items-center justify-between p-6 transition-all duration-300">
+    <div class="absolute inset-0 overflow-hidden pointer-events-none">
+      <svg class="w-full h-full opacity-25" viewBox="0 0 1440 800" fill="none" preserveAspectRatio="none">
+        <path d="M-120 530 C 340 350, 680 680, 1120 420 C 1300 315, 1420 365, 1560 300" stroke="url(#splashGoldLine)" stroke-width="2" />
+        <path d="M-120 570 C 370 400, 710 710, 1150 460 C 1320 355, 1440 405, 1560 340" stroke="url(#splashGoldLine)" stroke-width="1" stroke-dasharray="5 6" />
+        <defs>
+          <linearGradient id="splashGoldLine" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#D4AF37" stop-opacity="0" />
+            <stop offset="50%" stop-color="#F5D061" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#B4831D" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="relative z-10 pt-2">
+      <span id="splash-mode-badge" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold-500/10 border border-gold-500/35 text-[10px] font-extrabold tracking-[0.2em] uppercase text-gold-700 dark:text-gold-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold-500 animate-ping"></span>
+        <span>DN SMART SYSTEM</span>
+      </span>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-center text-center my-auto max-w-sm w-full">
+      <div class="relative w-40 h-40 flex items-center justify-center mb-6">
+        <div class="orbit-ring-primary absolute inset-0 rounded-full border-2 border-gold-500/80 shadow-[0_0_20px_rgba(212,175,55,0.45)]"></div>
+        <div class="orbit-ring-secondary absolute inset-2.5 rounded-full border border-gold-400/60"></div>
+        <div class="gold-emblem-glow relative w-24 h-24 rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 p-[3px] flex items-center justify-center">
+          <div class="w-full h-full rounded-full bg-white dark:bg-obsidian-950 border border-gold-400/60 flex items-center justify-center">
+            <svg class="w-12 h-12 text-gold-700 dark:text-gold-400" viewBox="0 0 64 64" fill="none">
+              <path d="M32 10V52M20 52H44M24 56H40M14 20H50" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="32" cy="10" r="3" fill="currentColor"/>
+              <path d="M14 20L8 34H20L14 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M7 34C7 37.5 10.1 40 14 40C17.9 40 21 37.5 21 34H7Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2"/>
+              <path d="M50 20L44 34H56L50 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M43 34C43 37.5 46.1 40 50 40C53.9 40 57 37.5 57 34H43Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-wider text-gold-metallic">DN SMART</h1>
+      <p class="text-xs font-bold tracking-[0.24em] text-slate-600 dark:text-gold-300/90 uppercase mt-1">DIGITAL NOTARIS SMART</p>
+
+      <div class="w-full max-w-xs mt-7 space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span id="splash-status-text" class="text-slate-600 dark:text-slate-300">Memuat Ruang Kerja...</span>
+          <span id="splash-percent-text" class="text-gold-700 dark:text-gold-400 font-extrabold">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-ivory-200 dark:bg-obsidian-850 border border-gold-500/25 overflow-hidden p-0.5">
+          <div id="splash-progress-bar" class="h-full rounded-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-300 transition-all duration-75" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="relative z-10 pb-2 text-center">
+      <span class="text-[11px] font-semibold tracking-wider text-slate-500 dark:text-slate-400">
+        Developed by <strong class="text-gold-700 dark:text-gold-400">Ardinaka.Digital</strong>
+      </span>
+    </div>
+  </div>
 
   <!-- MODAL ALERT PROFESIONAL GLOBAL -->
   <div id="app-alert-modal" class="hidden fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
@@ -130,7 +517,7 @@
   </div>
 
   <!-- 3. RUANG KERJA UTAMA NOTARIS & STAF -->
-  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row bg-[#f4f6f9] dark:bg-[#0b1120]">
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row luxury-surface-bg">
 
     <!-- SENSOR TEPI KIRI DESKTOP (HOVER KIRI UNTUK MUNCULKAN SIDEBAR) -->
     <div id="sidebar-edge-sensor" onmouseenter="showSidebarHover()" class="hidden lg:block fixed top-0 left-0 h-screen w-4 z-30"></div>
@@ -148,9 +535,14 @@
         <div id="floating-user-name" class="font-extrabold text-[11px] sm:text-xs text-slate-900 dark:text-white truncate">-</div>
         <div id="floating-user-role" class="text-[9px] sm:text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">-</div>
       </div>
+      <button type="button" onclick="cycleColorTheme()" title="Ganti Tema Warna (Gold / Hangat / Sejuk)"
+        class="px-2 py-1 rounded-full bg-gold-500/15 hover:bg-gold-500/25 border border-gold-500/30 text-gold-700 dark:text-gold-300 text-[10px] font-extrabold transition flex items-center gap-1">
+        <i data-lucide="palette" class="w-3 h-3"></i>
+        <span class="dn-color-theme-label">Gold</span>
+      </button>
       <button type="button" onclick="toggleOfficeTheme()" title="Ganti Mode Terang / Gelap"
         class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
-        <i id="floating-theme-icon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+        <i id="floating-theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
       </button>
       <button type="button" onclick="toggleSidebarPinOrOpen()" title="Buka / Sembunyikan Menu Sidebar"
         class="hidden lg:flex px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition items-center gap-1">
@@ -208,16 +600,23 @@
           </div>
         </div>
 
-        <!-- Mode Tampilan -->
-        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 text-xs font-bold text-slate-200">
-            <i id="theme-mode-icon" data-lucide="sun" class="w-4 h-4 text-amber-300"></i>
-            <span id="theme-mode-label">Mode Tampilan: Terang</span>
+        <!-- Tema & Mode Tampilan -->
+        <div class="bg-slate-800/80 border border-gold-500/25 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-[11px] font-bold text-slate-200">
+              <i id="theme-mode-icon" data-lucide="moon" class="w-3.5 h-3.5 text-gold-400"></i>
+              <span id="theme-mode-label">Mode: Gelap</span>
+            </div>
+            <button type="button" onclick="toggleOfficeTheme()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-gold-500 hover:text-slate-950 text-white text-[11px] font-extrabold flex items-center gap-1 transition">
+              <i id="theme-btn-icon" data-lucide="sun" class="w-3 h-3"></i>
+              <span>Terang</span>
+            </button>
           </div>
-          <button type="button" onclick="toggleOfficeTheme()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-blue-600 text-white text-[11px] font-extrabold flex items-center gap-1">
-            <i id="theme-btn-icon" data-lucide="moon" class="w-3 h-3"></i>
-            <span>Gelap</span>
-          </button>
+          <div class="grid grid-cols-3 gap-1 pt-1 border-t border-slate-700/70">
+            <button type="button" onclick="setColorTheme('gold')" id="theme-btn-gold" class="py-1 px-1.5 rounded-lg text-[10px] font-extrabold transition btn-gold-luxury">Gold</button>
+            <button type="button" onclick="setColorTheme('warm')" id="theme-btn-warm" class="py-1 px-1.5 rounded-lg text-[10px] font-bold text-slate-300 hover:bg-slate-700 transition">Hangat</button>
+            <button type="button" onclick="setColorTheme('cool')" id="theme-btn-cool" class="py-1 px-1.5 rounded-lg text-[10px] font-bold text-slate-300 hover:bg-slate-700 transition">Sejuk</button>
+          </div>
         </div>
 
         <!-- Info Akun & Masa Aktif -->
@@ -831,9 +1230,84 @@
       return 35;
     }
 
+    const DN_THEME_NAMES = { gold: 'Gold', warm: 'Hangat', cool: 'Sejuk' };
+    let activeSplashRaf = null;
+
+    function hideDnsSplashOverlay() {
+      const splash = document.getElementById('dn-splash-screen');
+      if (!splash) return;
+      splash.classList.add('opacity-0', 'scale-105', 'pointer-events-none');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      setTimeout(function() { splash.classList.add('hidden'); }, 320);
+    }
+
+    function triggerDnsSplash(triggerType, onComplete, keepOpenUntilManualHide) {
+      if (activeSplashRaf) cancelAnimationFrame(activeSplashRaf);
+      const splash = document.getElementById('dn-splash-screen');
+      const statusText = document.getElementById('splash-status-text');
+      const percentText = document.getElementById('splash-percent-text');
+      const progressBar = document.getElementById('splash-progress-bar');
+      if (!splash) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      if (statusText) {
+        statusText.textContent = triggerType === 'login'
+          ? 'Memverifikasi Akses Kantor...'
+          : 'Memulihkan Ruang Kerja...';
+      }
+      if (progressBar) progressBar.style.width = '0%';
+      if (percentText) percentText.textContent = '0%';
+      splash.classList.remove('hidden', 'opacity-0', 'scale-105', 'pointer-events-none');
+
+      const duration = 1100;
+      const startTime = performance.now();
+      function step(now) {
+        const elapsed = now - startTime;
+        const ratio = Math.min(1, elapsed / duration);
+        const pct = keepOpenUntilManualHide ? Math.min(96, Math.round(ratio * 100)) : Math.round(ratio * 100);
+        if (progressBar) progressBar.style.width = pct + '%';
+        if (percentText) percentText.textContent = pct + '%';
+        if (ratio < 1) {
+          activeSplashRaf = requestAnimationFrame(step);
+        } else {
+          setTimeout(function() {
+            if (!keepOpenUntilManualHide) hideDnsSplashOverlay();
+            if (typeof onComplete === 'function') onComplete();
+          }, 100);
+        }
+      }
+      activeSplashRaf = requestAnimationFrame(step);
+    }
+
+    function setColorTheme(themeKey) {
+      const valid = ['gold', 'warm', 'cool'].indexOf(themeKey) > -1 ? themeKey : 'gold';
+      document.documentElement.setAttribute('data-dn-theme', valid);
+      try { localStorage.setItem('dn_smart_color_theme', valid); } catch (e) {}
+      document.querySelectorAll('.dn-color-theme-label').forEach(function(el) {
+        el.textContent = DN_THEME_NAMES[valid] || 'Gold';
+      });
+      ['gold', 'warm', 'cool'].forEach(function(k) {
+        const btn = document.getElementById('theme-btn-' + k);
+        if (btn) {
+          btn.className = k === valid
+            ? 'py-1 px-1.5 rounded-lg text-[10px] font-extrabold transition btn-gold-luxury'
+            : 'py-1 px-1.5 rounded-lg text-[10px] font-bold text-slate-300 hover:bg-slate-700 transition';
+        }
+      });
+    }
+
+    function cycleColorTheme() {
+      const order = ['gold', 'warm', 'cool'];
+      const cur = document.documentElement.getAttribute('data-dn-theme') || 'gold';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      setColorTheme(next);
+      if (typeof showToast === 'function') showToast('Tema tampilan diubah ke ' + (DN_THEME_NAMES[next] || next) + '.', 'info');
+    }
+
     function syncThemeLabels(isDark) {
       const lbl = document.getElementById('theme-mode-label');
-      if (lbl) lbl.textContent = isDark ? 'Mode Tampilan: Gelap' : 'Mode Tampilan: Terang';
+      if (lbl) lbl.textContent = isDark ? 'Mode: Gelap' : 'Mode: Terang';
       const fIcon = document.getElementById('floating-theme-icon');
       const sIcon = document.getElementById('theme-mode-icon');
       const bIcon = document.getElementById('theme-btn-icon');
@@ -841,13 +1315,16 @@
       if (sIcon) sIcon.setAttribute('data-lucide', isDark ? 'moon' : 'sun');
       if (bIcon) bIcon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
       if (bIcon && bIcon.nextElementSibling) bIcon.nextElementSibling.textContent = isDark ? 'Terang' : 'Gelap';
+      document.querySelectorAll('.dn-login-theme-label').forEach(function(el) {
+        el.textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+      });
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     function toggleOfficeTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
       syncThemeLabels(isDark);
-      localStorage.setItem('dn_smart_theme', isDark ? 'dark' : 'light');
+      try { localStorage.setItem('dn_smart_theme', isDark ? 'dark' : 'light'); } catch (e) {}
     }
 
     let dnSidebarPinned = localStorage.getItem('dn_smart_sidebar_pinned') === 'true';
@@ -916,17 +1393,25 @@
       window.DN_ACTIVE_MENU = key;
       updateClientSessionMenu(key);
       ['menu1', 'menu2', 'menu3', 'menu4'].forEach(k => {
-        document.getElementById('section-' + k)?.classList.toggle('hidden', k !== key);
+        const sec = document.getElementById('section-' + k);
+        if (sec) {
+          sec.classList.toggle('hidden', k !== key);
+          if (k === key) {
+            sec.classList.remove('fade-slide-in');
+            void sec.offsetWidth;
+            sec.classList.add('fade-slide-in');
+          }
+        }
         const btn = document.getElementById('nav-' + k);
         if (btn && !btn.classList.contains('hidden')) {
           btn.className = k === key
-            ? 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition bg-blue-700 text-white shadow-md'
+            ? 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 transition dn-nav-active'
             : 'w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-slate-300 hover:bg-slate-800 hover:text-white';
         }
         const bnav = document.getElementById('bnav-' + k);
         if (bnav && !bnav.classList.contains('hidden')) {
           bnav.className = k === key
-            ? 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-extrabold bg-blue-700 text-white shadow-md transition'
+            ? 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-extrabold dn-nav-active transition'
             : 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:text-white transition';
         }
       });
@@ -941,11 +1426,19 @@
     function switchKpiTab(tabKey) {
       window.DN_ACTIVE_KPI = tabKey;
       ['summary', 'scopes', 'docs'].forEach(k => {
-        document.getElementById('kpi-tab-panel-' + k)?.classList.toggle('hidden', k !== tabKey);
+        const pnl = document.getElementById('kpi-tab-panel-' + k);
+        if (pnl) {
+          pnl.classList.toggle('hidden', k !== tabKey);
+          if (k === tabKey) {
+            pnl.classList.remove('fade-slide-in');
+            void pnl.offsetWidth;
+            pnl.classList.add('fade-slide-in');
+          }
+        }
         const pill = document.getElementById('kpi-pill-' + k);
         if (pill) {
           pill.className = k === tabKey
-            ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-blue-700 text-white border-blue-700'
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold border dn-nav-active'
             : 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
         }
       });
@@ -1720,10 +2213,11 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-      if (localStorage.getItem('dn_smart_theme') === 'dark') {
-        document.documentElement.classList.add('dark');
-        syncThemeLabels(true);
-      }
+      const savedTheme = localStorage.getItem('dn_smart_theme');
+      const isDark = savedTheme ? (savedTheme === 'dark') : true;
+      document.documentElement.classList.toggle('dark', isDark);
+      syncThemeLabels(isDark);
+      setColorTheme(localStorage.getItem('dn_smart_color_theme') || 'gold');
       if (typeof initInputFormMenu1 === 'function') initInputFormMenu1();
 
       ['click', 'keydown', 'touchstart'].forEach(function(evtName) {
@@ -1749,53 +2243,60 @@
           const age = Date.now() - Number(saved.lastActivity || 0);
           if (saved.token && age <= DN_SESSION_TIMEOUT_MS) {
             document.getElementById('login-screen')?.classList.add('hidden');
-            document.getElementById('session-resume-overlay')?.classList.remove('hidden');
-            google.script.run
-              .withSuccessHandler(function(res) {
-                if (!res || !res.session) {
-                  clearClientSession();
-                  document.getElementById('app-shell')?.classList.add('hidden');
-                  document.getElementById('developer-screen')?.classList.add('hidden');
-                  document.getElementById('login-screen')?.classList.remove('hidden');
-                  return;
-                }
-                window.DN_SESSION = res.session;
-                window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
-                window.DN_MAINT_CFG = res.maintenanceConfig || {};
-                window.DN_LATEST_MAINT_STATUS = res.latestMaintStatus || null;
-                document.getElementById('session-resume-overlay')?.classList.add('hidden');
-                document.getElementById('login-screen')?.classList.add('hidden');
-
-                if (res.session.role === 'Developer') {
-                  document.getElementById('app-shell')?.classList.add('hidden');
-                  document.getElementById('developer-screen')?.classList.remove('hidden');
-                  if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
-                  touchClientSessionActivity();
-                  return;
-                }
-
-                document.getElementById('developer-screen')?.classList.add('hidden');
-                document.getElementById('app-shell')?.classList.remove('hidden');
-                if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI(saved.activeMenu || 'menu1');
-                if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
-                applyDesktopSidebarState(false);
-                touchClientSessionActivity();
-                loadInitialWorkspaceData();
-              })
-              .withFailureHandler(function() {
-                document.getElementById('session-resume-overlay')?.classList.add('hidden');
+            let resumeRes = null;
+            let resumeErr = false;
+            let splashDone = false;
+            const finalizeResume = function() {
+              if (!splashDone || (!resumeRes && !resumeErr)) return;
+              const pb = document.getElementById('splash-progress-bar');
+              const pt = document.getElementById('splash-percent-text');
+              if (pb) pb.style.width = '100%';
+              if (pt) pt.textContent = '100%';
+              document.getElementById('session-resume-overlay')?.classList.add('hidden');
+              if (resumeErr || !resumeRes || !resumeRes.session) {
                 clearClientSession();
                 document.getElementById('app-shell')?.classList.add('hidden');
                 document.getElementById('developer-screen')?.classList.add('hidden');
                 document.getElementById('login-screen')?.classList.remove('hidden');
-                showToast('Sesi berakhir. Silakan login kembali.', 'info');
-              })
+                hideDnsSplashOverlay();
+                if (resumeErr) showToast('Sesi berakhir. Silakan login kembali.', 'info');
+                return;
+              }
+              window.DN_SESSION = resumeRes.session;
+              window.DN_LOGO_DATA_URL = resumeRes.logoDataUrl || '';
+              window.DN_MAINT_CFG = resumeRes.maintenanceConfig || {};
+              window.DN_LATEST_MAINT_STATUS = resumeRes.latestMaintStatus || null;
+              document.getElementById('login-screen')?.classList.add('hidden');
+              if (resumeRes.session.role === 'Developer') {
+                document.getElementById('app-shell')?.classList.add('hidden');
+                document.getElementById('developer-screen')?.classList.remove('hidden');
+                hideDnsSplashOverlay();
+                if (typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard();
+                touchClientSessionActivity();
+                return;
+              }
+              document.getElementById('developer-screen')?.classList.add('hidden');
+              document.getElementById('app-shell')?.classList.remove('hidden');
+              if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI(saved.activeMenu || 'menu1');
+              applyDesktopSidebarState(false);
+              touchClientSessionActivity();
+              hideDnsSplashOverlay();
+              if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
+              loadInitialWorkspaceData();
+            };
+            triggerDnsSplash('refresh', function() { splashDone = true; finalizeResume(); }, true);
+            google.script.run
+              .withSuccessHandler(function(res) { resumeRes = res || {}; finalizeResume(); })
+              .withFailureHandler(function() { resumeErr = true; finalizeResume(); })
               .resumeSessionGAS(saved.token);
           } else {
             clearClientSession();
+            triggerDnsSplash('refresh');
           }
+        } else {
+          triggerDnsSplash('refresh');
         }
-      } catch (e) { clearClientSession(); }
+      } catch (e) { clearClientSession(); triggerDnsSplash('refresh'); }
 
       lucide.createIcons();
     });
