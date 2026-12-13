@@ -1,13 +1,4 @@
 <!-- =====================================================================
-     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
-     ===================================================================== -->
-<!-- =====================================================================
-     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
-     ===================================================================== -->
-<!-- =====================================================================
-     FILE: V_9_Developer.html (VERSI FINAL UPGRADE LENGKAP)
-     ===================================================================== -->
-<!-- =====================================================================
      FILE 5 (TAHAP 1) : V_9_Developer.html
      FUNGSI           : Dashboard Kontrol Developer (Masa Aktif & Kuota)
      ===================================================================== -->
@@ -41,6 +32,20 @@
       </div>
     </div>
 
+    <!-- Tab Switcher Developer -->
+    <div class="flex flex-wrap items-center gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-2">
+      <button type="button" id="dev-tab-btn-tenants" onclick="switchDevTab('tenants')"
+        class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition">
+        Daftar Kantor &amp; Akun
+      </button>
+      <button type="button" id="dev-tab-btn-control" onclick="switchDevTab('control')"
+        class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-2">
+        <span>Kontrol Masa Aktif, Pembayaran &amp; Notifikasi</span>
+        <span id="dev-pending-req-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">0</span>
+      </button>
+    </div>
+
+    <div id="dev-tab-tenants" class="space-y-6">
     <!-- KPI Ringkas Developer -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -72,6 +77,148 @@
         </table>
       </div>
     </div>
+    </div><!-- end dev-tab-tenants -->
+
+    <!-- TAB 2: Kontrol Masa Aktif, Pembayaran & Notifikasi -->
+    <div id="dev-tab-control" class="hidden space-y-6">
+      <!-- Pengaturan Kontak, QRIS & Ambang Notifikasi -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2.5">Kontak Developer &amp; Notifikasi Otomatis</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Email Kontak Pemeliharaan</label>
+              <input type="email" id="dev-cfg-email" placeholder="ardinaka.digital@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">No. WhatsApp Developer</label>
+              <input type="text" id="dev-cfg-wa" placeholder="0812xxxxxxxx" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Rentang Muncul Notif Jatuh Tempo (H- berapa)</label>
+              <input type="number" id="dev-cfg-warn-days" min="0" max="90" value="10" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+              <p class="text-[10px] text-slate-400 mt-1">Misal 10 = muncul dari H-10 sampai H-0 sebelum jatuh tempo.</p>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Jeda Muncul Ulang Setelah Disilang (Hari)</label>
+              <input type="number" id="dev-cfg-warn-interval" min="0" max="30" value="1" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+              <p class="text-[10px] text-slate-400 mt-1">0 = muncul setiap login; 1 = muncul lagi keesokan harinya.</p>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-300 mb-1">Ambang Sisa Kuota Cloud / Drive untuk Peringatan (%)</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="dev-cfg-quota-preset" onchange="onDevCfgQuotaPreset(this.value)" class="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none">
+                  <option value="10">Sisa &le; 10% (Terpakai &ge; 90%)</option>
+                  <option value="5">Sisa &le; 5% (Terpakai &ge; 95%)</option>
+                  <option value="15">Sisa &le; 15% (Terpakai &ge; 85%)</option>
+                  <option value="20">Sisa &le; 20% (Terpakai &ge; 80%)</option>
+                  <option value="CUSTOM">Custom (%)</option>
+                </select>
+                <input type="number" id="dev-cfg-quota-pct" min="1" max="50" value="10" class="w-24 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none" />
+                <span class="text-slate-400 text-[11px]">% sisa kuota</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2.5">Pengaturan Gambar QRIS Pembayaran</h3>
+          <div class="flex flex-col sm:flex-row items-start gap-4">
+            <div class="w-40 h-40 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+              <img id="dev-cfg-qris-preview" src="" alt="Preview QRIS" class="hidden w-full h-full object-contain bg-white p-1" />
+              <span id="dev-cfg-qris-empty" class="text-[11px] text-slate-500 text-center px-3">Belum ada gambar QRIS</span>
+            </div>
+            <div class="space-y-2.5 text-xs flex-1">
+              <label class="block font-bold text-slate-300">Upload Gambar QRIS (PNG/JPG)</label>
+              <input type="file" id="dev-cfg-qris-file" accept="image/*" onchange="onDevQrisFileChange(this)"
+                class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400" />
+              <p class="text-[11px] text-slate-400">QRIS ini akan muncul otomatis di modal Perpanjangan Pemeliharaan milik Owner saat masa aktif habis.</p>
+              <button type="button" onclick="removeDevQrisImage()"
+                class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-[11px] transition">
+                Hapus Gambar QRIS
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekening Bank & Paket Biaya Perpanjangan -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <h3 class="text-sm font-extrabold text-white">Daftar Rekening Bank</h3>
+            <button type="button" onclick="addDevBankRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold">+ Tambah Bank</button>
+          </div>
+          <div id="dev-cfg-banks-list" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <h3 class="text-sm font-extrabold text-white">Paket &amp; Biaya Pemeliharaan per Periode</h3>
+            <button type="button" onclick="addDevPkgRow()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">+ Tambah Paket</button>
+          </div>
+          <div id="dev-cfg-pkgs-list" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button type="button" id="dev-cfg-save-btn" onclick="saveMaintenanceSettingsDev()"
+          class="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl shadow-lg transition">
+          Simpan Pengaturan Masa Aktif, Pembayaran &amp; Notifikasi
+        </button>
+      </div>
+
+      <!-- Antrean Konfirmasi Perpanjangan Pemeliharaan -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Pengajuan &amp; Bukti Perpanjangan Pemeliharaan</h3>
+            <p class="text-[11px] text-slate-400">ACC akan otomatis memperpanjang tanggal masa aktif kantor sesuai durasi paket yang dipilih.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-800 text-slate-300 uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4">Kantor &amp; Pemohon</th>
+                <th class="py-3 px-4">Paket &amp; Transfer</th>
+                <th class="py-3 px-4">Bukti &amp; Catatan</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="dev-maint-req-tbody" class="divide-y divide-slate-800">
+              <tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada pengajuan perpanjangan.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Log Akun yang Membaca / Menutup (Silang) Notifikasi -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800">
+          <h3 class="text-sm font-extrabold text-white">Log Akun Pembaca / Penutup Notifikasi (&times;)</h3>
+          <p class="text-[11px] text-slate-400">Mencatat akun Owner/Staf yang membaca &amp; menyilang notifikasi jatuh tempo atau kuota cloud.</p>
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-800 text-slate-300 uppercase tracking-wider text-[11px]">
+              <tr>
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4">Kantor</th>
+                <th class="py-3 px-4">User &amp; Role</th>
+                <th class="py-3 px-4">Jenis Notifikasi</th>
+                <th class="py-3 px-4">Detail Pesan</th>
+              </tr>
+            </thead>
+            <tbody id="dev-ack-logs-tbody" class="divide-y divide-slate-800">
+              <tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada log notifikasi.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div><!-- end dev-tab-control -->
 
   </div>
 </div>
@@ -219,6 +366,26 @@
   let devCachedUsername = '';
   let devCachedEmail = 'ardinaka.digital@gmail.com';
   let devTenantsCache = [];
+  let devMaintCfg = {};
+  let devMaintRequests = [];
+  let devNotifAcks = [];
+  let devPendingQrisData = null;
+  let devRemoveQrisFlag = false;
+
+  function switchDevTab(tab) {
+    const isCtrl = tab === 'control';
+    document.getElementById('dev-tab-tenants').classList.toggle('hidden', isCtrl);
+    document.getElementById('dev-tab-control').classList.toggle('hidden', !isCtrl);
+    const b1 = document.getElementById('dev-tab-btn-tenants');
+    const b2 = document.getElementById('dev-tab-btn-control');
+    if (isCtrl) {
+      b1.className = 'px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:bg-slate-800 transition';
+      b2.className = 'px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition flex items-center gap-2';
+    } else {
+      b1.className = 'px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition';
+      b2.className = 'px-4 py-2 rounded-xl text-xs font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-2';
+    }
+  }
 
   function loadDeveloperDashboard() {
     if (!window.DN_SESSION) return;
@@ -234,6 +401,10 @@
         devCachedUsername = data.devUsername || window.DN_SESSION.username || '';
         devCachedEmail = data.devEmail || 'ardinaka.digital@gmail.com';
         devTenantsCache = data.tenants || [];
+        devMaintCfg = data.maintenanceConfig || {};
+        devMaintRequests = data.maintenanceRequests || [];
+        devNotifAcks = data.notificationAcks || [];
+        renderDevMaintenanceTab();
         document.getElementById('dev-active-username').textContent = 'User: @' + devCachedUsername;
         document.getElementById('dev-active-email').textContent = 'Email: ' + devCachedEmail;
         document.getElementById('dev-total-tenants').textContent = (data.totalTenants || 0) + ' Kantor';
@@ -506,6 +677,213 @@
       .updateNotarisControl(window.DN_SESSION.token, payload);
   }
 
+
+  function renderDevMaintenanceTab() {
+    const cfg = devMaintCfg || {};
+    document.getElementById('dev-cfg-email').value = cfg.devEmail || devCachedEmail || '';
+    document.getElementById('dev-cfg-wa').value = cfg.devWa || '';
+    document.getElementById('dev-cfg-warn-days').value = (cfg.warnDaysBefore !== undefined ? cfg.warnDaysBefore : 10);
+    document.getElementById('dev-cfg-warn-interval').value = (cfg.warnIntervalDays !== undefined ? cfg.warnIntervalDays : 1);
+
+    const qPct = Number(cfg.quotaWarnRemainingPct !== undefined ? cfg.quotaWarnRemainingPct : 10);
+    document.getElementById('dev-cfg-quota-pct').value = qPct;
+    const qPreset = document.getElementById('dev-cfg-quota-preset');
+    qPreset.value = ['5','10','15','20'].includes(String(qPct)) ? String(qPct) : 'CUSTOM';
+
+    devPendingQrisData = null;
+    devRemoveQrisFlag = false;
+    const prevImg = document.getElementById('dev-cfg-qris-preview');
+    const emptyEl = document.getElementById('dev-cfg-qris-empty');
+    if (cfg.qrisDataUrl) {
+      prevImg.src = cfg.qrisDataUrl;
+      prevImg.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      prevImg.src = '';
+      prevImg.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+    const fileInp = document.getElementById('dev-cfg-qris-file');
+    if (fileInp) fileInp.value = '';
+
+    const banksWrap = document.getElementById('dev-cfg-banks-list');
+    banksWrap.innerHTML = '';
+    const banks = Array.isArray(cfg.bankAccounts) && cfg.bankAccounts.length ? cfg.bankAccounts : [{ bank: '', noRek: '', atasNama: '' }];
+    banks.forEach(b => addDevBankRow(b.bank, b.noRek, b.atasNama));
+
+    const pkgsWrap = document.getElementById('dev-cfg-pkgs-list');
+    pkgsWrap.innerHTML = '';
+    const pkgs = Array.isArray(cfg.packages) && cfg.packages.length ? cfg.packages : [{ label: '1 Bulan', months: 1, nominal: 150000 }];
+    pkgs.forEach(p => addDevPkgRow(p.label, p.months, p.nominal));
+
+    const pendingCount = (devMaintRequests || []).filter(r => r.status === 'PENDING').length;
+    const badge = document.getElementById('dev-pending-req-badge');
+    if (pendingCount > 0) {
+      badge.textContent = String(pendingCount);
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+
+    const reqTbody = document.getElementById('dev-maint-req-tbody');
+    if (!devMaintRequests.length) {
+      reqTbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada pengajuan perpanjangan.</td></tr>';
+    } else {
+      reqTbody.innerHTML = devMaintRequests.map(r => {
+        const stCls = r.status === 'APPROVED' ? 'bg-emerald-600 text-white' : (r.status === 'REJECTED' ? 'bg-rose-700 text-white' : 'bg-amber-500 text-slate-950');
+        const aksi = r.status === 'PENDING'
+          ? `<button type="button" onclick="approveMaintenanceRequestDev('${escapeHtml(r.reqId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">ACC &amp; Perpanjang</button>
+             <button type="button" onclick="rejectMaintenanceRequestDev('${escapeHtml(r.reqId)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold">Tolak</button>`
+          : `<span class="text-[11px] text-slate-400">${escapeHtml(r.processedAt || '-')}</span>`;
+        const nominalFmt = 'Rp ' + Number(r.nominal || 0).toLocaleString('id-ID');
+        return `<tr class="hover:bg-slate-800/50 align-top">
+          <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(r.createdAt || '-')}</td>
+          <td class="py-3 px-4"><div class="font-bold text-white">${escapeHtml(r.namaKantor)}</div><div class="text-[11px] text-slate-400">${escapeHtml(r.notarisId)} • ${escapeHtml(r.requester)}</div></td>
+          <td class="py-3 px-4"><div class="font-bold text-amber-300">${escapeHtml(r.paketLabel)} (${nominalFmt})</div><div class="text-[11px] text-slate-400">Tujuan: ${escapeHtml(r.bankTujuan || '-')}</div></td>
+          <td class="py-3 px-4">${r.buktiUrl ? `<a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Lihat Bukti Transfer</a>` : '<span class="text-slate-500">Tanpa file</span>'}${r.catatan ? `<div class="text-[11px] text-slate-300 mt-1">${escapeHtml(r.catatan)}</div>` : ''}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded font-extrabold text-[10px] ${stCls}">${escapeHtml(r.status)}</span></td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">${aksi}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const ackTbody = document.getElementById('dev-ack-logs-tbody');
+    if (!devNotifAcks.length) {
+      ackTbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada log notifikasi yang dibaca/disilang.</td></tr>';
+    } else {
+      ackTbody.innerHTML = devNotifAcks.map(a => `
+        <tr class="hover:bg-slate-800/50">
+          <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(a.ackedAt || '-')}</td>
+          <td class="py-2.5 px-4 font-bold text-white">${escapeHtml(a.namaKantor || a.notarisId)}</td>
+          <td class="py-2.5 px-4 text-slate-200">${escapeHtml(a.namaUser || a.username)} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">${escapeHtml(a.role)}</span></td>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.notifType === 'QUOTA' ? 'bg-rose-900 text-rose-200' : 'bg-amber-900 text-amber-200'}">${escapeHtml(a.notifType)}</span></td>
+          <td class="py-2.5 px-4 text-slate-300">${escapeHtml(a.detail || '-')}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  function onDevCfgQuotaPreset(val) {
+    if (val !== 'CUSTOM') document.getElementById('dev-cfg-quota-pct').value = val;
+  }
+
+  function onDevQrisFileChange(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const dataUrl = String(ev.target.result || '');
+      const parts = dataUrl.split(',');
+      if (parts.length === 2) {
+        devPendingQrisData = { name: file.name, mimeType: file.type || 'image/png', base64: parts[1] };
+        devRemoveQrisFlag = false;
+        const prevImg = document.getElementById('dev-cfg-qris-preview');
+        prevImg.src = dataUrl;
+        prevImg.classList.remove('hidden');
+        document.getElementById('dev-cfg-qris-empty').classList.add('hidden');
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeDevQrisImage() {
+    devPendingQrisData = null;
+    devRemoveQrisFlag = true;
+    document.getElementById('dev-cfg-qris-preview').src = '';
+    document.getElementById('dev-cfg-qris-preview').classList.add('hidden');
+    document.getElementById('dev-cfg-qris-empty').classList.remove('hidden');
+    const fileInp = document.getElementById('dev-cfg-qris-file');
+    if (fileInp) fileInp.value = '';
+  }
+
+  function addDevBankRow(bank, noRek, atasNama) {
+    const wrap = document.getElementById('dev-cfg-banks-list');
+    const div = document.createElement('div');
+    div.className = 'dev-bank-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-950/70 p-2 rounded-xl border border-slate-800';
+    div.innerHTML = `
+      <input type="text" placeholder="Bank (BCA/BRI)" value="${escapeHtml(bank || '')}" class="dev-b-name sm:col-span-3 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <input type="text" placeholder="No. Rekening" value="${escapeHtml(noRek || '')}" class="dev-b-norek sm:col-span-4 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <input type="text" placeholder="Atas Nama" value="${escapeHtml(atasNama || '')}" class="dev-b-holder sm:col-span-4 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <button type="button" onclick="this.closest('.dev-bank-row').remove()" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold">&times;</button>
+    `;
+    wrap.appendChild(div);
+  }
+
+  function addDevPkgRow(label, months, nominal) {
+    const wrap = document.getElementById('dev-cfg-pkgs-list');
+    const div = document.createElement('div');
+    div.className = 'dev-pkg-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-950/70 p-2 rounded-xl border border-slate-800';
+    div.innerHTML = `
+      <input type="text" placeholder="Label (1 Bulan)" value="${escapeHtml(label || '')}" class="dev-p-label sm:col-span-4 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <input type="number" min="1" placeholder="Bulan" value="${Number(months) || 1}" class="dev-p-months sm:col-span-3 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <input type="number" min="0" placeholder="Nominal Rp" value="${Number(nominal) || 0}" class="dev-p-nominal sm:col-span-4 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none" />
+      <button type="button" onclick="this.closest('.dev-pkg-row').remove()" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold">&times;</button>
+    `;
+    wrap.appendChild(div);
+  }
+
+  function saveMaintenanceSettingsDev() {
+    const banks = Array.from(document.querySelectorAll('#dev-cfg-banks-list .dev-bank-row')).map(row => ({
+      bank: row.querySelector('.dev-b-name').value.trim(),
+      noRek: row.querySelector('.dev-b-norek').value.trim(),
+      atasNama: row.querySelector('.dev-b-holder').value.trim()
+    })).filter(b => b.bank || b.noRek);
+
+    const packages = Array.from(document.querySelectorAll('#dev-cfg-pkgs-list .dev-pkg-row')).map(row => ({
+      label: row.querySelector('.dev-p-label').value.trim(),
+      months: Number(row.querySelector('.dev-p-months').value) || 1,
+      nominal: Number(row.querySelector('.dev-p-nominal').value) || 0
+    })).filter(p => p.label);
+
+    const btn = document.getElementById('dev-cfg-save-btn');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Simpan Pengaturan Masa Aktif, Pembayaran & Notifikasi';
+        if (typeof showAppAlert === 'function') showAppAlert('Berhasil', res.message, 'success');
+        loadDeveloperDashboard();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Simpan Pengaturan Masa Aktif, Pembayaran & Notifikasi';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Gagal menyimpan pengaturan.', 'error');
+      })
+      .saveMaintenanceSettingsDevGAS(window.DN_SESSION.token, {
+        devEmail: document.getElementById('dev-cfg-email').value.trim(),
+        devWa: document.getElementById('dev-cfg-wa').value.trim(),
+        qrisData: devPendingQrisData,
+        removeQris: devRemoveQrisFlag,
+        bankAccounts: banks,
+        packages: packages,
+        warnDaysBefore: Number(document.getElementById('dev-cfg-warn-days').value),
+        warnIntervalDays: Number(document.getElementById('dev-cfg-warn-interval').value),
+        quotaWarnRemainingPct: Number(document.getElementById('dev-cfg-quota-pct').value)
+      });
+  }
+
+  function approveMaintenanceRequestDev(reqId) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (typeof showAppAlert === 'function') showAppAlert('Perpanjangan Disetujui', res.message, 'success');
+        loadDeveloperDashboard();
+      })
+      .withFailureHandler(function(err) {
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal ACC', err.message || 'Terjadi kesalahan.', 'error');
+      })
+      .approveMaintenanceRequestDevGAS(window.DN_SESSION.token, reqId);
+  }
+
+  function rejectMaintenanceRequestDev(reqId) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (typeof showToast === 'function') showToast(res.message, 'info');
+        loadDeveloperDashboard();
+      })
+      .withFailureHandler(function(err) {
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Menolak', err.message || 'Terjadi kesalahan.', 'error');
+      })
+      .rejectMaintenanceRequestDevGAS(window.DN_SESSION.token, reqId);
+  }
+
   function logoutDeveloper() {
     const tok = window.DN_SESSION ? window.DN_SESSION.token : '';
     if (tok) google.script.run.logoutToken(tok);
@@ -514,3 +892,4 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+

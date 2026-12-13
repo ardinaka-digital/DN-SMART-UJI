@@ -160,6 +160,91 @@ function removeStaffRoutingByNotarisId(authSS, notarisId) {
   }
 }
 
+/**
+ * Konfigurasi Global Kontrol Masa Aktif, Pembayaran (QRIS & Rekening), & Notifikasi Kuota/Jatuh Tempo
+ */
+function getMaintenanceConfigObj() {
+  const defCfg = {
+    devEmail: getScriptProp('DN_SMART_DEV_EMAIL') || 'ardinaka.digital@gmail.com',
+    devWa: '',
+    qrisFileId: '',
+    bankAccounts: [
+      { bank: 'Bank Mandiri', rek: '-', atasNama: 'Ardinaka Digital' }
+    ],
+    packages: [
+      { label: '1 Bulan', months: 1, price: 250000 },
+      { label: '3 Bulan', months: 3, price: 700000 },
+      { label: '1 Tahun', months: 12, price: 2500000 }
+    ],
+    warnDaysBefore: 10,
+    warnIntervalDays: 1,
+    quotaWarnRemainingPct: 10
+  };
+  const raw = getScriptProp('DN_SMART_MAINT_CONFIG');
+  if (!raw) return defCfg;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      devEmail: String(parsed.devEmail || defCfg.devEmail),
+      devWa: String(parsed.devWa || ''),
+      qrisFileId: String(parsed.qrisFileId || ''),
+      bankAccounts: Array.isArray(parsed.bankAccounts) && parsed.bankAccounts.length ? parsed.bankAccounts : defCfg.bankAccounts,
+      packages: Array.isArray(parsed.packages) && parsed.packages.length ? parsed.packages : defCfg.packages,
+      warnDaysBefore: parsed.warnDaysBefore !== undefined ? Number(parsed.warnDaysBefore) : 10,
+      warnIntervalDays: parsed.warnIntervalDays !== undefined ? Number(parsed.warnIntervalDays) : 1,
+      quotaWarnRemainingPct: parsed.quotaWarnRemainingPct !== undefined ? Number(parsed.quotaWarnRemainingPct) : 10
+    };
+  } catch (e) {
+    return defCfg;
+  }
+}
+
+function getMaintenancePublicConfigGAS() {
+  const cfg = getMaintenanceConfigObj();
+  return {
+    devEmail: cfg.devEmail,
+    devWa: cfg.devWa,
+    qrisDataUrl: cfg.qrisFileId ? getLogoDataUrlById(cfg.qrisFileId) : '',
+    bankAccounts: cfg.bankAccounts,
+    packages: cfg.packages,
+    warnDaysBefore: cfg.warnDaysBefore,
+    warnIntervalDays: cfg.warnIntervalDays,
+    quotaWarnRemainingPct: cfg.quotaWarnRemainingPct
+  };
+}
+
+function ensureMaintenanceSheetsGAS(authSS) {
+  let sReq = authSS.getSheetByName('Maintenance_Requests');
+  if (!sReq) {
+    sReq = authSS.insertSheet('Maintenance_Requests');
+    sReq.getRange(1, 1, 1, 14).setValues([[
+      'req_id', 'notaris_id', 'nama_kantor', 'requester', 'paket_label',
+      'months', 'nominal', 'bank_tujuan', 'catatan', 'bukti_file_id',
+      'bukti_url', 'status', 'created_at', 'processed_at'
+    ]]);
+    sReq.setFrozenRows(1);
+  }
+  let sAck = authSS.getSheetByName('Notification_Ack_Logs');
+  if (!sAck) {
+    sAck = authSS.insertSheet('Notification_Ack_Logs');
+    sAck.getRange(1, 1, 1, 9).setValues([[
+      'ack_id', 'notaris_id', 'nama_kantor', 'username', 'nama_user',
+      'role', 'notif_type', 'detail', 'acked_at'
+    ]]);
+    sAck.setFrozenRows(1);
+  }
+  return { sReq: sReq, sAck: sAck };
+}
+
+function calcSisaHariFromDateStr(expStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(expStr || ''))) return 999;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const expDate = new Date(String(expStr) + 'T00:00:00');
+  const calc = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+  return isNaN(calc) ? 999 : calc;
+}
+
 function ensureAuthSchemaCols(sheet) {
   const headers = [
     'notaris_id', 'nama_notaris', 'username', 'password_hash', 'role',
@@ -465,9 +550,8 @@ function loginUser(payload) {
       const expiredAt = (r[13] instanceof Date)
         ? Utilities.formatDate(r[13], tz, 'yyyy-MM-dd')
         : String(r[13] || '').slice(0, 10);
-      if (expiredAt && expiredAt < todayStr) {
-        throw new Error('Masa aktif akun berakhir pada ' + expiredAt + '. Hubungi Developer untuk perpanjangan.');
-      }
+      const sisaHari = calcSisaHariFromDateStr(expiredAt);
+      const isExpired = Boolean(expiredAt && expiredAt < todayStr);
 
       const isOwner = String(r[0]) === String(r[5]);
       let parentInfo = {};
@@ -519,13 +603,15 @@ function loginUser(payload) {
         berkasFolderId: String(r[10]),
         pendingFolderId: String(r[11]),
         expiredAt: expiredAt,
+        sisaHari: sisaHari,
+        isExpired: isExpired,
         quotaLimitMb: Number(r[14]) || 1024,
         logoFileId: logoFileId,
         permissions: permissions
       };
 
       CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId) };
+      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS() };
     }
   }
 
@@ -556,9 +642,8 @@ function loginUser(payload) {
       const ownerExp = (ownerRow[13] instanceof Date)
         ? Utilities.formatDate(ownerRow[13], tz, 'yyyy-MM-dd')
         : String(ownerRow[13] || '').slice(0, 10);
-      if (ownerExp && ownerExp < todayStr) {
-        throw new Error('Masa aktif kantor berakhir pada ' + ownerExp + '. Hubungi Owner/Developer.');
-      }
+      const sisaHariStaff = calcSisaHariFromDateStr(ownerExp);
+      const isExpiredStaff = Boolean(ownerExp && ownerExp < todayStr);
 
       const masterSS = SpreadsheetApp.openById(routeHit.dbMasterId);
       const sStaff = ensureStaffUsersSheet(masterSS);
@@ -592,12 +677,14 @@ function loginUser(payload) {
             berkasFolderId: String(ownerRow[10]),
             pendingFolderId: String(ownerRow[11]),
             expiredAt: ownerExp,
+            sisaHari: sisaHariStaff,
+            isExpired: isExpiredStaff,
             quotaLimitMb: Number(ownerRow[14]) || 1024,
             logoFileId: logoFileId,
             permissions: permissions
           };
           CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId) };
+          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS() };
         }
       }
     }
@@ -713,9 +800,129 @@ function resumeSessionGAS(token) {
   // Perpanjang TTL cache server saat sesi dipulihkan
   CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
   const logoDataUrl = getLogoDataUrlById(sessionObj.logoFileId);
+  if (sessionObj.expiredAt) {
+    sessionObj.sisaHari = calcSisaHariFromDateStr(sessionObj.expiredAt);
+    const tzRes = Session.getScriptTimeZone();
+    const todayRes = Utilities.formatDate(new Date(), tzRes, 'yyyy-MM-dd');
+    sessionObj.isExpired = Boolean(sessionObj.expiredAt < todayRes);
+  }
   return {
     success: true,
     session: sessionObj,
-    logoDataUrl: logoDataUrl
+    logoDataUrl: logoDataUrl,
+    maintenanceConfig: sessionObj.role === 'Developer' ? null : getMaintenancePublicConfigGAS()
   };
+}
+
+
+/**
+ * Mencatat log akun yang sudah membaca / klik silang (x) notifikasi jatuh tempo atau kuota cloud
+ */
+function logNotificationAckGAS(token, notifType, detail) {
+  const session = getSessionFromToken(token);
+  if (!session || session.role === 'Developer') return { success: false };
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (!authDbId) return { success: false };
+
+  return runWithLock(function() {
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const officeId = session.parentNotarisId || session.notarisId;
+    const officeName = session.namaNotarisPpat || session.namaNotaris || '-';
+    sheets.sAck.appendRow([
+      'ACK-' + Date.now(),
+      officeId,
+      officeName,
+      session.username,
+      session.namaNotaris,
+      session.role,
+      String(notifType || 'MASA_AKTIF'),
+      String(detail || ''),
+      nowStr
+    ]);
+    return { success: true };
+  });
+}
+
+/**
+ * Owner mengirim konfirmasi & bukti pembayaran perpanjangan pemeliharaan ke Developer
+ */
+function submitMaintenanceRenewalGAS(token, payload) {
+  const session = getSessionFromToken(token);
+  if (!session || !session.isOwner) {
+    throw new Error('Konfirmasi perpanjangan pemeliharaan hanya dapat dikirim oleh Owner Notaris.');
+  }
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (!authDbId) throw new Error('Database Auth belum siap.');
+
+  return runWithLock(function() {
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const reqId = 'MNT-' + Date.now();
+
+    let buktiFileId = '';
+    let buktiUrl = '';
+    if (payload.buktiData && payload.buktiData.base64) {
+      const rootId = getScriptProp('DN_SMART_ROOT_ID');
+      const targetFolder = session.rootFolderId ? DriveApp.getFolderById(session.rootFolderId) : DriveApp.getFolderById(rootId);
+      const decoded = Utilities.base64Decode(payload.buktiData.base64);
+      const mime = payload.buktiData.mimeType || 'image/png';
+      const blob = Utilities.newBlob(decoded, mime, 'BUKTI_MNT_' + session.notarisId + '_' + Date.now() + '_' + (payload.buktiData.name || 'bukti.png'));
+      const f = targetFolder.createFile(blob);
+      buktiFileId = f.getId();
+      buktiUrl = f.getUrl();
+    }
+
+    const paketLabel = String(payload.paketLabel || '1 Bulan');
+    const months = Math.max(1, Number(payload.months) || 1);
+    const nominal = Number(payload.nominal) || 0;
+    const bankTujuan = String(payload.bankTujuan || 'QRIS');
+    const catatan = String(payload.catatan || '').trim();
+
+    sheets.sReq.appendRow([
+      reqId,
+      session.notarisId,
+      session.namaNotarisPpat || session.namaNotaris,
+      session.namaNotaris + ' (@' + session.username + ')',
+      paketLabel,
+      months,
+      nominal,
+      bankTujuan,
+      catatan,
+      buktiFileId,
+      buktiUrl,
+      'MENUNGGU_KONFIRMASI',
+      nowStr,
+      ''
+    ]);
+
+    const cfg = getMaintenanceConfigObj();
+    if (cfg.devEmail && typeof sendNotarisNotificationEmail === 'function') {
+      sendNotarisNotificationEmail(
+        cfg.devEmail,
+        'Konfirmasi Perpanjangan Pemeliharaan — ' + (session.namaNotarisPpat || session.namaNotaris) + ' (' + reqId + ')',
+        'KONFIRMASI PERPANJANGAN PEMELIHARAAN',
+        'Permintaan Perpanjangan Baru Masuk',
+        'Kantor Notaris berikut baru saja mengirimkan konfirmasi pembayaran pemeliharaan sistem <strong>DN Smart</strong>:',
+        [
+          { label: 'ID Request', value: reqId },
+          { label: 'ID & Nama Kantor', value: session.notarisId + ' — ' + (session.namaNotarisPpat || session.namaNotaris) },
+          { label: 'Paket Dipilih', value: paketLabel + ' (' + months + ' Bulan)' },
+          { label: 'Nominal', value: 'Rp ' + Math.round(nominal).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') },
+          { label: 'Metode / Tujuan', value: bankTujuan },
+          { label: 'Catatan', value: catatan || '-' },
+          { label: 'Bukti Transfer', value: buktiUrl ? ('<a href="' + buktiUrl + '">Lihat Bukti di Drive</a>') : 'Tidak dilampirkan' }
+        ],
+        'Silakan buka Panel Developer → Tab Kontrol Masa Aktif untuk memeriksa bukti dan klik ACC & Perpanjang.'
+      );
+    }
+
+    return {
+      success: true,
+      reqId: reqId,
+      message: 'Konfirmasi perpanjangan (' + reqId + ') berhasil dikirim ke Developer. Mohon tunggu verifikasi.'
+    };
+  });
 }

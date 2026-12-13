@@ -437,6 +437,86 @@
     </div>
   </div>
 
+
+  <!-- WATERMARK MASA PEMELIHARAAN JATUH TEMPO (SAMAR FULLSCREEN) -->
+  <div id="expired-watermark-overlay" class="hidden fixed inset-0 z-[45] pointer-events-none select-none overflow-hidden"
+    style="background-image: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='220'><text x='20' y='120' fill='rgba(225,29,72,0.16)' font-family='Plus Jakarta Sans,Arial,sans-serif' font-size='15' font-weight='800' transform='rotate(-22 210 110)'>MASA PEMELIHARAAN JATUH TEMPO • HUBUNGI DEVELOPER</text></svg>&quot;); background-repeat: repeat;">
+  </div>
+
+  <!-- BANNER AKSI MASA PEMELIHARAAN JATUH TEMPO -->
+  <div id="expired-action-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[48] max-w-2xl w-[calc(100%-1.5rem)] bg-rose-600 text-white rounded-2xl shadow-2xl border border-rose-400/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start gap-2.5 text-xs">
+      <span class="px-2 py-0.5 rounded-md bg-white text-rose-700 font-extrabold uppercase shrink-0">Jatuh Tempo</span>
+      <p id="expired-action-msg" class="font-semibold leading-relaxed"></p>
+    </div>
+    <button type="button" id="expired-action-btn" onclick="openMaintenanceRenewalModal()"
+      class="hidden shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition">
+      Perpanjang Pemeliharaan
+    </button>
+  </div>
+
+  <!-- STACK NOTIFIKASI HALUS (MENDEKATI JATUH TEMPO & KUOTA CLOUD) -->
+  <div id="soft-warning-stack" class="fixed bottom-4 right-4 z-[60] max-w-md w-[calc(100%-2rem)] space-y-2.5 pointer-events-auto"></div>
+
+  <!-- MODAL PERPANJANGAN PEMELIHARAAN (QRIS, REKENING BANK, PAKET & KONFIRMASI BUKTI) -->
+  <div id="maintenance-renewal-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h4 class="text-sm sm:text-base font-extrabold">Perpanjangan Pemeliharaan Sistem</h4>
+          <p class="text-[11px] text-slate-300">Pilih periode, lakukan pembayaran via QRIS / Transfer Bank, lalu unggah bukti.</p>
+        </div>
+        <button type="button" onclick="closeModal('maintenance-renewal-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-2.5">&times;</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 text-xs">
+        <div id="maint-dev-contacts" class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-slate-800 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2"></div>
+
+        <div>
+          <div class="font-extrabold text-slate-800 dark:text-slate-100 mb-2">1. Pilih Paket Periode Pemeliharaan</div>
+          <div id="maint-pkgs-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div id="maint-qris-wrap" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+            <div class="font-extrabold text-slate-800 dark:text-slate-100">Pembayaran QRIS</div>
+            <img id="maint-qris-img" src="" alt="QRIS Pembayaran" class="mx-auto max-h-52 rounded-lg bg-white p-1.5 border border-slate-200 object-contain" />
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div class="font-extrabold text-slate-800 dark:text-slate-100">Rekening Transfer Bank</div>
+            <div id="maint-banks-list" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-3">
+          <div class="font-extrabold text-slate-900 dark:text-amber-200">2. Konfirmasi &amp; Bukti Pembayaran</div>
+          <div id="maint-req-selected-summary" class="text-[11px] font-bold text-slate-700 dark:text-slate-300">Paket dipilih: -</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Metode / Rekening Tujuan</label>
+              <select id="maint-req-bank" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none"></select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Bukti Transfer / QRIS (Opsional)</label>
+              <input type="file" id="maint-req-bukti-file" accept="image/*,.pdf" onchange="onMaintBuktiFileChange(this)"
+                class="block w-full text-[11px] text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-600 file:text-white" />
+              <div id="maint-req-bukti-name" class="text-[10px] text-slate-500 mt-1"></div>
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Tambahan</label>
+            <input type="text" id="maint-req-catatan" placeholder="Contoh: Transfer a.n. Budi tanggal hari ini"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none" />
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeModal('maintenance-renewal-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Tutup</button>
+        <button type="button" id="maint-req-submit-btn" onclick="submitMaintenanceRenewal()"
+          class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md">Kirim Konfirmasi Pemeliharaan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SCRIPT INTI BERSAMA -->
   <script>
     window.DN_ORDERS = [];
@@ -446,6 +526,7 @@
     window.DN_PDF_CFG = { paperSize: 'A4', orientation: 'portrait' };
     window.DN_ACTIVE_PDF_FN = null;
     window.DN_PERMS = null;
+    window.DN_MAINT_CFG = {};
 
     const DN_SESSION_STORAGE_KEY = 'dn_smart_session_v1';
     const DN_SESSION_TIMEOUT_MS = 90 * 60 * 1000; // 1,5 jam (90 menit)
@@ -889,6 +970,7 @@
           window.DN_PENDING = res.pendingOrders || [];
           window.DN_STORAGE_INFO = res.storageInfo || window.DN_STORAGE_INFO || { usagePct: 0, quotaLimitMb: window.DN_SESSION.quotaLimitMb || 1024 };
           updateSidebarAccountMeta(window.DN_STORAGE_INFO);
+          if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
           renderAllWorkspace();
           showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
           if (typeof onDoneCallback === 'function') onDoneCallback(true);
@@ -1207,12 +1289,260 @@
       lucide.createIcons();
     }
 
+
+    let dnSelectedMaintPkg = null;
+    let dnPendingMaintBukti = null;
+    let dnSessionDismissedNotifs = {};
+
+    function shouldShowSoftNotif(notifType, intervalDays) {
+      if (dnSessionDismissedNotifs[notifType]) return false;
+      const s = window.DN_SESSION || {};
+      const key = 'dn_notif_ack_' + notifType + '_' + (s.notarisId || '') + '_' + (s.username || '');
+      try {
+        const lastAck = Number(localStorage.getItem(key) || 0);
+        if (!lastAck) return true;
+        const iv = Number(intervalDays !== undefined ? intervalDays : 1);
+        if (iv <= 0) return true;
+        return (Date.now() - lastAck) >= (iv * 86400000);
+      } catch (e) { return true; }
+    }
+
+    function dismissSoftNotification(notifType, detailText) {
+      dnSessionDismissedNotifs[notifType] = true;
+      const card = document.getElementById('soft-notif-card-' + notifType);
+      if (card) card.remove();
+      const s = window.DN_SESSION || {};
+      const key = 'dn_notif_ack_' + notifType + '_' + (s.notarisId || '') + '_' + (s.username || '');
+      try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+      if (s.token) {
+        google.script.run.logNotificationAckGAS(s.token, notifType, detailText || '');
+      }
+    }
+
+    function renderMaintenanceAndQuotaAlerts() {
+      const s = window.DN_SESSION;
+      const cfg = window.DN_MAINT_CFG || {};
+      const wm = document.getElementById('expired-watermark-overlay');
+      const ban = document.getElementById('expired-action-banner');
+      const banMsg = document.getElementById('expired-action-msg');
+      const banBtn = document.getElementById('expired-action-btn');
+      const stack = document.getElementById('soft-warning-stack');
+
+      if (!s || s.role === 'Developer') {
+        wm?.classList.add('hidden');
+        ban?.classList.add('hidden');
+        if (stack) stack.innerHTML = '';
+        return;
+      }
+
+      if (s.isExpired) {
+        wm?.classList.remove('hidden');
+        ban?.classList.remove('hidden');
+        if (s.isOwner) {
+          if (banMsg) banMsg.textContent = 'Masa pemeliharaan Anda sudah jatuh tempo (' + (s.expiredAt || '-') + '). Harap segera hubungi Developer untuk melakukan perpanjangan pemeliharaan.';
+          banBtn?.classList.remove('hidden');
+        } else {
+          if (banMsg) banMsg.textContent = 'Masa pemeliharaan kantor telah jatuh tempo (' + (s.expiredAt || '-') + '). Harap informasikan Owner atau hubungi Developer untuk perpanjangan.';
+          banBtn?.classList.add('hidden');
+        }
+      } else {
+        wm?.classList.add('hidden');
+        ban?.classList.add('hidden');
+      }
+
+      if (!stack) return;
+      stack.innerHTML = '';
+
+      const warnDays = Number(cfg.warnDaysBefore !== undefined ? cfg.warnDaysBefore : 10);
+      const warnInterval = Number(cfg.warnIntervalDays !== undefined ? cfg.warnIntervalDays : 1);
+      if (!s.isExpired && s.sisaHari !== undefined && s.sisaHari !== null && s.sisaHari >= 0 && s.sisaHari <= warnDays) {
+        if (shouldShowSoftNotif('EXPIRY', warnInterval)) {
+          const detail = 'Masa aktif tersisa ' + s.sisaHari + ' hari (s/d ' + (s.expiredAt || '-') + ')';
+          const el = document.createElement('div');
+          el.id = 'soft-notif-card-EXPIRY';
+          el.className = 'bg-amber-50 dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-500/70 rounded-2xl p-3.5 shadow-2xl text-xs text-slate-800 dark:text-slate-100';
+          el.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="font-extrabold text-amber-800 dark:text-amber-300">Pemberitahuan Masa Pemeliharaan</div>
+                <p class="leading-relaxed">Masa aktif sistem kantor akan berakhir dalam <strong>${s.sisaHari} hari</strong> (${escapeHtml(s.expiredAt || '-')}). Mohon lakukan perpanjangan sebelum jatuh tempo agar layanan tetap lancar.</p>
+                ${s.isOwner ? '<button type="button" onclick="openMaintenanceRenewalModal()" class="mt-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px]">Lihat Info Perpanjangan</button>' : ''}
+              </div>
+              <button type="button" onclick="dismissSoftNotification('EXPIRY', '${escapeHtml(detail)}')" title="Tutup &amp; catat telah dibaca"
+                class="p-1 rounded-lg bg-amber-200/70 dark:bg-slate-800 hover:bg-amber-300 text-slate-700 dark:text-slate-300 font-extrabold leading-none px-2">&times;</button>
+            </div>`;
+          stack.appendChild(el);
+        }
+      }
+
+      const st = window.DN_STORAGE_INFO;
+      if (st && Number(st.quotaLimitMb || 0) > 0) {
+        const usedPct = Math.min(100, Math.max(0, Number(st.usagePct || 0)));
+        const remPct = Math.max(0, 100 - usedPct);
+        const threshPct = Number(cfg.quotaWarnRemainingPct !== undefined ? cfg.quotaWarnRemainingPct : 10);
+        if (remPct <= threshPct) {
+          if (shouldShowSoftNotif('QUOTA', warnInterval)) {
+            const detail = 'Kuota Drive terpakai ' + usedPct + '% (sisa ' + remPct + '%)';
+            const el = document.createElement('div');
+            el.id = 'soft-notif-card-QUOTA';
+            el.className = 'bg-rose-50 dark:bg-slate-900 border-2 border-rose-400 dark:border-rose-500/70 rounded-2xl p-3.5 shadow-2xl text-xs text-slate-800 dark:text-slate-100';
+            el.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="font-extrabold text-rose-800 dark:text-rose-300">Peringatan Kapasitas Cloud / Drive</div>
+                  <p class="leading-relaxed">Penyimpanan Cloud kantor telah terpakai <strong>${usedPct}%</strong> (tersisa <strong>${remPct}%</strong>). Mohon kelola arsip atau hubungi Developer untuk penambahan kuota.</p>
+                </div>
+                <button type="button" onclick="dismissSoftNotification('QUOTA', '${escapeHtml(detail)}')" title="Tutup &amp; catat telah dibaca"
+                  class="p-1 rounded-lg bg-rose-200/70 dark:bg-slate-800 hover:bg-rose-300 text-slate-700 dark:text-slate-300 font-extrabold leading-none px-2">&times;</button>
+              </div>`;
+            stack.appendChild(el);
+          }
+        }
+      }
+    }
+
+    function openMaintenanceRenewalModal() {
+      const cfg = window.DN_MAINT_CFG || {};
+      const contactsEl = document.getElementById('maint-dev-contacts');
+      const email = cfg.devEmail || 'ardinaka.digital@gmail.com';
+      const waRaw = String(cfg.devWa || '').replace(/[^0-9]/g, '');
+      const waLink = waRaw ? ('https://wa.me/' + (waRaw.startsWith('0') ? '62' + waRaw.slice(1) : waRaw)) : '';
+      contactsEl.innerHTML = `
+        <div>
+          <span class="font-bold">Kontak Developer:</span>
+          <a href="mailto:${escapeHtml(email)}" class="text-blue-700 dark:text-blue-300 underline font-bold ml-1">${escapeHtml(email)}</a>
+          ${cfg.devWa ? `<span class="mx-1.5">•</span><a href="${escapeHtml(waLink)}" target="_blank" class="text-emerald-700 dark:text-emerald-300 underline font-bold">WA: ${escapeHtml(cfg.devWa)}</a>` : ''}
+        </div>
+        <span class="text-[11px] font-semibold text-slate-500">Ardinaka Digital</span>`;
+
+      const qrisWrap = document.getElementById('maint-qris-wrap');
+      const qrisImg = document.getElementById('maint-qris-img');
+      if (cfg.qrisDataUrl) {
+        qrisImg.src = cfg.qrisDataUrl;
+        qrisWrap.classList.remove('hidden');
+      } else {
+        qrisWrap.classList.add('hidden');
+      }
+
+      const banks = Array.isArray(cfg.bankAccounts) ? cfg.bankAccounts : [];
+      const banksEl = document.getElementById('maint-banks-list');
+      const bankSel = document.getElementById('maint-req-bank');
+      bankSel.innerHTML = '';
+      if (cfg.qrisDataUrl) {
+        const optQ = document.createElement('option');
+        optQ.value = 'QRIS';
+        optQ.textContent = 'QRIS';
+        bankSel.appendChild(optQ);
+      }
+      if (!banks.length) {
+        banksEl.innerHTML = '<div class="text-[11px] text-slate-500">Belum ada rekening bank terdaftar. Hubungi Developer.</div>';
+        if (!cfg.qrisDataUrl) {
+          const optD = document.createElement('option');
+          optD.value = 'Transfer / Kontak Developer';
+          optD.textContent = 'Transfer / Kontak Developer';
+          bankSel.appendChild(optD);
+        }
+      } else {
+        banksEl.innerHTML = banks.map(b => `
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+            <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(b.bank)} — ${escapeHtml(b.noRek)}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">a.n. ${escapeHtml(b.atasNama || '-')}</div>
+          </div>`).join('');
+        banks.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = (b.bank || 'Bank') + ' - ' + (b.noRek || '');
+          opt.textContent = opt.value;
+          bankSel.appendChild(opt);
+        });
+      }
+
+      const pkgs = Array.isArray(cfg.packages) && cfg.packages.length ? cfg.packages : [{ label: '1 Bulan', months: 1, nominal: 150000 }];
+      dnSelectedMaintPkg = pkgs[0];
+      renderMaintPackagesUI(pkgs);
+
+      dnPendingMaintBukti = null;
+      document.getElementById('maint-req-bukti-file').value = '';
+      document.getElementById('maint-req-bukti-name').textContent = '';
+      document.getElementById('maint-req-catatan').value = '';
+      document.getElementById('maintenance-renewal-modal').classList.remove('hidden');
+    }
+
+    function renderMaintPackagesUI(pkgs) {
+      const wrap = document.getElementById('maint-pkgs-list');
+      wrap.innerHTML = pkgs.map((p, idx) => {
+        const active = dnSelectedMaintPkg && dnSelectedMaintPkg.label === p.label && Number(dnSelectedMaintPkg.months) === Number(p.months);
+        const nom = 'Rp ' + Number(p.nominal || 0).toLocaleString('id-ID');
+        return `
+          <button type="button" onclick="selectMaintPackage(${idx})"
+            class="text-left p-3 rounded-xl border-2 transition ${active ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40' : 'border-slate-200 dark:border-slate-700 hover:border-blue-400'}">
+            <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(p.label)} (${Number(p.months) || 1} Bulan)</div>
+            <div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">${nom}</div>
+          </button>`;
+      }).join('');
+      const sumEl = document.getElementById('maint-req-selected-summary');
+      if (dnSelectedMaintPkg && sumEl) {
+        sumEl.textContent = 'Paket dipilih: ' + dnSelectedMaintPkg.label + ' — Rp ' + Number(dnSelectedMaintPkg.nominal || 0).toLocaleString('id-ID');
+      }
+    }
+
+    function selectMaintPackage(idx) {
+      const cfg = window.DN_MAINT_CFG || {};
+      const pkgs = Array.isArray(cfg.packages) && cfg.packages.length ? cfg.packages : [{ label: '1 Bulan', months: 1, nominal: 150000 }];
+      if (pkgs[idx]) {
+        dnSelectedMaintPkg = pkgs[idx];
+        renderMaintPackagesUI(pkgs);
+      }
+    }
+
+    function onMaintBuktiFileChange(input) {
+      const file = input.files && input.files[0];
+      if (!file) { dnPendingMaintBukti = null; document.getElementById('maint-req-bukti-name').textContent = ''; return; }
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const parts = String(ev.target.result || '').split(',');
+        if (parts.length === 2) {
+          dnPendingMaintBukti = { name: file.name, mimeType: file.type || 'image/png', base64: parts[1] };
+          document.getElementById('maint-req-bukti-name').textContent = 'File siap diunggah: ' + file.name;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitMaintenanceRenewal() {
+      if (!window.DN_SESSION || !dnSelectedMaintPkg) return;
+      const btn = document.getElementById('maint-req-submit-btn');
+      btn.disabled = true; btn.textContent = 'Mengirim Konfirmasi...';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Kirim Konfirmasi Pemeliharaan';
+          closeModal('maintenance-renewal-modal');
+          showAppAlert('Konfirmasi Terkirim', res.message, 'success');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.textContent = 'Kirim Konfirmasi Pemeliharaan';
+          showAppAlert('Gagal Mengirim', err.message || 'Terjadi kesalahan.', 'error');
+        })
+        .submitMaintenanceRenewalGAS(window.DN_SESSION.token, {
+          paketLabel: dnSelectedMaintPkg.label,
+          months: dnSelectedMaintPkg.months,
+          nominal: dnSelectedMaintPkg.nominal,
+          bankTujuan: document.getElementById('maint-req-bank').value,
+          catatan: document.getElementById('maint-req-catatan').value.trim(),
+          buktiData: dnPendingMaintBukti
+        });
+    }
+
     function logoutApp(isTimeout) {
       if (window.DN_SESSION) google.script.run.logoutToken(window.DN_SESSION.token);
       clearClientSession();
       window.DN_SESSION = null;
       window.DN_LOGO_DATA_URL = '';
       window.DN_PERMS = null;
+      window.DN_MAINT_CFG = {};
+      document.getElementById('expired-watermark-overlay')?.classList.add('hidden');
+      document.getElementById('expired-action-banner')?.classList.add('hidden');
+      const sws = document.getElementById('soft-warning-stack');
+      if (sws) sws.innerHTML = '';
       document.getElementById('app-shell')?.classList.add('hidden');
       document.getElementById('developer-screen')?.classList.add('hidden');
       document.getElementById('login-screen')?.classList.remove('hidden');
@@ -1263,6 +1593,7 @@
                 }
                 window.DN_SESSION = res.session;
                 window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
+                window.DN_MAINT_CFG = res.maintenanceConfig || {};
                 document.getElementById('session-resume-overlay')?.classList.add('hidden');
                 document.getElementById('login-screen')?.classList.add('hidden');
 
@@ -1277,6 +1608,7 @@
                 document.getElementById('developer-screen')?.classList.add('hidden');
                 document.getElementById('app-shell')?.classList.remove('hidden');
                 if (typeof applyUserPermissionsUI === 'function') applyUserPermissionsUI(saved.activeMenu || 'menu1');
+                if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
                 applyDesktopSidebarState(false);
                 touchClientSessionActivity();
                 loadInitialWorkspaceData();
@@ -1301,3 +1633,4 @@
   </script>
 </body>
 </html>
+

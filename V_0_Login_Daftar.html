@@ -210,6 +210,7 @@
         if (loginPctTimer) { clearInterval(loginPctTimer); loginPctTimer = null; }
         window.DN_SESSION = res.session;
         window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
+        window.DN_MAINT_CFG = res.maintenanceConfig || {};
 
         if (typeof saveClientSession === 'function') saveClientSession(res.session.token, res.session.role === 'Developer' ? 'developer' : (window.DN_ACTIVE_MENU || 'menu1'));
         if (res.session.role === 'Developer') {
@@ -248,6 +249,7 @@
             resetLoginProgressUI();
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
+            if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
             if (typeof showToast === 'function') showToast('Login berhasil!', 'success');
           }, 220);
         };
@@ -305,3 +307,4 @@
       .registerNotaris(payload);
   }
 </script>
+
