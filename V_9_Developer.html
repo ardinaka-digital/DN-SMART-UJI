@@ -195,6 +195,52 @@
         </div>
       </div>
 
+      <!-- Pembuat & Pengirim Kuitansi Pembayaran Otomatis (JPG) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Cetak &amp; Kirim Kuitansi Pembayaran Otomatis (JPG)</h3>
+            <p class="text-[11px] text-slate-400">Buat kuitansi resmi berstempel LUNAS dalam format JPG dan kirim langsung ke email kantor Notaris (juga otomatis dikirim saat ACC perpanjangan).</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+          <div class="lg:col-span-6 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-300 mb-1">Pilih Kantor Notaris</label>
+                <select id="dev-kwt-tenant" onchange="onDevKwtTenantChange()" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none"></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-300 mb-1">Email Tujuan Kuitansi *</label>
+                <input type="email" id="dev-kwt-email" placeholder="email.notaris@gmail.com" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-300 mb-1">Nominal Pembayaran (Rp) *</label>
+                <input type="number" id="dev-kwt-nominal" min="0" value="150000" oninput="previewDevReceiptJpg()" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-300 mb-1">Metode Pembayaran</label>
+                <input type="text" id="dev-kwt-method" value="QRIS / Transfer Bank" oninput="previewDevReceiptJpg()" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-300 mb-1">Keterangan Pembayaran (Bebas Diisi Developer) *</label>
+              <input type="text" id="dev-kwt-desc" value="Perpanjangan Pemeliharaan Sistem DN Smart" oninput="previewDevReceiptJpg()" placeholder="Misal: Perpanjangan 3 Bulan / Upgrade Kuota 10 GB" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="previewDevReceiptJpg()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Refresh Preview JPG</button>
+              <button type="button" onclick="downloadDevReceiptJpg()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">Download JPG</button>
+              <button type="button" id="dev-kwt-send-btn" onclick="sendManualReceiptDev()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-lg">Kirim Kuitansi JPG ke Email</button>
+            </div>
+          </div>
+          <div class="lg:col-span-6 bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-center">
+            <img id="dev-kwt-preview-img" src="" alt="Preview Kuitansi JPG" class="w-full max-h-64 object-contain rounded-lg border border-slate-700 bg-white" />
+          </div>
+        </div>
+      </div>
+
       <!-- Log Akun yang Membaca / Menutup (Silang) Notifikasi -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-800">
@@ -220,6 +266,34 @@
       </div>
     </div><!-- end dev-tab-control -->
 
+  </div>
+</div>
+
+<!-- Modal Proses Aksi Pengajuan Perpanjangan -->
+<div id="dev-maint-action-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl text-xs">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-extrabold text-white">Proses Pengajuan Perpanjangan</h3>
+        <p id="dev-ma-subtitle" class="text-[11px] text-slate-400 mt-0.5">-</p>
+      </div>
+      <button type="button" onclick="document.getElementById('dev-maint-action-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">&times;</button>
+    </div>
+    <input type="hidden" id="dev-ma-reqid" />
+    <div id="dev-ma-summary" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 space-y-1"></div>
+    <div>
+      <label class="block font-bold text-slate-300 mb-1">Catatan / Keterangan Developer (Dikirim ke Email &amp; Notifikasi Aplikasi)</label>
+      <textarea id="dev-ma-note" rows="3" placeholder="Contoh: Pembayaran sesuai, terima kasih / Nominal kurang Rp 50.000, mohon konfirmasi / Bukti transfer tidak terbaca..."
+        class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none"></textarea>
+    </div>
+    <div class="flex flex-wrap justify-end gap-2 pt-2">
+      <button type="button" id="dev-ma-btn-reject" onclick="submitDevMaintAction('REJECT')"
+        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold">Tolak</button>
+      <button type="button" id="dev-ma-btn-pending" onclick="submitDevMaintAction('PENDING_NEGO')"
+        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Pending / Negosiasi</button>
+      <button type="button" id="dev-ma-btn-approve" onclick="submitDevMaintAction('APPROVE')"
+        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow-lg">ACC, Perpanjang &amp; Kirim Kuitansi JPG</button>
+    </div>
   </div>
 </div>
 
@@ -716,7 +790,7 @@
     const pkgs = Array.isArray(cfg.packages) && cfg.packages.length ? cfg.packages : [{ label: '1 Bulan', months: 1, nominal: 150000 }];
     pkgs.forEach(p => addDevPkgRow(p.label, p.months, p.nominal));
 
-    const pendingCount = (devMaintRequests || []).filter(r => r.status === 'PENDING').length;
+    const pendingCount = (devMaintRequests || []).filter(r => r.status === 'PENDING' || r.status === 'MENUNGGU_KONFIRMASI' || r.status === 'PENDING_NEGO').length;
     const badge = document.getElementById('dev-pending-req-badge');
     if (pendingCount > 0) {
       badge.textContent = String(pendingCount);
@@ -730,21 +804,36 @@
       reqTbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada pengajuan perpanjangan.</td></tr>';
     } else {
       reqTbody.innerHTML = devMaintRequests.map(r => {
-        const stCls = r.status === 'APPROVED' ? 'bg-emerald-600 text-white' : (r.status === 'REJECTED' ? 'bg-rose-700 text-white' : 'bg-amber-500 text-slate-950');
-        const aksi = r.status === 'PENDING'
-          ? `<button type="button" onclick="approveMaintenanceRequestDev('${escapeHtml(r.reqId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">ACC &amp; Perpanjang</button>
-             <button type="button" onclick="rejectMaintenanceRequestDev('${escapeHtml(r.reqId)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold">Tolak</button>`
+        const isDone = (r.status === 'APPROVED' || r.status === 'DISETUJUI' || r.status === 'REJECTED' || r.status === 'DITOLAK');
+        const stCls = (r.status === 'APPROVED' || r.status === 'DISETUJUI')
+          ? 'bg-emerald-600 text-white'
+          : (r.status === 'REJECTED' || r.status === 'DITOLAK')
+            ? 'bg-rose-700 text-white'
+            : (r.status === 'PENDING_NEGO')
+              ? 'bg-sky-600 text-white'
+              : 'bg-amber-500 text-slate-950';
+        const aksi = !isDone
+          ? `<button type="button" onclick="openDevMaintActionModal('${escapeHtml(r.reqId)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-extrabold">Proses Aksi</button>`
           : `<span class="text-[11px] text-slate-400">${escapeHtml(r.processedAt || '-')}</span>`;
         const nominalFmt = 'Rp ' + Number(r.nominal || 0).toLocaleString('id-ID');
         return `<tr class="hover:bg-slate-800/50 align-top">
           <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(r.createdAt || '-')}</td>
           <td class="py-3 px-4"><div class="font-bold text-white">${escapeHtml(r.namaKantor)}</div><div class="text-[11px] text-slate-400">${escapeHtml(r.notarisId)} • ${escapeHtml(r.requester)}</div></td>
           <td class="py-3 px-4"><div class="font-bold text-amber-300">${escapeHtml(r.paketLabel)} (${nominalFmt})</div><div class="text-[11px] text-slate-400">Tujuan: ${escapeHtml(r.bankTujuan || '-')}</div></td>
-          <td class="py-3 px-4">${r.buktiUrl ? `<a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Lihat Bukti Transfer</a>` : '<span class="text-slate-500">Tanpa file</span>'}${r.catatan ? `<div class="text-[11px] text-slate-300 mt-1">${escapeHtml(r.catatan)}</div>` : ''}</td>
+          <td class="py-3 px-4">${r.buktiUrl ? `<a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Lihat Bukti Transfer</a>` : '<span class="text-slate-500">Tanpa file</span>'}${r.catatan ? `<div class="text-[11px] text-slate-300 mt-1">User: ${escapeHtml(r.catatan)}</div>` : ''}${r.devNote ? `<div class="text-[11px] text-amber-300 mt-1">Dev: ${escapeHtml(r.devNote)}</div>` : ''}</td>
           <td class="py-3 px-4"><span class="px-2 py-0.5 rounded font-extrabold text-[10px] ${stCls}">${escapeHtml(r.status)}</span></td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">${aksi}</td>
         </tr>`;
       }).join('');
+    }
+
+    // Populate tenant dropdown for Kuitansi JPG generator
+    const kwtSel = document.getElementById('dev-kwt-tenant');
+    if (kwtSel) {
+      const prevVal = kwtSel.value;
+      kwtSel.innerHTML = (devTenantsCache || []).map(t => `<option value="${escapeHtml(t.notarisId)}">${escapeHtml(t.namaNotaris)} (${escapeHtml(t.notarisId)})</option>`).join('');
+      if (prevVal && (devTenantsCache || []).some(t => t.notarisId === prevVal)) kwtSel.value = prevVal;
+      onDevKwtTenantChange();
     }
 
     const ackTbody = document.getElementById('dev-ack-logs-tbody');
@@ -860,28 +949,252 @@
       });
   }
 
-  function approveMaintenanceRequestDev(reqId) {
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (typeof showAppAlert === 'function') showAppAlert('Perpanjangan Disetujui', res.message, 'success');
-        loadDeveloperDashboard();
-      })
-      .withFailureHandler(function(err) {
-        if (typeof showAppAlert === 'function') showAppAlert('Gagal ACC', err.message || 'Terjadi kesalahan.', 'error');
-      })
-      .approveMaintenanceRequestDevGAS(window.DN_SESSION.token, reqId);
+  function buildReceiptJpegDataUrl(opts) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 720;
+    const ctx = canvas.getContext('2d');
+
+    // Background white
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1200, 720);
+
+    // Top Navy Header
+    const grad = ctx.createLinearGradient(0, 0, 1200, 0);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1200, 150);
+
+    // Gold Accent Line
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(0, 150, 1200, 8);
+
+    // Header Text
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText('KUITANSI PEMBAYARAN RESMI', 56, 56);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px Arial, sans-serif';
+    ctx.fillText('DN Smart — Digital Notaris Smart', 56, 106);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '18px Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('No: ' + (opts.receiptNo || 'KWT-' + Date.now()), 1144, 62);
+    ctx.fillText('Tanggal: ' + (opts.tanggal || new Date().toLocaleDateString('id-ID')), 1144, 96);
+    ctx.textAlign = 'left';
+
+    // Body Box
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(56, 194, 1088, 390);
+
+    const rows = [
+      ['Telah Terima Dari', opts.namaKantor || '-'],
+      ['ID Kantor Notaris', opts.notarisId || '-'],
+      ['Metode Pembayaran', opts.metodeBayar || 'Transfer / QRIS'],
+      ['Untuk Pembayaran', opts.keterangan || 'Pemeliharaan Sistem DN Smart']
+    ];
+    let y = 248;
+    rows.forEach(([lbl, val]) => {
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText(lbl, 90, y);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillText(':  ' + String(val).slice(0, 62), 340, y);
+      y += 58;
+    });
+
+    // Nominal Pill
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(90, 480, 560, 74);
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(90, 480, 560, 74);
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 17px Arial, sans-serif';
+    ctx.fillText('JUMLAH PEMBAYARAN', 112, 508);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px Arial, sans-serif';
+    const nomStr = 'Rp ' + Math.round(Number(opts.nominal) || 0).toLocaleString('id-ID');
+    ctx.fillText(nomStr, 112, 542);
+
+    // LUNAS Stamp
+    ctx.save();
+    ctx.translate(960, 505);
+    ctx.rotate(-0.14);
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(-115, -42, 230, 84);
+    ctx.fillStyle = '#059669';
+    ctx.font = 'bold 42px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LUNAS', 0, 15);
+    ctx.restore();
+    ctx.textAlign = 'left';
+
+    // Footer
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 628, 1200, 92);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillText('Dokumen ini diterbitkan secara elektronik oleh sistem DN Smart.', 56, 672);
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('Developed by Ardinaka.Digital', 1144, 674);
+    ctx.textAlign = 'left';
+
+    return canvas.toDataURL('image/jpeg', 0.94);
   }
 
-  function rejectMaintenanceRequestDev(reqId) {
+  function onDevKwtTenantChange() {
+    const id = document.getElementById('dev-kwt-tenant')?.value;
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    if (t && document.getElementById('dev-kwt-email')) {
+      document.getElementById('dev-kwt-email').value = t.email || '';
+    }
+    previewDevReceiptJpg();
+  }
+
+  function previewDevReceiptJpg() {
+    const id = document.getElementById('dev-kwt-tenant')?.value || '';
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    const dataUrl = buildReceiptJpegDataUrl({
+      receiptNo: 'KWT-' + id + '-' + new Date().toISOString().slice(0,10).replace(/-/g,''),
+      namaKantor: t ? t.namaNotaris : 'Kantor Notaris',
+      notarisId: id,
+      nominal: Number(document.getElementById('dev-kwt-nominal')?.value || 0),
+      metodeBayar: document.getElementById('dev-kwt-method')?.value || 'QRIS / Transfer',
+      keterangan: document.getElementById('dev-kwt-desc')?.value || 'Pemeliharaan Sistem DN Smart',
+      tanggal: new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' })
+    });
+    const img = document.getElementById('dev-kwt-preview-img');
+    if (img) img.src = dataUrl;
+    return dataUrl;
+  }
+
+  function downloadDevReceiptJpg() {
+    const dataUrl = previewDevReceiptJpg();
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'Kuitansi_DN_Smart_' + (document.getElementById('dev-kwt-tenant')?.value || 'Kantor') + '.jpg';
+    a.click();
+  }
+
+  function sendManualReceiptDev() {
+    const id = document.getElementById('dev-kwt-tenant')?.value || '';
+    const t = devTenantsCache.find(x => x.notarisId === id);
+    const emailTujuan = document.getElementById('dev-kwt-email').value.trim();
+    const keterangan = document.getElementById('dev-kwt-desc').value.trim();
+    const nominal = Number(document.getElementById('dev-kwt-nominal').value) || 0;
+    const metodeBayar = document.getElementById('dev-kwt-method').value.trim();
+    const receiptNo = 'KWT-' + id + '-' + Date.now().toString().slice(-6);
+    const dataUrl = buildReceiptJpegDataUrl({
+      receiptNo: receiptNo,
+      namaKantor: t ? t.namaNotaris : 'Kantor Notaris',
+      notarisId: id,
+      nominal: nominal,
+      metodeBayar: metodeBayar,
+      keterangan: keterangan,
+      tanggal: new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' })
+    });
+
+    const btn = document.getElementById('dev-kwt-send-btn');
+    btn.disabled = true; btn.textContent = 'Mengirim JPG...';
     google.script.run
       .withSuccessHandler(function(res) {
-        if (typeof showToast === 'function') showToast(res.message, 'info');
-        loadDeveloperDashboard();
+        btn.disabled = false; btn.textContent = 'Kirim Kuitansi JPG ke Email';
+        if (typeof showAppAlert === 'function') showAppAlert('Kuitansi Terkirim', res.message, 'success');
       })
       .withFailureHandler(function(err) {
-        if (typeof showAppAlert === 'function') showAppAlert('Gagal Menolak', err.message || 'Terjadi kesalahan.', 'error');
+        btn.disabled = false; btn.textContent = 'Kirim Kuitansi JPG ke Email';
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Mengirim', err.message || 'Gagal kirim kuitansi.', 'error');
       })
-      .rejectMaintenanceRequestDevGAS(window.DN_SESSION.token, reqId);
+      .sendManualReceiptDevGAS(window.DN_SESSION.token, {
+        notarisId: id,
+        namaKantor: t ? t.namaNotaris : '',
+        keterangan: keterangan,
+        nominal: nominal,
+        metodeBayar: metodeBayar,
+        emailTujuan: emailTujuan,
+        receiptNo: receiptNo,
+        receiptJpegBase64: dataUrl
+      });
+  }
+
+  function openDevMaintActionModal(reqId) {
+    const r = devMaintRequests.find(x => x.reqId === reqId);
+    if (!r) return;
+    document.getElementById('dev-ma-reqid').value = r.reqId;
+    document.getElementById('dev-ma-subtitle').textContent = r.namaKantor + ' (' + r.notarisId + ') • ' + r.reqId;
+    document.getElementById('dev-ma-summary').innerHTML = `
+      <div><strong>Paket:</strong> ${escapeHtml(r.paketLabel)} (${r.months} Bulan) — <strong>Rp ${Number(r.nominal || 0).toLocaleString('id-ID')}</strong></div>
+      <div><strong>Tujuan:</strong> ${escapeHtml(r.bankTujuan || '-')}</div>
+      <div><strong>Catatan User:</strong> ${escapeHtml(r.catatan || '-')}</div>
+      ${r.buktiUrl ? `<div><a href="${escapeHtml(r.buktiUrl)}" target="_blank" class="text-blue-400 underline font-bold">Buka Bukti Transfer di Drive</a></div>` : ''}
+    `;
+    document.getElementById('dev-ma-note').value = r.devNote || '';
+    document.getElementById('dev-maint-action-modal').classList.remove('hidden');
+  }
+
+  function submitDevMaintAction(mode) {
+    const reqId = document.getElementById('dev-ma-reqid').value;
+    const devNote = document.getElementById('dev-ma-note').value.trim();
+    const r = devMaintRequests.find(x => x.reqId === reqId);
+
+    if (mode === 'PENDING_NEGO' && !devNote) {
+      if (typeof showAppAlert === 'function') showAppAlert('Catatan Wajib', 'Isi catatan alasan Pending / Negosiasi untuk dikirim ke user.', 'error');
+      return;
+    }
+
+    const modalEl = document.getElementById('dev-maint-action-modal');
+    if (mode === 'APPROVE') {
+      const jpgDataUrl = buildReceiptJpegDataUrl({
+        receiptNo: reqId,
+        namaKantor: r ? r.namaKantor : '',
+        notarisId: r ? r.notarisId : '',
+        nominal: r ? r.nominal : 0,
+        metodeBayar: r ? r.bankTujuan : 'QRIS / Transfer',
+        keterangan: 'Perpanjangan Pemeliharaan ' + (r ? r.paketLabel : '') + (devNote ? ' — ' + devNote : ''),
+        tanggal: new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' })
+      });
+      google.script.run
+        .withSuccessHandler(function(res) {
+          modalEl.classList.add('hidden');
+          if (typeof showAppAlert === 'function') showAppAlert('Perpanjangan Disetujui', res.message, 'success');
+          loadDeveloperDashboard();
+        })
+        .withFailureHandler(function(err) {
+          if (typeof showAppAlert === 'function') showAppAlert('Gagal ACC', err.message || 'Terjadi kesalahan.', 'error');
+        })
+        .approveMaintenanceRequestDevGAS(window.DN_SESSION.token, { reqId: reqId, devNote: devNote, receiptJpegBase64: jpgDataUrl });
+    } else if (mode === 'PENDING_NEGO') {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          modalEl.classList.add('hidden');
+          if (typeof showAppAlert === 'function') showAppAlert('Status Pending / Negosiasi', res.message, 'info');
+          loadDeveloperDashboard();
+        })
+        .withFailureHandler(function(err) {
+          if (typeof showAppAlert === 'function') showAppAlert('Gagal', err.message || 'Terjadi kesalahan.', 'error');
+        })
+        .pendingNegoMaintenanceRequestDevGAS(window.DN_SESSION.token, { reqId: reqId, devNote: devNote });
+    } else {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          modalEl.classList.add('hidden');
+          if (typeof showToast === 'function') showToast(res.message, 'info');
+          loadDeveloperDashboard();
+        })
+        .withFailureHandler(function(err) {
+          if (typeof showAppAlert === 'function') showAppAlert('Gagal Menolak', err.message || 'Terjadi kesalahan.', 'error');
+        })
+        .rejectMaintenanceRequestDevGAS(window.DN_SESSION.token, { reqId: reqId, devNote: devNote });
+    }
   }
 
   function logoutDeveloper() {
@@ -892,4 +1205,5 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 

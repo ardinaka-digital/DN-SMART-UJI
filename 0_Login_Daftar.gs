@@ -217,10 +217,10 @@ function ensureMaintenanceSheetsGAS(authSS) {
   let sReq = authSS.getSheetByName('Maintenance_Requests');
   if (!sReq) {
     sReq = authSS.insertSheet('Maintenance_Requests');
-    sReq.getRange(1, 1, 1, 14).setValues([[
+    sReq.getRange(1, 1, 1, 15).setValues([[
       'req_id', 'notaris_id', 'nama_kantor', 'requester', 'paket_label',
       'months', 'nominal', 'bank_tujuan', 'catatan', 'bukti_file_id',
-      'bukti_url', 'status', 'created_at', 'processed_at'
+      'bukti_url', 'status', 'created_at', 'processed_at', 'dev_note'
     ]]);
     sReq.setFrozenRows(1);
   }
@@ -234,6 +234,32 @@ function ensureMaintenanceSheetsGAS(authSS) {
     sAck.setFrozenRows(1);
   }
   return { sReq: sReq, sAck: sAck };
+}
+
+
+function getLatestMaintStatusForNotaris(notarisId) {
+  try {
+    const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+    if (!authDbId || !notarisId) return null;
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const sReq = authSS.getSheetByName('Maintenance_Requests');
+    if (!sReq) return null;
+    const rows = sReq.getDataRange().getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][1] || '') === String(notarisId)) {
+        return {
+          reqId: String(rows[i][0] || ''),
+          paketLabel: String(rows[i][4] || ''),
+          nominal: Number(rows[i][6] || 0),
+          status: String(rows[i][11] || ''),
+          createdAt: String(rows[i][12] || ''),
+          processedAt: String(rows[i][13] || ''),
+          devNote: String(rows[i][14] || '')
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
 }
 
 function calcSisaHariFromDateStr(expStr) {
@@ -296,7 +322,7 @@ function getLogoDataUrlById(fileId) {
 /**
  * Template Email HTML Profesional Nuansa Notaris & PPAT (Navy & Gold)
  */
-function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introText, detailRows, footerNote) {
+function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introText, detailRows, footerNote, attachments) {
   const cleanEmail = String(toEmail || '').trim();
   if (!cleanEmail || cleanEmail.indexOf('@') === -1) return false;
 
@@ -326,20 +352,25 @@ function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introT
           ${footerNote || 'Harap simpan informasi ini dengan aman. Jika Anda tidak merasa melakukan aktivitas ini, segera hubungi Administrator / Developer DN Smart.'}
         </div>
       </div>
-      <div style="background:#0f172a;padding:16px 28px;text-align:center;color:#94a3b8;font-size:11px;">
+      <div style="background:#0f172a;padding:18px 28px;text-align:center;color:#94a3b8;font-size:11px;line-height:1.6;">
         Email resmi otomatis dari <strong style="color:#fcd34d;">DN Smart — Digital Notaris Smart</strong>.<br/>
-        Dikirim pada ${Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm')} WIB
+        Dikirim pada ${Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy, HH:mm')} WIB<br/>
+        <span style="color:#cbd5e1;font-weight:700;">Developed by Ardinaka.Digital</span>
       </div>
     </div>
   </div>`;
 
   try {
-    MailApp.sendEmail({
+    const mailOpts = {
       to: cleanEmail,
       subject: subject,
       htmlBody: htmlBody,
       name: 'DN Smart — Digital Notaris'
-    });
+    };
+    if (attachments && attachments.length) {
+      mailOpts.attachments = attachments;
+    }
+    MailApp.sendEmail(mailOpts);
     return true;
   } catch (e) {
     Logger.log('Gagal kirim email ke ' + cleanEmail + ': ' + e.message);
@@ -611,7 +642,7 @@ function loginUser(payload) {
       };
 
       CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS() };
+      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.notarisId) };
     }
   }
 
@@ -684,7 +715,7 @@ function loginUser(payload) {
             permissions: permissions
           };
           CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS() };
+          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.notarisId) };
         }
       }
     }
@@ -810,7 +841,8 @@ function resumeSessionGAS(token) {
     success: true,
     session: sessionObj,
     logoDataUrl: logoDataUrl,
-    maintenanceConfig: sessionObj.role === 'Developer' ? null : getMaintenancePublicConfigGAS()
+    maintenanceConfig: sessionObj.role === 'Developer' ? null : getMaintenancePublicConfigGAS(),
+    latestMaintStatus: sessionObj.role === 'Developer' ? null : getLatestMaintStatusForNotaris(sessionObj.notarisId)
   };
 }
 
@@ -850,8 +882,8 @@ function logNotificationAckGAS(token, notifType, detail) {
  */
 function submitMaintenanceRenewalGAS(token, payload) {
   const session = getSessionFromToken(token);
-  if (!session || !session.isOwner) {
-    throw new Error('Konfirmasi perpanjangan pemeliharaan hanya dapat dikirim oleh Owner Notaris.');
+  if (!session) {
+    throw new Error('Sesi tidak valid. Silakan login kembali.');
   }
   const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
   if (!authDbId) throw new Error('Database Auth belum siap.');
@@ -893,8 +925,9 @@ function submitMaintenanceRenewalGAS(token, payload) {
       catatan,
       buktiFileId,
       buktiUrl,
-      'MENUNGGU_KONFIRMASI',
+      'PENDING',
       nowStr,
+      '',
       ''
     ]);
 

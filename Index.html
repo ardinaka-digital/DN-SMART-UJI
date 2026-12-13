@@ -438,21 +438,45 @@
   </div>
 
 
-  <!-- WATERMARK MASA PEMELIHARAAN JATUH TEMPO (SAMAR FULLSCREEN) -->
-  <div id="expired-watermark-overlay" class="hidden fixed inset-0 z-[45] pointer-events-none select-none overflow-hidden"
-    style="background-image: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='220'><text x='20' y='120' fill='rgba(225,29,72,0.16)' font-family='Plus Jakarta Sans,Arial,sans-serif' font-size='15' font-weight='800' transform='rotate(-22 210 110)'>MASA PEMELIHARAAN JATUH TEMPO • HUBUNGI DEVELOPER</text></svg>&quot;); background-repeat: repeat;">
+  <!-- WATERMARK MASA PEMELIHARAAN JATUH TEMPO (TENGAH BESAR + SAMAR FULLSCREEN) -->
+  <div id="expired-watermark-overlay" class="hidden fixed inset-0 z-[45] pointer-events-none select-none overflow-hidden flex items-center justify-center"
+    style="background-image: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='220'><text x='20' y='120' fill='rgba(225,29,72,0.13)' font-family='Plus Jakarta Sans,Arial,sans-serif' font-size='15' font-weight='800' transform='rotate(-22 210 110)'>MASA PEMELIHARAAN JATUH TEMPO • HUBUNGI DEVELOPER</text></svg>&quot;); background-repeat: repeat;">
+    <div class="text-center px-6 py-4 -rotate-12 opacity-20">
+      <div class="text-3xl sm:text-5xl lg:text-6xl font-black tracking-widest text-rose-600 uppercase">MASA PEMELIHARAAN HABIS</div>
+      <div class="text-base sm:text-xl font-extrabold tracking-wider text-rose-700 mt-1 uppercase">Harap Hubungi Developer • Perpanjangan Diperlukan</div>
+    </div>
   </div>
 
-  <!-- BANNER AKSI MASA PEMELIHARAAN JATUH TEMPO -->
+  <!-- BANNER AKSI MASA PEMELIHARAAN JATUH TEMPO (1-3 HARI TELAT) -->
   <div id="expired-action-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[48] max-w-2xl w-[calc(100%-1.5rem)] bg-rose-600 text-white rounded-2xl shadow-2xl border border-rose-400/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-start gap-2.5 text-xs">
       <span class="px-2 py-0.5 rounded-md bg-white text-rose-700 font-extrabold uppercase shrink-0">Jatuh Tempo</span>
       <p id="expired-action-msg" class="font-semibold leading-relaxed"></p>
     </div>
     <button type="button" id="expired-action-btn" onclick="openMaintenanceRenewalModal()"
-      class="hidden shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition">
-      Perpanjang Pemeliharaan
+      class="shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition">
+      Info &amp; Perpanjang Pemeliharaan
     </button>
+  </div>
+
+  <!-- OVERLAY BLOKIR PENUH (> 3 HARI TELAT: HANYA BISA LIHAT INFO PERPANJANGAN & LOGOUT) -->
+  <div id="expired-hardlock-overlay" class="hidden fixed inset-0 z-[75] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border-2 border-rose-600 rounded-2xl max-w-lg w-full p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-600/15 border border-rose-500/40 text-rose-600 flex items-center justify-center text-3xl font-black">!</div>
+      <h3 class="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 uppercase tracking-wide">Masa Pemeliharaan Telah Jatuh Tempo</h3>
+      <p id="expired-hardlock-msg" class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+        <button type="button" onclick="openMaintenanceRenewalModal()"
+          class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-lg transition">
+          Lihat Info &amp; Perpanjang Pemeliharaan
+        </button>
+        <button type="button" onclick="logoutApp(false)"
+          class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-lg transition">
+          Keluar (Logout)
+        </button>
+      </div>
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-400">Developed by Ardinaka.Digital</div>
+    </div>
   </div>
 
   <!-- STACK NOTIFIKASI HALUS (MENDEKATI JATUH TEMPO & KUOTA CLOUD) -->
@@ -1326,28 +1350,39 @@
       const ban = document.getElementById('expired-action-banner');
       const banMsg = document.getElementById('expired-action-msg');
       const banBtn = document.getElementById('expired-action-btn');
+      const hardLock = document.getElementById('expired-hardlock-overlay');
+      const hardMsg = document.getElementById('expired-hardlock-msg');
       const stack = document.getElementById('soft-warning-stack');
 
       if (!s || s.role === 'Developer') {
         wm?.classList.add('hidden');
         ban?.classList.add('hidden');
+        hardLock?.classList.add('hidden');
         if (stack) stack.innerHTML = '';
         return;
       }
 
       if (s.isExpired) {
+        const overdueDays = Math.abs(Number(s.sisaHari || 0));
         wm?.classList.remove('hidden');
-        ban?.classList.remove('hidden');
-        if (s.isOwner) {
-          if (banMsg) banMsg.textContent = 'Masa pemeliharaan Anda sudah jatuh tempo (' + (s.expiredAt || '-') + '). Harap segera hubungi Developer untuk melakukan perpanjangan pemeliharaan.';
-          banBtn?.classList.remove('hidden');
+        if (overdueDays > 3) {
+          ban?.classList.add('hidden');
+          hardLock?.classList.remove('hidden');
+          if (hardMsg) {
+            hardMsg.textContent = 'Masa pemeliharaan kantor telah lewat ' + overdueDays + ' hari (jatuh tempo ' + (s.expiredAt || '-') + '). Akses workspace sementara dikunci. Silakan lihat informasi perpanjangan pemeliharaan atau keluar dari akun.';
+          }
         } else {
-          if (banMsg) banMsg.textContent = 'Masa pemeliharaan kantor telah jatuh tempo (' + (s.expiredAt || '-') + '). Harap informasikan Owner atau hubungi Developer untuk perpanjangan.';
-          banBtn?.classList.add('hidden');
+          hardLock?.classList.add('hidden');
+          ban?.classList.remove('hidden');
+          banBtn?.classList.remove('hidden');
+          if (banMsg) {
+            banMsg.textContent = 'Masa pemeliharaan kantor sudah jatuh tempo (' + (s.expiredAt || '-') + ', lewat ' + overdueDays + ' hari). Harap segera hubungi Developer untuk melakukan perpanjangan pemeliharaan.';
+          }
         }
       } else {
         wm?.classList.add('hidden');
         ban?.classList.add('hidden');
+        hardLock?.classList.add('hidden');
       }
 
       if (!stack) return;
@@ -1355,6 +1390,36 @@
 
       const warnDays = Number(cfg.warnDaysBefore !== undefined ? cfg.warnDaysBefore : 10);
       const warnInterval = Number(cfg.warnIntervalDays !== undefined ? cfg.warnIntervalDays : 1);
+
+      // 1. Notifikasi Status Pengajuan Perpanjangan (Pending / Negosiasi / Ditolak / Disetujui)
+      const stReq = window.DN_LATEST_MAINT_STATUS;
+      if (stReq && (stReq.status === 'PENDING_NEGO' || stReq.status === 'REJECTED' || stReq.status === 'DITOLAK' || stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI')) {
+        const reqKey = 'STATUS_REQ_' + stReq.reqId + '_' + stReq.status;
+        if (shouldShowSoftNotif(reqKey, warnInterval)) {
+          const isNego = stReq.status === 'PENDING_NEGO';
+          const isRej = (stReq.status === 'REJECTED' || stReq.status === 'DITOLAK');
+          const borderCls = isRej ? 'border-rose-400' : (isNego ? 'border-sky-400' : 'border-emerald-400');
+          const titleTxt = isRej
+            ? 'Pengajuan Perpanjangan Ditolak'
+            : (isNego ? 'Perpanjangan Pending / Negosiasi' : 'Perpanjangan Pemeliharaan Disetujui');
+          const detail = stReq.reqId + ' (' + stReq.status + '): ' + (stReq.devNote || '-');
+          const el = document.createElement('div');
+          el.id = 'soft-notif-card-' + reqKey;
+          el.className = 'bg-white dark:bg-slate-900 border-2 ' + borderCls + ' rounded-2xl p-3.5 shadow-2xl text-xs text-slate-800 dark:text-slate-100';
+          el.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(titleTxt)}</div>
+                <p class="leading-relaxed">Paket: <strong>${escapeHtml(stReq.paketLabel || '-')}</strong>${stReq.devNote ? '<br/>Catatan Developer: <strong>' + escapeHtml(stReq.devNote) + '</strong>' : ''}</p>
+              </div>
+              <button type="button" onclick="dismissSoftNotification('${escapeHtml(reqKey)}', '${escapeHtml(detail)}')" title="Tutup &amp; catat telah dibaca"
+                class="p-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-300 font-extrabold leading-none px-2">&times;</button>
+            </div>`;
+          stack.appendChild(el);
+        }
+      }
+
+      // 2. Notifikasi Mendekati Jatuh Tempo (Masuk ke semua akun; silang per user)
       if (!s.isExpired && s.sisaHari !== undefined && s.sisaHari !== null && s.sisaHari >= 0 && s.sisaHari <= warnDays) {
         if (shouldShowSoftNotif('EXPIRY', warnInterval)) {
           const detail = 'Masa aktif tersisa ' + s.sisaHari + ' hari (s/d ' + (s.expiredAt || '-') + ')';
@@ -1366,7 +1431,7 @@
               <div class="space-y-1">
                 <div class="font-extrabold text-amber-800 dark:text-amber-300">Pemberitahuan Masa Pemeliharaan</div>
                 <p class="leading-relaxed">Masa aktif sistem kantor akan berakhir dalam <strong>${s.sisaHari} hari</strong> (${escapeHtml(s.expiredAt || '-')}). Mohon lakukan perpanjangan sebelum jatuh tempo agar layanan tetap lancar.</p>
-                ${s.isOwner ? '<button type="button" onclick="openMaintenanceRenewalModal()" class="mt-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px]">Lihat Info Perpanjangan</button>' : ''}
+                <button type="button" onclick="openMaintenanceRenewalModal()" class="mt-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px]">Lihat Info Perpanjangan</button>
               </div>
               <button type="button" onclick="dismissSoftNotification('EXPIRY', '${escapeHtml(detail)}')" title="Tutup &amp; catat telah dibaca"
                 class="p-1 rounded-lg bg-amber-200/70 dark:bg-slate-800 hover:bg-amber-300 text-slate-700 dark:text-slate-300 font-extrabold leading-none px-2">&times;</button>
@@ -1375,6 +1440,7 @@
         }
       }
 
+      // 3. Notifikasi Kuota Cloud / Drive (Masuk ke semua akun; silang per user)
       const st = window.DN_STORAGE_INFO;
       if (st && Number(st.quotaLimitMb || 0) > 0) {
         const usedPct = Math.min(100, Math.max(0, Number(st.usagePct || 0)));
@@ -1541,6 +1607,8 @@
       window.DN_MAINT_CFG = {};
       document.getElementById('expired-watermark-overlay')?.classList.add('hidden');
       document.getElementById('expired-action-banner')?.classList.add('hidden');
+      document.getElementById('expired-hardlock-overlay')?.classList.add('hidden');
+      window.DN_LATEST_MAINT_STATUS = null;
       const sws = document.getElementById('soft-warning-stack');
       if (sws) sws.innerHTML = '';
       document.getElementById('app-shell')?.classList.add('hidden');
@@ -1594,6 +1662,7 @@
                 window.DN_SESSION = res.session;
                 window.DN_LOGO_DATA_URL = res.logoDataUrl || '';
                 window.DN_MAINT_CFG = res.maintenanceConfig || {};
+                window.DN_LATEST_MAINT_STATUS = res.latestMaintStatus || null;
                 document.getElementById('session-resume-overlay')?.classList.add('hidden');
                 document.getElementById('login-screen')?.classList.add('hidden');
 
