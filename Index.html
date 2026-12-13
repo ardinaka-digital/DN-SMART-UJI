@@ -2205,6 +2205,8 @@
       const sws = document.getElementById('soft-warning-stack');
       if (sws) sws.innerHTML = '';
       document.getElementById('app-shell')?.classList.add('hidden');
+      const pwdEl = document.getElementById('login-password');
+      if (pwdEl) pwdEl.value = '';
       document.getElementById('developer-screen')?.classList.add('hidden');
       document.getElementById('login-screen')?.classList.remove('hidden');
       if (isTimeout) {

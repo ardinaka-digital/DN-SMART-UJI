@@ -1548,11 +1548,15 @@
   function logoutDeveloper() {
     const tok = window.DN_SESSION ? window.DN_SESSION.token : '';
     if (tok) google.script.run.logoutToken(tok);
+    if (typeof clearClientSession === 'function') clearClientSession();
     window.DN_SESSION = null;
+    const pwdEl = document.getElementById('login-password');
+    if (pwdEl) pwdEl.value = '';
     document.getElementById('developer-screen').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 
 
