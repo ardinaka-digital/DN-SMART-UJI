@@ -151,15 +151,19 @@
       </div>
 
       <div id="m2-tab-panel-scopes" class="hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-slate-500">Ubah status pekerjaan, catat kendala, dan tandai pembayaran lunas.</div>
-          <div class="flex gap-2">
-            <input type="text" id="m2-new-scope-name" placeholder="Tambah pekerjaan baru..." class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" />
-            <input type="number" id="m2-new-scope-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" />
-            <button type="button" onclick="addScopeInM2Modal()" class="px-3 py-1.5 bg-blue-700 text-white text-xs font-bold rounded-lg">+ Tambah</button>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs">
+          <div class="lg:col-span-5 flex gap-1.5">
+            <input type="text" id="m2-new-cat-name" placeholder="Buat kategori baru (mis: Agunan 1 - HT)..." class="flex-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
+            <button type="button" onclick="addCategoryM2()" class="px-3 py-1.5 bg-slate-800 text-white font-bold rounded-lg shrink-0">+ Kategori</button>
+          </div>
+          <div class="lg:col-span-7 flex flex-wrap sm:flex-nowrap gap-1.5">
+            <select id="m2-new-scope-cat" class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-bold outline-none"></select>
+            <input type="text" id="m2-new-scope-name" placeholder="Tambah rincian pekerjaan..." class="flex-1 min-w-[140px] px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
+            <input type="number" id="m2-new-scope-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
+            <button type="button" onclick="addScopeInM2Modal()" class="px-3 py-1.5 bg-blue-700 text-white font-bold rounded-lg shrink-0">+ Rincian</button>
           </div>
         </div>
-        <div id="m2-scopes-editor-list" class="space-y-2.5"></div>
+        <div id="m2-scopes-editor-list" class="space-y-3"></div>
       </div>
 
       <div id="m2-tab-panel-docs" class="hidden space-y-4">
@@ -239,7 +243,7 @@
     if (!sel) return;
     const current = sel.value;
     const set = new Set();
-    (window.DN_ORDERS || []).forEach(o => { if (o.kategoriNama) set.add(o.kategoriNama); });
+    (typeof getKpiFilteredOrders === 'function' ? getKpiFilteredOrders() : (window.DN_ORDERS || [])).forEach(o => { if (o.kategoriNama) set.add(o.kategoriNama); });
     sel.innerHTML = '<option value="ALL">Semua Bank / Mitra</option>' +
       Array.from(set).sort().map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
     if (Array.from(set).includes(current)) sel.value = current;
@@ -350,6 +354,7 @@
     const src = (window.DN_ORDERS || []).find(x => x.id === orderId);
     if (!src) return;
     m2ActiveOrder = JSON.parse(JSON.stringify(src));
+    m2ExtraCategories = [];
     m2LogsLoadedFor = null;
     markM2Dirty(false);
 
@@ -403,46 +408,155 @@
     if (tab === 'logs' && m2ActiveOrder && m2LogsLoadedFor !== m2ActiveOrder.id) fetchM2LogsLazy(false);
   }
 
+  let m2ExtraCategories = [];
+
+  function getM2CategoriesList() {
+    const cats = m2ExtraCategories.slice();
+    (m2ActiveOrder?.scopes || []).forEach(s => {
+      const c = (s.category || 'Umum').trim() || 'Umum';
+      if (!cats.includes(c)) cats.push(c);
+    });
+    if (!cats.length) cats.push('Umum');
+    return cats;
+  }
+
+  function addCategoryM2() {
+    const inp = document.getElementById('m2-new-cat-name');
+    const name = (inp?.value || '').trim();
+    if (!name) return;
+    if (!m2ExtraCategories.includes(name)) m2ExtraCategories.push(name);
+    inp.value = '';
+    renderM2ScopesEditor();
+    const sel = document.getElementById('m2-new-scope-cat');
+    if (sel) sel.value = name;
+  }
+
+  function renameCategoryM2(oldName) {
+    const newName = prompt('Ubah nama kategori "' + oldName + '" menjadi:', oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+    const clean = newName.trim();
+    m2ExtraCategories = m2ExtraCategories.map(c => c === oldName ? clean : c);
+    (m2ActiveOrder.scopes || []).forEach(s => { if ((s.category || 'Umum') === oldName) s.category = clean; });
+    markM2Dirty();
+    renderM2ScopesEditor();
+  }
+
+  function deleteCategoryM2(catName) {
+    m2ExtraCategories = m2ExtraCategories.filter(c => c !== catName);
+    m2ActiveOrder.scopes = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') !== catName);
+    markM2Dirty();
+    renderM2ScopesEditor();
+  }
+
   function renderM2ScopesEditor() {
     const box = document.getElementById('m2-scopes-editor-list');
     const scopes = m2ActiveOrder.scopes || [];
-    if (!scopes.length) { box.innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Belum ada item pekerjaan.</div>'; return; }
-    box.innerHTML = scopes.map((s, idx) => `
-      <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-extrabold text-sm">${escapeHtml(s.name)} <span class="text-[10px] font-semibold text-slate-400">(${escapeHtml(s.category || 'Umum')})</span></div>
-          <div class="flex items-center gap-2">
-            <select onchange="updateM2ScopeField(${idx}, 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold">
-              <option value="belum" ${s.status === 'belum' ? 'selected' : ''}>Belum Mulai</option>
-              <option value="proses" ${s.status === 'proses' ? 'selected' : ''}>Sedang Proses</option>
-              <option value="kendala" ${s.status === 'kendala' ? 'selected' : ''}>Ada Kendala</option>
-              <option value="selesai" ${s.status === 'selesai' ? 'selected' : ''}>Selesai</option>
-            </select>
-            <input type="number" value="${Number(s.cost) || 0}" onchange="updateM2ScopeField(${idx}, 'cost', Number(this.value)||0)" class="w-28 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold text-right" />
-            <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer ${s.isPaid ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-white dark:bg-slate-900 border-slate-300'} font-bold">
-              <input type="checkbox" ${s.isPaid ? 'checked' : ''} onchange="toggleM2ScopePaid(${idx}, this.checked)" />
-              <span>${s.isPaid ? 'Lunas' : 'Belum'}</span>
-            </label>
+    const cats = getM2CategoriesList();
+
+    const sel = document.getElementById('m2-new-scope-cat');
+    if (sel) {
+      const prev = sel.value;
+      sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (cats.includes(prev)) sel.value = prev;
+    }
+
+    if (!scopes.length && !m2ExtraCategories.length) {
+      box.innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Belum ada item pekerjaan.</div>';
+      return;
+    }
+
+    box.innerHTML = cats.map((cat, catIdx) => {
+      const items = scopes.map((s, idx) => ({ s: s, idx: idx })).filter(x => ((x.s.category || 'Umum').trim() || 'Umum') === cat);
+      const subTotal = items.reduce((a, x) => a + (Number(x.s.cost) || 0), 0);
+      return `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[10px] font-extrabold">${catIdx + 1}</span>
+              <span class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(cat)}</span>
+              <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">(${formatRupiah(subTotal)})</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="renameCategoryM2('${escapeHtml(cat)}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Ubah Nama</button>
+              <button type="button" onclick="deleteCategoryM2('${escapeHtml(cat)}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-bold">Hapus</button>
+            </div>
+          </div>
+          <div class="p-3 space-y-2">
+            ${items.length ? items.map(it => {
+              const s = it.s;
+              const idx = it.idx;
+              const paidDateVal = (s.paidAt && /^\d{4}-\d{2}-\d{2}$/.test(String(s.paidAt).slice(0, 10))) ? String(s.paidAt).slice(0, 10) : '';
+              return `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>${escapeHtml(s.name)}</span>
+                      <button type="button" onclick="m2ActiveOrder.scopes.splice(${idx},1); markM2Dirty(); renderM2ScopesEditor();" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select onchange="updateM2ScopeField(${idx}, 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold">
+                        <option value="belum" ${s.status === 'belum' ? 'selected' : ''}>Belum Mulai</option>
+                        <option value="proses" ${s.status === 'proses' ? 'selected' : ''}>Sedang Proses</option>
+                        <option value="kendala" ${s.status === 'kendala' ? 'selected' : ''}>Ada Kendala</option>
+                        <option value="selesai" ${s.status === 'selesai' ? 'selected' : ''}>Selesai</option>
+                      </select>
+                      <div class="flex items-center gap-1">
+                        <span class="text-[10px] font-bold text-slate-500">${formatRupiah(s.cost)}</span>
+                        <input type="number" value="${Number(s.cost) || 0}" onchange="updateM2ScopeField(${idx}, 'cost', Number(this.value)||0); renderM2ScopesEditor();" class="w-28 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold text-right" />
+                      </div>
+                      <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer ${s.isPaid ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600'} font-bold">
+                        <input type="checkbox" ${s.isPaid ? 'checked' : ''} onchange="toggleM2ScopePaid(${idx}, this.checked)" />
+                        <span>${s.isPaid ? 'Sudah Dibayar' : 'Belum Bayar'}</span>
+                      </label>
+                      ${s.isPaid ? `
+                        <input type="date" value="${escapeHtml(paidDateVal)}" onchange="updateM2ScopeField(${idx}, 'paidAt', this.value)" title="Tanggal Pembayaran"
+                          class="px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 font-bold outline-none" />
+                      ` : ''}
+                    </div>
+                  </div>
+                  ${s.status === 'proses' || s.status === 'kendala' ? `
+                    <input type="text" value="${escapeHtml(s.status === 'kendala' ? (s.issueNote || '') : (s.processNote || ''))}"
+                      oninput="updateM2ScopeNote(${idx}, this.value)" placeholder="${s.status === 'kendala' ? 'Catat kendala secara rinci...' : 'Catat progres terkini...'}"
+                      class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-xs outline-none" />
+                  ` : ''}
+                </div>
+              `;
+            }).join('') : '<div class="text-[11px] text-slate-400 italic py-1">Belum ada rincian di kategori ini.</div>'}
           </div>
         </div>
-        ${s.status === 'proses' || s.status === 'kendala' ? `
-          <input type="text" value="${escapeHtml(s.status === 'kendala' ? (s.issueNote || '') : (s.processNote || ''))}"
-            oninput="updateM2ScopeNote(${idx}, this.value)" placeholder="${s.status === 'kendala' ? 'Catat kendala...' : 'Catat progres...'}"
-            class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs outline-none" />
-        ` : ''}
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   function updateM2ScopeField(idx, field, val) { m2ActiveOrder.scopes[idx][field] = val; markM2Dirty(); if (field === 'status') renderM2ScopesEditor(); }
   function updateM2ScopeNote(idx, val) { const s = m2ActiveOrder.scopes[idx]; if (s.status === 'kendala') s.issueNote = val; else s.processNote = val; markM2Dirty(); }
-  function toggleM2ScopePaid(idx, checked) { m2ActiveOrder.scopes[idx].isPaid = checked; m2ActiveOrder.scopes[idx].paidAt = checked ? new Date().toISOString().slice(0, 10) : ''; markM2Dirty(); renderM2ScopesEditor(); }
+  function toggleM2ScopePaid(idx, checked) {
+    m2ActiveOrder.scopes[idx].isPaid = checked;
+    if (checked && !m2ActiveOrder.scopes[idx].paidAt) {
+      m2ActiveOrder.scopes[idx].paidAt = new Date().toISOString().slice(0, 10);
+    } else if (!checked) {
+      m2ActiveOrder.scopes[idx].paidAt = '';
+    }
+    markM2Dirty();
+    renderM2ScopesEditor();
+  }
 
   function addScopeInM2Modal() {
+    const catEl = document.getElementById('m2-new-scope-cat');
     const nameEl = document.getElementById('m2-new-scope-name');
     const costEl = document.getElementById('m2-new-scope-cost');
     if (!nameEl.value.trim()) return;
-    m2ActiveOrder.scopes.push({ id: 'SC-' + Date.now(), category: 'Tambahan', name: nameEl.value.trim(), cost: Number(costEl.value) || 0, status: 'belum', isPaid: false, paidAt: '', processNote: '', issueNote: '' });
+    m2ActiveOrder.scopes.push({
+      id: 'SC-' + Date.now(),
+      category: (catEl && catEl.value) ? catEl.value : 'Umum',
+      name: nameEl.value.trim(),
+      cost: Number(costEl.value) || 0,
+      status: 'belum',
+      isPaid: false,
+      paidAt: '',
+      processNote: '',
+      issueNote: ''
+    });
     nameEl.value = ''; costEl.value = ''; markM2Dirty(); renderM2ScopesEditor();
   }
 
@@ -575,56 +689,148 @@
   }
 
   // LAPORAN PDF MENU 2 BERLOGO KANTOR NOTARIS/PPAT
+  let m2InvoiceFilterMode = 'all';
+
+  function renderM2InvoiceContent(o, filterMode) {
+    m2InvoiceFilterMode = filterMode || 'all';
+    const sheet = document.getElementById('printable-quotation-sheet');
+    const allScopes = o.scopes || [];
+    const totalAll = allScopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    const totalPaid = allScopes.filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+    const totalRemain = Math.max(0, totalAll - totalPaid);
+
+    const visibleScopes = filterMode === 'unpaid_only' ? allScopes.filter(s => !s.isPaid) : allScopes;
+    const grouped = {};
+    visibleScopes.forEach(s => {
+      const cat = (s.category || 'Umum').trim() || 'Umum';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(s);
+    });
+
+    let rowsHtml = '';
+    const bodyRowsPdf = [];
+    Object.keys(grouped).forEach(cat => {
+      const catSub = grouped[cat].reduce((a, x) => a + (Number(x.cost) || 0), 0);
+      rowsHtml += `<tr class="bg-blue-50/90 font-extrabold text-blue-900"><td colspan="2" class="p-2 border">${escapeHtml(cat)}</td><td class="p-2 border text-right">${formatRupiah(catSub)}</td></tr>`;
+      bodyRowsPdf.push([
+        { content: cat.toUpperCase(), colSpan: 2, styles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold' } },
+        { content: formatRupiah(catSub), styles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold', halign: 'right' } }
+      ]);
+
+      grouped[cat].forEach((s, idx) => {
+        const isStrike = filterMode === 'strike_paid' && s.isPaid;
+        const paidTxt = s.isPaid ? ('LUNAS' + (s.paidAt ? ' (' + s.paidAt + ')' : '')) : 'BELUM DIBAYAR';
+        const tdCls = isStrike ? 'line-through text-slate-400' : '';
+        rowsHtml += `
+          <tr>
+            <td class="p-2 pl-5 border ${tdCls}">${idx + 1}. ${escapeHtml(s.name)}</td>
+            <td class="p-2 border text-center font-bold ${s.isPaid ? 'text-emerald-700' : 'text-amber-700'} ${isStrike ? 'line-through opacity-60' : ''}">${escapeHtml(paidTxt)}</td>
+            <td class="p-2 border text-right font-semibold ${tdCls}">${formatRupiah(s.cost)}</td>
+          </tr>
+        `;
+        bodyRowsPdf.push([
+          { content: '   ' + (idx + 1) + '. ' + s.name, styles: isStrike ? { textColor: [148, 163, 184] } : {} },
+          { content: paidTxt, styles: { halign: 'center', textColor: s.isPaid ? [4, 120, 87] : [180, 83, 9] } },
+          { content: formatRupiah(s.cost), styles: { halign: 'right', textColor: isStrike ? [148, 163, 184] : [15, 23, 42] } }
+        ]);
+      });
+    });
+
+    const modeBadge = filterMode === 'strike_paid'
+      ? 'Mode: Coret Item Sudah Dibayar'
+      : filterMode === 'unpaid_only'
+        ? 'Mode: Hanya Sisa Belum Dibayar'
+        : 'Mode: Tampilkan Semua Rincian';
+
+    sheet.innerHTML = `
+      ${getNotarisPdfHeaderHtml('INVOICE / TAGIHAN BIAYA NOTARIS — ' + o.id)}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs mb-3">
+        <div><strong>Konsumen / Debitur:</strong> ${escapeHtml(o.konsumen)}</div>
+        <div><strong>Mitra (${escapeHtml(o.kategoriTipe || 'Mitra')}):</strong> ${escapeHtml(o.kategoriNama || '-')}</div>
+        <div><strong>Akta &amp; SHGB:</strong> ${escapeHtml(o.jenisAkta || '-')} • ${escapeHtml(o.noShgb || '-')}</div>
+        <div><strong>Tgl Akad / Pengaturan:</strong> ${escapeHtml(o.tglAkad || '-')} • <span class="text-blue-700 font-bold">${escapeHtml(modeBadge)}</span></div>
+      </div>
+      <table class="w-full text-xs border-collapse border border-slate-300">
+        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5 border text-left">Kategori &amp; Rincian Pekerjaan</th><th class="p-2.5 border text-center">Status &amp; Tgl Bayar</th><th class="p-2.5 border text-right">Biaya</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="3" class="p-4 text-center text-slate-400 italic">Tidak ada item tagihan yang belum dibayar.</td></tr>'}</tbody>
+        <tfoot>
+          <tr class="font-bold bg-slate-50"><td colspan="2" class="p-2 border text-right">TOTAL BIAYA KESELURUHAN</td><td class="p-2 border text-right">${formatRupiah(totalAll)}</td></tr>
+          <tr class="font-bold text-emerald-700 bg-emerald-50/60"><td colspan="2" class="p-2 border text-right">SUDAH DIBAYAR</td><td class="p-2 border text-right">${formatRupiah(totalPaid)}</td></tr>
+          <tr class="bg-slate-900 text-amber-300 font-extrabold"><td colspan="2" class="p-2.5 border text-right">SISA TAGIHAN YANG HARUS DIBAYAR</td><td class="p-2.5 border text-right">${formatRupiah(totalRemain)}</td></tr>
+        </tfoot>
+      </table>
+    `;
+
+    window.DN_ACTIVE_PDF_FN = function() {
+      const { jsPDF } = window.jspdf;
+      const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
+      const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
+      const startY = drawNotarisPdfHeader(doc, 'INVOICE / TAGIHAN BIAYA NOTARIS (' + o.id + ')');
+      doc.setFontSize(9.5);
+      doc.setFont(undefined, 'bold');
+      doc.text('Konsumen: ' + (o.konsumen || '-') + ' | Mitra: ' + (o.kategoriNama || '-'), 14, startY);
+      doc.setFont(undefined, 'normal');
+      doc.text('Akta: ' + (o.jenisAkta || '-') + ' | ' + modeBadge, 14, startY + 5);
+      doc.autoTable({
+        startY: startY + 9,
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+        footStyles: { fillColor: [15, 23, 42], textColor: [252, 211, 77], fontStyle: 'bold' },
+        columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
+        head: [['Kategori & Rincian Pekerjaan', 'Status & Tgl Bayar', 'Biaya']],
+        body: bodyRowsPdf,
+        foot: [
+          ['', 'TOTAL BIAYA', formatRupiah(totalAll)],
+          ['', 'SUDAH DIBAYAR', formatRupiah(totalPaid)],
+          ['', 'SISA TAGIHAN', formatRupiah(totalRemain)]
+        ],
+        didDrawCell: function(data) {
+          if (filterMode === 'strike_paid' && data.section === 'body' && data.row.raw && Array.isArray(data.row.raw)) {
+            const stText = String((data.row.raw[1] && data.row.raw[1].content) || '');
+            if (stText.indexOf('LUNAS') === 0) {
+              const y = data.cell.y + data.cell.height / 2;
+              doc.setDrawColor(148, 163, 184);
+              doc.setLineWidth(0.35);
+              doc.line(data.cell.x + 2, y, data.cell.x + data.cell.width - 2, y);
+            }
+          }
+        }
+      });
+      doc.save('Tagihan_' + o.id + '_' + (o.konsumen || 'Order').replace(/\s+/g, '_') + '.pdf');
+    };
+  }
+
   function openMenu2PdfModal(mode, targetOrderId) {
     if (!hasPermAction('canPrintPdf')) return showToast('Akun Anda tidak memiliki izin cetak PDF.', 'error');
     const sheet = document.getElementById('printable-quotation-sheet');
-    document.getElementById('pdf-modal-toolbar').classList.add('hidden');
+    const toolbar = document.getElementById('pdf-modal-toolbar');
 
     if (mode === 'tagihan') {
       const o = (window.DN_ORDERS || []).find(x => x.id === targetOrderId);
       if (!o) return;
-      const total = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
-      const paid = (o.scopes || []).filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
       document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — Tagihan / Invoice (' + o.id + ')';
-      sheet.innerHTML = `
-        ${getNotarisPdfHeaderHtml('INVOICE / TAGIHAN BIAYA NOTARIS — ' + o.id)}
-        <div class="text-xs space-y-1">
-          <div><strong>Konsumen:</strong> ${escapeHtml(o.konsumen)}</div>
-          <div><strong>Mitra:</strong> ${escapeHtml(o.kategoriNama || '-')} • <strong>Akta:</strong> ${escapeHtml(o.jenisAkta)}</div>
-        </div>
-        <table class="w-full text-xs border-collapse border border-slate-300">
-          <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Pekerjaan</th><th class="p-2 border text-center">Status Bayar</th><th class="p-2 border text-right">Biaya</th></tr></thead>
-          <tbody>${(o.scopes || []).map(s => `<tr><td class="p-2 border">${escapeHtml(s.name)}</td><td class="p-2 border text-center">${s.isPaid ? 'LUNAS' : 'BELUM'}</td><td class="p-2 border text-right">${formatRupiah(s.cost)}</td></tr>`).join('')}</tbody>
-          <tfoot>
-            <tr class="font-bold"><td colspan="2" class="p-2 border text-right">TOTAL BIAYA</td><td class="p-2 border text-right">${formatRupiah(total)}</td></tr>
-            <tr class="font-bold text-emerald-700"><td colspan="2" class="p-2 border text-right">SUDAH DIBAYAR</td><td class="p-2 border text-right">${formatRupiah(paid)}</td></tr>
-            <tr class="bg-slate-900 text-white font-extrabold"><td colspan="2" class="p-2 border text-right">SISA TAGIHAN</td><td class="p-2 border text-right">${formatRupiah(Math.max(0, total - paid))}</td></tr>
-          </tfoot>
-        </table>
+      toolbar.classList.remove('hidden');
+      toolbar.innerHTML = `
+        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 mr-1">Pengaturan Tagihan:</span>
+        <button type="button" onclick="renderM2InvoiceContent(m2ActiveOrder || (window.DN_ORDERS||[]).find(x=>x.id==='${escapeHtml(o.id)}'), 'all')" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Tampilkan Semua</button>
+        <button type="button" onclick="renderM2InvoiceContent(m2ActiveOrder || (window.DN_ORDERS||[]).find(x=>x.id==='${escapeHtml(o.id)}'), 'strike_paid')" class="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold">Coret yang Sudah Dibayar</button>
+        <button type="button" onclick="renderM2InvoiceContent(m2ActiveOrder || (window.DN_ORDERS||[]).find(x=>x.id==='${escapeHtml(o.id)}'), 'unpaid_only')" class="px-3 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-900 text-[11px] font-bold">Hanya yang Belum Dibayar</button>
       `;
-      window.DN_ACTIVE_PDF_FN = function() {
-        const { jsPDF } = window.jspdf;
-        const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
-        const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
-        const startY = drawNotarisPdfHeader(doc, 'INVOICE / TAGIHAN BIAYA NOTARIS (' + o.id + ')');
-        doc.setFontSize(10); doc.text('Konsumen: ' + o.konsumen + ' | Mitra: ' + (o.kategoriNama || '-'), 14, startY + 2);
-        doc.autoTable({
-          startY: startY + 7,
-          head: [['Pekerjaan', 'Status Bayar', 'Biaya']],
-          body: (o.scopes || []).map(s => [s.name, s.isPaid ? 'LUNAS' : 'BELUM', formatRupiah(s.cost)]),
-          foot: [['', 'SISA TAGIHAN', formatRupiah(Math.max(0, total - paid))]]
-        });
-        doc.save('Tagihan_' + o.id + '_' + o.konsumen.replace(/\s+/g, '_') + '.pdf');
-      };
+      renderM2InvoiceContent(o, 'all');
     } else {
+      toolbar.classList.add('hidden');
       const list = getFilteredOrdersM2();
-      const title = mode === 'progres' ? 'LAPORAN PROGRES PEKERJAAN NOTARIS' : 'REKAPITULASI PEKERJAAN KANTOR';
+      const title = mode === 'progres' ? 'LAPORAN PROGRES PEKERJAAN NOTARIS' : 'REKAPITULASI PEKERJAAN & BIAYA KANTOR';
       document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — ' + title;
       sheet.innerHTML = `
         ${getNotarisPdfHeaderHtml(title + ' (' + list.length + ' Order)')}
         <table class="w-full text-[11px] border-collapse border border-slate-300">
-          <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Order</th><th class="p-2 border text-left">Konsumen</th><th class="p-2 border text-left">Mitra</th><th class="p-2 border text-left">Progres Pekerjaan</th></tr></thead>
-          <tbody>${list.map(o => `<tr><td class="p-2 border font-bold">${escapeHtml(o.id)}</td><td class="p-2 border">${escapeHtml(o.konsumen)}</td><td class="p-2 border">${escapeHtml(o.kategoriNama || '-')}</td><td class="p-2 border">${(o.scopes || []).map(s => escapeHtml(s.name) + ' [' + s.status + ']').join(', ')}</td></tr>`).join('')}</tbody>
+          <thead><tr class="bg-slate-900 text-white"><th class="p-2 border text-left">Konsumen &amp; Mitra</th><th class="p-2 border text-left">Akta &amp; Tgl Akad</th><th class="p-2 border text-left">Progres Pekerjaan</th><th class="p-2 border text-right">Total / Sisa</th></tr></thead>
+          <tbody>${list.map(o => {
+            const tot = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const pd = (o.scopes || []).filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const sc = (o.scopes || []).map(s => escapeHtml(s.name) + ' [' + (s.status || 'belum') + (s.status === 'kendala' && s.issueNote ? ': ' + escapeHtml(s.issueNote) : '') + ']').join('<br/>');
+            return `<tr><td class="p-2 border align-top"><strong>${escapeHtml(o.konsumen)}</strong><br/><span class="text-[10px] text-slate-500">${escapeHtml(o.kategoriTipe || 'Mitra')} — ${escapeHtml(o.kategoriNama || '-')} (${escapeHtml(o.id)})</span></td><td class="p-2 border align-top">${escapeHtml(o.jenisAkta || '-')}<br/><span class="text-[10px] text-slate-500">${escapeHtml(o.tglAkad || '-')}</span></td><td class="p-2 border align-top">${sc || '-'}</td><td class="p-2 border align-top text-right font-bold">${formatRupiah(tot)}<br/><span class="text-[10px] text-amber-700">Sisa: ${formatRupiah(Math.max(0, tot - pd))}</span></td></tr>`;
+          }).join('')}</tbody>
         </table>
       `;
       window.DN_ACTIVE_PDF_FN = function() {
@@ -634,8 +840,19 @@
         const startY = drawNotarisPdfHeader(doc, title);
         doc.autoTable({
           startY: startY,
-          head: [['Order', 'Konsumen', 'Mitra', 'Progres Pekerjaan']],
-          body: list.map(o => [o.id, o.konsumen, o.kategoriNama || '-', (o.scopes || []).map(s => s.name + ' (' + s.status + ')').join(', ')])
+          headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+          styles: { fontSize: 8, cellPadding: 2.5 },
+          head: [['Konsumen & Mitra', 'Akta & Tgl Akad', 'Progres Pekerjaan', 'Total / Sisa']],
+          body: list.map(o => {
+            const tot = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const pd = (o.scopes || []).filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            return [
+              (o.konsumen || '-') + '\n' + (o.kategoriTipe || 'Mitra') + ' — ' + (o.kategoriNama || '-') + ' (' + o.id + ')',
+              (o.jenisAkta || '-') + '\nAkad: ' + (o.tglAkad || '-'),
+              (o.scopes || []).map(s => '• ' + s.name + ' [' + (s.status || 'belum') + (s.status === 'kendala' && s.issueNote ? ': ' + s.issueNote : '') + ']').join('\n'),
+              formatRupiah(tot) + '\nSisa: ' + formatRupiah(Math.max(0, tot - pd))
+            ];
+          })
         });
         doc.save('Laporan_Menu2_' + mode + '.pdf');
       };

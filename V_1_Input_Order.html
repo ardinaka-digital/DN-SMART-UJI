@@ -57,19 +57,32 @@
           <input type="text" id="inp-kategori-nama" placeholder="Nama perusahaan/developer" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">Kategori Akta (Wewenang) *</label>
+            <select id="inp-kategori-akta" onchange="onKategoriAktaChangeM1()" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-bold outline-none">
+              <option value="PPAT">PPAT (Peralihan / Hak Tanah)</option>
+              <option value="Notaris">Notaris (Perjanjian / PT / Umum)</option>
+              <option value="Notaris & PPAT">Notaris &amp; PPAT</option>
+            </select>
+          </div>
           <div>
             <label class="block text-xs font-bold mb-1">Jenis Akta *</label>
-            <select id="inp-jenis-akta" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
+            <select id="inp-jenis-akta" onchange="onJenisAktaChangeM1()" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
               <option value="AJB & APHT">AJB &amp; APHT</option>
-              <option value="AJB (Akta Jual Beli)">AJB</option>
-              <option value="APHT">APHT</option>
+              <option value="AJB (Akta Jual Beli)">AJB (Akta Jual Beli)</option>
+              <option value="APHT">APHT (Akta Pemberian Hak Tanggungan)</option>
               <option value="SKMHT">SKMHT</option>
-              <option value="PK Notariil">PK Notariil</option>
-              <option value="PPJB">PPJB</option>
-              <option value="Akta Pendirian / Perubahan PT">Akta PT</option>
+              <option value="PK (Perjanjian Kredit)">PK (Perjanjian Kredit)</option>
+              <option value="Kuasa Menjual">Kuasa Menjual</option>
+              <option value="PPJB">PPJB (Pengikatan Jual Beli)</option>
+              <option value="SKMHT & APHT">SKMHT &amp; APHT</option>
               <option value="Roya & Balik Nama">Roya &amp; Balik Nama</option>
+              <option value="Hibah / Waris / Tukar Menukar">Hibah / Waris / Tukar Menukar</option>
+              <option value="Akta Pendirian / Perubahan PT">Akta Pendirian / Perubahan PT</option>
+              <option value="LAINNYA">Lain-lain (Ketik Sendiri)...</option>
             </select>
+            <input type="text" id="inp-jenis-akta-custom" placeholder="Ketik jenis akta lainnya..." class="hidden mt-1.5 w-full px-3 py-2 bg-white dark:bg-slate-900 border border-blue-400 rounded-xl text-xs font-semibold outline-none" />
           </div>
           <div><label class="block text-xs font-bold mb-1">Tanggal Akad</label><input type="date" id="inp-tgl-akad" onchange="handleAkadDateChange(this.value)" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
           <div><label class="block text-xs font-bold mb-1">Nomor Akad</label><input type="text" id="inp-no-akad" placeholder="Opsional" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
@@ -88,21 +101,28 @@
         </div>
       </div>
 
-      <!-- BAGIAN 2: PEKERJAAN & BIAYA -->
+      <!-- BAGIAN 2: PEKERJAAN & BIAYA (MODEL KATEGORI + RINCIAN) -->
       <div class="space-y-3 pt-2">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-          <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center">2</span><h4 class="text-sm font-extrabold uppercase">Pekerjaan &amp; Rincian Biaya</h4></div>
+          <div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center">2</span><h4 class="text-sm font-extrabold uppercase">Kategori Pekerjaan &amp; Rincian Biaya</h4></div>
           <div class="flex gap-2">
             <button type="button" id="m1-btn-pdf-est" onclick="openQuotationPreviewModal()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Pratinjau PDF Estimasi</button>
           </div>
         </div>
-        <div class="flex gap-2">
-          <input type="text" id="custom-scope-name" placeholder="Tambah pekerjaan lain..." class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
-          <input type="number" id="custom-scope-cost" placeholder="Biaya (Rp)" class="w-32 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
-          <button type="button" onclick="addCustomScopeM1()" class="px-4 py-2 bg-blue-700 text-white text-xs font-bold rounded-xl">+ Tambah</button>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 text-xs">
+          <div class="lg:col-span-5 flex gap-1.5">
+            <input type="text" id="m1-new-cat-name" placeholder="Buat kategori baru (mis: Agunan 1 - HT)..." class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+            <button type="button" onclick="addCategoryM1()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shrink-0">+ Kategori</button>
+          </div>
+          <div class="lg:col-span-7 flex flex-wrap sm:flex-nowrap gap-1.5">
+            <select id="custom-scope-cat" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
+            <input type="text" id="custom-scope-name" placeholder="Nama rincian pekerjaan..." class="flex-1 min-w-[140px] px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+            <input type="number" id="custom-scope-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+            <button type="button" onclick="addCustomScopeM1()" class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shrink-0">+ Rincian</button>
+          </div>
         </div>
-        <div id="m1-scopes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-        <div class="p-3 rounded-xl bg-slate-900 text-white flex justify-between items-center text-xs">
+        <div id="m1-scopes-grid" class="space-y-3"></div>
+        <div class="p-3.5 rounded-xl bg-slate-900 text-white flex justify-between items-center text-xs">
           <span class="font-bold">Total Estimasi Biaya</span>
           <span id="m1-total-biaya" class="text-base font-extrabold text-amber-300">Rp 0</span>
         </div>
@@ -189,9 +209,54 @@
 
 <script>
   let m1Scopes = [];
+  let m1Categories = ['Akta', 'BPN', 'Pajak'];
   let m1AkadDocs = [];
   let m1PendingFiles = [];
   let m1ReviewAction = 'submit';
+
+  function onKategoriAktaChangeM1() {
+    // Tetap fleksibel, pengguna bebas pilih jenis akta atau ketik sendiri
+  }
+
+  function onJenisAktaChangeM1() {
+    const sel = document.getElementById('inp-jenis-akta');
+    const customInp = document.getElementById('inp-jenis-akta-custom');
+    if (!sel || !customInp) return;
+    customInp.classList.toggle('hidden', sel.value !== 'LAINNYA');
+  }
+
+  function getSelectedJenisAktaM1() {
+    const kat = document.getElementById('inp-kategori-akta')?.value || 'PPAT';
+    const sel = document.getElementById('inp-jenis-akta')?.value || 'AJB & APHT';
+    const custom = (document.getElementById('inp-jenis-akta-custom')?.value || '').trim();
+    const aktaName = sel === 'LAINNYA' ? (custom || 'Lain-lain') : sel;
+    return '[' + kat + '] ' + aktaName;
+  }
+
+  function setJenisAktaFieldsM1(fullStr) {
+    const raw = String(fullStr || 'AJB & APHT').trim();
+    const katEl = document.getElementById('inp-kategori-akta');
+    const selEl = document.getElementById('inp-jenis-akta');
+    const custEl = document.getElementById('inp-jenis-akta-custom');
+    let kat = 'PPAT';
+    let aktaName = raw;
+    const m = raw.match(/^\[([^\]]+)\]\s*(.+)$/);
+    if (m) { kat = m[1].trim(); aktaName = m[2].trim(); }
+    if (katEl) {
+      const hasKat = Array.from(katEl.options).some(o => o.value === kat);
+      katEl.value = hasKat ? kat : 'PPAT';
+    }
+    if (selEl) {
+      const hasAkta = Array.from(selEl.options).some(o => o.value === aktaName);
+      if (hasAkta) {
+        selEl.value = aktaName;
+        if (custEl) { custEl.value = ''; custEl.classList.add('hidden'); }
+      } else {
+        selEl.value = 'LAINNYA';
+        if (custEl) { custEl.value = aktaName; custEl.classList.remove('hidden'); }
+      }
+    }
+  }
 
   function initInputFormMenu1() {
     document.getElementById('order-input-form')?.reset();
@@ -199,7 +264,9 @@
     document.getElementById('editing-drive-folder-id').value = '';
     m1PendingFiles = [];
     document.getElementById('m1-files-queued').textContent = '';
+    onJenisAktaChangeM1();
 
+    m1Categories = ['Akta', 'BPN', 'Pajak'];
     m1Scopes = [
       { category: 'Akta', name: 'Pembuatan Akta AJB & APHT', cost: 4500000, selected: true },
       { category: 'BPN', name: 'Cek Sertifikat & Zona Nilai Tanah', cost: 350000, selected: true },
@@ -236,17 +303,85 @@
     document.getElementById('inp-tgl-selesai').value = d.toISOString().slice(0, 10);
   }
 
+  function syncM1CategoryDropdown() {
+    m1Scopes.forEach(s => {
+      const c = (s.category || 'Umum').trim();
+      if (c && !m1Categories.includes(c)) m1Categories.push(c);
+    });
+    const sel = document.getElementById('custom-scope-cat');
+    if (sel) {
+      const prev = sel.value;
+      sel.innerHTML = m1Categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (m1Categories.includes(prev)) sel.value = prev;
+    }
+  }
+
+  function addCategoryM1() {
+    const inp = document.getElementById('m1-new-cat-name');
+    const name = (inp?.value || '').trim();
+    if (!name) return;
+    if (!m1Categories.includes(name)) m1Categories.push(name);
+    inp.value = '';
+    renderM1Scopes();
+    const sel = document.getElementById('custom-scope-cat');
+    if (sel) sel.value = name;
+  }
+
+  function renameCategoryM1(oldName) {
+    const newName = prompt('Ubah nama kategori "' + oldName + '" menjadi:', oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+    const clean = newName.trim();
+    m1Categories = m1Categories.map(c => c === oldName ? clean : c);
+    m1Scopes.forEach(s => { if ((s.category || 'Umum') === oldName) s.category = clean; });
+    renderM1Scopes();
+  }
+
+  function deleteCategoryM1(catName) {
+    m1Categories = m1Categories.filter(c => c !== catName);
+    m1Scopes = m1Scopes.filter(s => (s.category || 'Umum') !== catName);
+    if (!m1Categories.length) m1Categories = ['Umum'];
+    renderM1Scopes();
+  }
+
   function renderM1Scopes() {
+    syncM1CategoryDropdown();
     const grid = document.getElementById('m1-scopes-grid');
-    grid.innerHTML = m1Scopes.map((s, idx) => `
-      <div class="p-3 rounded-xl border ${s.selected ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30' : 'border-slate-200 dark:border-slate-700'} text-xs space-y-1.5">
-        <label class="flex items-center gap-2 font-bold cursor-pointer">
-          <input type="checkbox" ${s.selected ? 'checked' : ''} onchange="m1Scopes[${idx}].selected=this.checked; renderM1Scopes();" class="accent-blue-700" />
-          <span>${escapeHtml(s.name)}</span>
-        </label>
-        <input type="number" value="${s.cost}" onchange="m1Scopes[${idx}].cost=Number(this.value)||0; updateM1Total();" class="w-full px-2.5 py-1 rounded-lg border bg-white dark:bg-slate-900 font-bold text-right" />
-      </div>
-    `).join('');
+    grid.innerHTML = m1Categories.map((cat, catIdx) => {
+      const items = m1Scopes.map((s, idx) => ({ s: s, idx: idx })).filter(x => (x.s.category || 'Umum') === cat);
+      const subTotal = items.filter(x => x.s.selected).reduce((a, x) => a + (Number(x.s.cost) || 0), 0);
+      return `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[10px] font-extrabold">${catIdx + 1}</span>
+              <span class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(cat)}</span>
+              <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">(${formatRupiah(subTotal)})</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="renameCategoryM1('${escapeHtml(cat)}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-[10px] font-bold">Ubah Nama</button>
+              <button type="button" onclick="deleteCategoryM1('${escapeHtml(cat)}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 text-[10px] font-bold">Hapus Kategori</button>
+            </div>
+          </div>
+          <div class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${items.length ? items.map(it => `
+              <div class="p-3 rounded-xl border ${it.s.selected ? 'border-blue-500 bg-white dark:bg-slate-900 shadow-xs' : 'border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/40'} text-xs space-y-1.5">
+                <div class="flex items-start justify-between gap-1.5">
+                  <label class="flex items-center gap-2 font-bold cursor-pointer flex-1">
+                    <input type="checkbox" ${it.s.selected ? 'checked' : ''} onchange="m1Scopes[${it.idx}].selected=this.checked; renderM1Scopes();" class="accent-blue-700" />
+                    <span>${escapeHtml(it.s.name)}</span>
+                  </label>
+                  <button type="button" onclick="m1Scopes.splice(${it.idx},1); renderM1Scopes();" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold px-1">✕</button>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-bold text-slate-500">${formatRupiah(it.s.cost)}</span>
+                  <input type="number" value="${it.s.cost}" onchange="m1Scopes[${it.idx}].cost=Number(this.value)||0; renderM1Scopes();" class="w-28 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold text-right" />
+                </div>
+              </div>
+            `).join('') : '<div class="col-span-full text-[11px] text-slate-400 italic py-2">Belum ada rincian di kategori ini. Tambahkan di atas.</div>'}
+          </div>
+        </div>
+      `;
+    }).join('');
     updateM1Total();
   }
 
@@ -256,10 +391,11 @@
   }
 
   function addCustomScopeM1() {
+    const cat = document.getElementById('custom-scope-cat')?.value || m1Categories[0] || 'Umum';
     const n = document.getElementById('custom-scope-name');
     const c = document.getElementById('custom-scope-cost');
     if (!n.value.trim()) return;
-    m1Scopes.push({ category: 'Tambahan', name: n.value.trim(), cost: Number(c.value) || 0, selected: true });
+    m1Scopes.push({ category: cat, name: n.value.trim(), cost: Number(c.value) || 0, selected: true });
     n.value = ''; c.value = '';
     renderM1Scopes();
   }
@@ -306,7 +442,7 @@
       bankCabang: tipe === 'Bank' ? bankCabang : '',
       bankKacab: tipe === 'Bank' ? document.getElementById('inp-bank-kacab').value.trim() : '',
       kategoriNama: tipe === 'Bank' ? [bankNama, bankCabang].filter(Boolean).join(' - ') : document.getElementById('inp-kategori-nama').value.trim(),
-      jenisAkta: document.getElementById('inp-jenis-akta').value,
+      jenisAkta: getSelectedJenisAktaM1(),
       tglAkad: document.getElementById('inp-tgl-akad').value,
       noAkad: document.getElementById('inp-no-akad').value.trim(),
       noShgb: document.getElementById('inp-no-shgb').value.trim(),
@@ -441,7 +577,7 @@
     document.getElementById('inp-bank-cabang').value = p.bankCabang || '';
     document.getElementById('inp-bank-kacab').value = p.bankKacab || '';
     document.getElementById('inp-kategori-nama').value = p.kategoriNama || '';
-    document.getElementById('inp-jenis-akta').value = p.jenisAkta || 'AJB + APHT';
+    setJenisAktaFieldsM1(p.jenisAkta || 'AJB & APHT');
     document.getElementById('inp-tgl-akad').value = p.tglAkad || '';
     document.getElementById('inp-no-akad').value = p.noAkad || '';
     document.getElementById('inp-no-shgb').value = p.noShgb || '';
@@ -523,37 +659,65 @@
     document.getElementById('wa-modal').classList.remove('hidden');
   }
 
-  // PDF ESTIMASI BIAYA BERLOGO KANTOR (MILIK MENU 1)
+  // PDF ESTIMASI BIAYA BERLOGO KANTOR (MILIK MENU 1 - TERKELOMPOK PER KATEGORI)
   function openQuotationPreviewModal() {
     if (!hasPermAction('canPrintPdf')) return showToast('Akun Anda tidak memiliki izin cetak PDF.', 'error');
     const p = collectFormPayload();
     const total = p.selectedScopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
     document.getElementById('pdf-preview-modal-title').textContent = 'Pratinjau PDF — Estimasi Biaya (Menu 1)';
     document.getElementById('pdf-modal-toolbar').classList.add('hidden');
+
+    const grouped = {};
+    p.selectedScopes.forEach(s => {
+      const cat = s.category || 'Umum';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(s);
+    });
+
+    let rowsHtml = '';
+    const bodyRowsPdf = [];
+    Object.keys(grouped).forEach(cat => {
+      const sub = grouped[cat].reduce((a, x) => a + (Number(x.cost) || 0), 0);
+      rowsHtml += `<tr class="bg-blue-50/90 font-extrabold text-blue-900"><td class="p-2 border">${escapeHtml(cat)}</td><td class="p-2 border text-right">${formatRupiah(sub)}</td></tr>`;
+      bodyRowsPdf.push([{ content: cat.toUpperCase(), styles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold' } }, { content: formatRupiah(sub), styles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold', halign: 'right' } }]);
+      grouped[cat].forEach((s, idx) => {
+        rowsHtml += `<tr><td class="p-2 pl-5 border">${idx + 1}. ${escapeHtml(s.name)}</td><td class="p-2 border text-right font-semibold">${formatRupiah(s.cost)}</td></tr>`;
+        bodyRowsPdf.push(['   ' + (idx + 1) + '. ' + s.name, formatRupiah(s.cost)]);
+      });
+    });
+
     document.getElementById('printable-quotation-sheet').innerHTML = `
       ${getNotarisPdfHeaderHtml('ESTIMASI BIAYA PENGURUSAN AKTA & BPN')}
-      <div class="text-xs space-y-1">
-        <div><strong>Konsumen:</strong> ${escapeHtml(p.konsumen || '-')}</div>
-        <div><strong>Mitra:</strong> ${escapeHtml(p.kategoriNama || '-')} • <strong>Akta:</strong> ${escapeHtml(p.jenisAkta)}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs mb-3">
+        <div><strong>Konsumen / Debitur:</strong> ${escapeHtml(p.konsumen || '-')}</div>
+        <div><strong>Mitra (${escapeHtml(p.kategoriTipe || '-')}):</strong> ${escapeHtml(p.kategoriNama || '-')}</div>
+        <div><strong>Kategori &amp; Jenis Akta:</strong> ${escapeHtml(p.jenisAkta || '-')}</div>
+        <div><strong>No. SHGB / Target Selesai:</strong> ${escapeHtml(p.noShgb || '-')} • ${escapeHtml(p.tglSelesai || '-')}</div>
       </div>
       <table class="w-full text-xs border-collapse border border-slate-300">
-        <thead><tr class="bg-slate-100"><th class="p-2 border text-left">Pekerjaan</th><th class="p-2 border text-right">Estimasi Biaya</th></tr></thead>
-        <tbody>${p.selectedScopes.map(s => `<tr><td class="p-2 border">${escapeHtml(s.name)}</td><td class="p-2 border text-right">${formatRupiah(s.cost)}</td></tr>`).join('')}</tbody>
-        <tfoot><tr class="bg-slate-900 text-white font-extrabold"><td class="p-2 border text-right">TOTAL ESTIMASI</td><td class="p-2 border text-right">${formatRupiah(total)}</td></tr></tfoot>
+        <thead><tr class="bg-slate-900 text-white"><th class="p-2.5 border text-left">Kategori &amp; Rincian Pekerjaan</th><th class="p-2.5 border text-right">Estimasi Biaya</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="2" class="p-3 text-center text-slate-400 italic">Belum ada rincian dipilih.</td></tr>'}</tbody>
+        <tfoot><tr class="bg-slate-900 text-amber-300 font-extrabold"><td class="p-2.5 border text-right">TOTAL ESTIMASI BIAYA</td><td class="p-2.5 border text-right">${formatRupiah(total)}</td></tr></tfoot>
       </table>
     `;
     window.DN_ACTIVE_PDF_FN = function() {
       const { jsPDF } = window.jspdf;
       const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
       const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
-      const startY = drawNotarisPdfHeader(doc, 'ESTIMASI BIAYA PENGURUSAN');
-      doc.setFontSize(10);
-      doc.text('Konsumen: ' + (p.konsumen || '-') + ' | Mitra: ' + (p.kategoriNama || '-'), 14, startY + 2);
+      const startY = drawNotarisPdfHeader(doc, 'ESTIMASI BIAYA PENGURUSAN AKTA & BPN');
+      doc.setFontSize(9.5);
+      doc.setFont(undefined, 'bold');
+      doc.text('Konsumen: ' + (p.konsumen || '-') + ' | Mitra: ' + (p.kategoriNama || '-'), 14, startY);
+      doc.setFont(undefined, 'normal');
+      doc.text('Akta: ' + (p.jenisAkta || '-') + ' | SHGB: ' + (p.noShgb || '-'), 14, startY + 5);
       doc.autoTable({
-        startY: startY + 7,
-        head: [['Pekerjaan', 'Estimasi Biaya']],
-        body: p.selectedScopes.map(s => [s.name, formatRupiah(s.cost)]),
-        foot: [['TOTAL ESTIMASI', formatRupiah(total)]]
+        startY: startY + 9,
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+        footStyles: { fillColor: [15, 23, 42], textColor: [252, 211, 77], fontStyle: 'bold' },
+        columnStyles: { 1: { halign: 'right' } },
+        head: [['Kategori & Rincian Pekerjaan', 'Estimasi Biaya']],
+        body: bodyRowsPdf,
+        foot: [['TOTAL ESTIMASI BIAYA', formatRupiah(total)]]
       });
       doc.save('Estimasi_' + (p.konsumen || 'Order').replace(/\s+/g, '_') + '.pdf');
     };

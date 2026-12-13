@@ -176,7 +176,7 @@
   function renderKpiDocsM3() {
     var panel = document.getElementById('kpi-tab-panel-docs');
     if (!panel) return;
-    var orders = window.DN_ORDERS || [];
+    var orders = typeof getKpiFilteredOrders === 'function' ? getKpiFilteredOrders() : (window.DN_ORDERS || []);
     var totalDocs = 0, diMitra = 0, diKantor = 0, inBoxCount = 0;
     orders.forEach(function(o) {
       if (o.notaryProgress && o.notaryProgress.inBox) inBoxCount++;

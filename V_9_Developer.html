@@ -181,8 +181,22 @@
         <input type="date" id="dev-edit-expired" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
       </div>
       <div>
-        <label class="block font-bold text-slate-300 mb-1">Batas Kuota Penyimpanan (MB) <span class="text-slate-400">(1024 MB = 1 GB)</span></label>
-        <input type="number" id="dev-edit-quota" min="50" step="100" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        <label class="block font-bold text-slate-300 mb-1">Batas Kuota Penyimpanan Cloud</label>
+        <select id="dev-edit-quota-preset" onchange="onDevQuotaPresetChange(this.value)" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none">
+          <option value="5">5 MB</option>
+          <option value="10">10 MB</option>
+          <option value="50">50 MB</option>
+          <option value="100">100 MB</option>
+          <option value="500">500 MB</option>
+          <option value="1024">1 GB (1024 MB)</option>
+          <option value="2048">2 GB (2048 MB)</option>
+          <option value="5120">5 GB (5120 MB)</option>
+          <option value="10240">10 GB (10240 MB)</option>
+          <option value="20480">20 GB (20480 MB)</option>
+          <option value="51200">50 GB (51200 MB)</option>
+          <option value="CUSTOM">Custom (Ketik MB Sendiri)</option>
+        </select>
+        <input type="number" id="dev-edit-quota" min="5" step="1" placeholder="Masukkan batas MB..." class="hidden mt-2 w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
       </div>
       <div>
         <label class="block font-bold text-slate-300 mb-1">Status Akses</label>
@@ -440,11 +454,33 @@
       });
   }
 
+  function onDevQuotaPresetChange(val) {
+    const customInp = document.getElementById('dev-edit-quota');
+    if (val === 'CUSTOM') {
+      customInp.classList.remove('hidden');
+    } else {
+      customInp.classList.add('hidden');
+      customInp.value = val;
+    }
+  }
+
   function openDevEditModal(id, nama, exp, quotaMb, status) {
     document.getElementById('dev-edit-id').value = id;
     document.getElementById('dev-edit-title').textContent = 'Atur: ' + nama;
     document.getElementById('dev-edit-expired').value = exp;
-    document.getElementById('dev-edit-quota').value = quotaMb;
+    const presetSel = document.getElementById('dev-edit-quota-preset');
+    const customInp = document.getElementById('dev-edit-quota');
+    const qStr = String(Number(quotaMb) || 1024);
+    const hasOpt = Array.from(presetSel.options).some(opt => opt.value === qStr);
+    if (hasOpt) {
+      presetSel.value = qStr;
+      customInp.classList.add('hidden');
+      customInp.value = qStr;
+    } else {
+      presetSel.value = 'CUSTOM';
+      customInp.classList.remove('hidden');
+      customInp.value = qStr;
+    }
     document.getElementById('dev-edit-status').value = status;
     document.getElementById('dev-edit-modal').classList.remove('hidden');
   }

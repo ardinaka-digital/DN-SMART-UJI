@@ -337,6 +337,29 @@
             <button type="button" onclick="switchKpiTab('docs')" id="kpi-pill-docs" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">Dokumen &amp; Box</button>
           </div>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 pb-1 border-b border-slate-100 dark:border-slate-800/80 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">Rentang Waktu:</span>
+            <select id="kpi-period-filter" onchange="onKpiPeriodChange()" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 outline-none">
+              <option value="all">Semua Waktu</option>
+              <option value="today">Hari Ini</option>
+              <option value="week">Minggu Ini</option>
+              <option value="month">Bulan Ini</option>
+              <option value="year">Tahun Ini</option>
+              <option value="custom">Pilih Rentang Tanggal</option>
+            </select>
+            <div id="kpi-custom-range-wrap" class="hidden flex items-center gap-1.5">
+              <input type="date" id="kpi-date-start" onchange="refreshAllKpiViews()" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold outline-none" />
+              <span class="text-slate-400 text-[11px]">s/d</span>
+              <input type="date" id="kpi-date-end" onchange="refreshAllKpiViews()" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold outline-none" />
+            </div>
+          </div>
+          <button type="button" id="btn-owner-period-pdf" onclick="openOwnerPeriodRecapPdfModal()"
+            class="hidden px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white text-[11px] font-extrabold flex items-center gap-1.5 transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span>Rekap PDF Rentang Waktu</span>
+          </button>
+        </div>
         <div id="kpi-tab-panel-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
         <div id="kpi-tab-panel-scopes" class="hidden"><div id="kpi-scope-breakdown" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div></div>
         <div id="kpi-tab-panel-docs" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
@@ -475,7 +498,9 @@
     }
 
     function formatRupiah(num) {
-      return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+      const val = Math.round(Number(num) || 0);
+      const sign = val < 0 ? '-' : '';
+      return sign + 'Rp ' + Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function closeModal(id) {
@@ -561,8 +586,8 @@
 
       const roleEl = document.getElementById('header-user-role');
       if (roleEl) roleEl.textContent = userLabel + ' (' + roleLabel + ')';
-      const metaEl = document.getElementById('header-user-meta');
-      if (metaEl) metaEl.textContent = 'Aktif s/d ' + (s.expiredAt || '-') + ' • Kuota ' + (s.quotaLimitMb || 1024) + ' MB';
+      updateSidebarAccountMeta(window.DN_STORAGE_INFO);
+      document.getElementById('btn-owner-period-pdf')?.classList.toggle('hidden', !s.isOwner);
 
       ['sidebar-office-title', 'mobile-office-title', 'main-office-title'].forEach(function(elId) {
         const el = document.getElementById(elId);
@@ -615,19 +640,24 @@
       const titleName = s.namaNotarisPpat || s.namaNotaris || 'KANTOR NOTARIS & PPAT';
       const contactLine = [s.alamatKantor, s.noWa ? 'WA: ' + s.noWa : '', s.emailNotaris].filter(Boolean).join(' • ');
       const logoHtml = window.DN_LOGO_DATA_URL
-        ? `<img src="${window.DN_LOGO_DATA_URL}" alt="Logo" style="width:52px;height:52px;object-fit:contain;" class="shrink-0" />`
+        ? `<img src="${window.DN_LOGO_DATA_URL}" alt="Logo" style="width:54px;height:54px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;border:1px solid #cbd5e1;" class="shrink-0" />`
         : '';
       return `
-        <div class="border-b-2 border-slate-900 pb-3 flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            ${logoHtml}
-            <div>
-              <div class="text-base font-extrabold text-slate-900">${escapeHtml(titleName)}</div>
-              <div class="text-[11px] font-bold text-blue-800 uppercase tracking-wide">${escapeHtml(docTitle)}</div>
-              ${contactLine ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(contactLine)}</div>` : ''}
+        <div class="rounded-xl overflow-hidden border border-slate-300 mb-3">
+          <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);border-bottom:3px solid #d97706;" class="px-5 py-4 text-white flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              ${logoHtml}
+              <div class="min-w-0">
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">KANTOR NOTARIS &amp; PPAT</div>
+                <div class="text-base font-extrabold text-white truncate">${escapeHtml(titleName)}</div>
+                ${contactLine ? `<div class="text-[10px] text-slate-200 mt-0.5">${escapeHtml(contactLine)}</div>` : ''}
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="inline-block px-2.5 py-1 rounded-md bg-white/10 border border-white/20 text-[10px] font-bold text-amber-200 uppercase">${escapeHtml(docTitle)}</div>
+              <div class="text-[11px] font-semibold text-slate-200 mt-1">${rightText || new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
             </div>
           </div>
-          <div class="text-right text-xs font-bold shrink-0">${rightText || new Date().toLocaleDateString('id-ID')}</div>
         </div>
       `;
     }
@@ -639,27 +669,43 @@
       const s = window.DN_SESSION || {};
       const titleName = s.namaNotarisPpat || s.namaNotaris || 'KANTOR NOTARIS & PPAT';
       const contactLine = [s.alamatKantor, s.noWa ? 'WA: ' + s.noWa : '', s.emailNotaris].filter(Boolean).join(' | ');
+      const pageW = doc.internal.pageSize.getWidth();
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, pageW, 29, 'F');
+      doc.setFillColor(217, 119, 6);
+      doc.rect(0, 29, pageW, 1.4, 'F');
+
       let textX = 14;
       if (window.DN_LOGO_DATA_URL) {
         try {
           const fmt = window.DN_LOGO_DATA_URL.indexOf('image/jpeg') > -1 ? 'JPEG' : 'PNG';
-          doc.addImage(window.DN_LOGO_DATA_URL, fmt, 14, 10, 16, 16);
-          textX = 34;
+          doc.setFillColor(255, 255, 255);
+          doc.roundedRect(14, 5.5, 18, 18, 2, 2, 'F');
+          doc.addImage(window.DN_LOGO_DATA_URL, fmt, 15, 6.5, 16, 16);
+          textX = 36;
         } catch (e) {}
       }
-      doc.setFontSize(12);
+      doc.setTextColor(252, 211, 77);
+      doc.setFontSize(7.5);
       doc.setFont(undefined, 'bold');
-      doc.text(titleName, textX, 15);
-      doc.setFontSize(9.5);
-      doc.setFont(undefined, 'normal');
-      doc.text(docTitle, textX, 20);
+      doc.text('KANTOR NOTARIS & PPAT', textX, 10);
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(12);
+      doc.text(titleName, textX, 15.5);
+
+      doc.setTextColor(203, 213, 225);
+      doc.setFontSize(8.5);
+      doc.setFont(undefined, 'bold');
+      doc.text(docTitle, textX, 20.5);
+
       if (contactLine) {
-        doc.setFontSize(8);
-        doc.text(contactLine.slice(0, 95), textX, 25);
+        doc.setFontSize(7.5);
+        doc.setFont(undefined, 'normal');
+        doc.text(contactLine.slice(0, 95), textX, 25.5);
       }
-      doc.setLineWidth(0.5);
-      doc.line(14, 28, doc.internal.pageSize.getWidth() - 14, 28);
-      return 33;
+      doc.setTextColor(15, 23, 42);
+      return 35;
     }
 
     function syncThemeLabels(isDark) {
@@ -815,16 +861,34 @@
         });
     }
 
+    function updateSidebarAccountMeta(storageInfo) {
+      const s = window.DN_SESSION;
+      const metaEl = document.getElementById('header-user-meta');
+      if (!s || !metaEl) return;
+      const info = storageInfo || window.DN_STORAGE_INFO || {};
+      const pct = info.usagePct !== undefined ? info.usagePct : 0;
+      const maxMb = Number(info.quotaLimitMb || s.quotaLimitMb || 1024);
+      const maxLabel = maxMb >= 1024
+        ? (maxMb / 1024).toFixed(maxMb % 1024 === 0 ? 0 : 1) + ' GB'
+        : maxMb + ' MB';
+      if (s.isOwner) {
+        metaEl.textContent = 'Aktif s/d ' + (s.expiredAt || '-') + ' • Kuota ' + pct + '% (Maks ' + maxLabel + ')';
+      } else {
+        metaEl.textContent = 'Kuota Terpakai: ' + pct + '%';
+      }
+    }
+
     function loadInitialWorkspaceData(onDoneCallback) {
       if (!window.DN_SESSION) { if (typeof onDoneCallback === 'function') onDoneCallback(false); return; }
-      const metaEl = document.getElementById('header-user-meta');
-      if (metaEl) metaEl.textContent = 'Aktif s/d ' + (window.DN_SESSION.expiredAt || '-') + ' • Kuota ' + (window.DN_SESSION.quotaLimitMb || 1024) + ' MB';
+      updateSidebarAccountMeta(window.DN_STORAGE_INFO);
 
       showToast('Menghubungkan ke Google Sheets...', 'info');
       google.script.run
         .withSuccessHandler(function(res) {
           window.DN_ORDERS = res.orders || [];
           window.DN_PENDING = res.pendingOrders || [];
+          window.DN_STORAGE_INFO = res.storageInfo || window.DN_STORAGE_INFO || { usagePct: 0, quotaLimitMb: window.DN_SESSION.quotaLimitMb || 1024 };
+          updateSidebarAccountMeta(window.DN_STORAGE_INFO);
           renderAllWorkspace();
           showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
           if (typeof onDoneCallback === 'function') onDoneCallback(true);
@@ -836,31 +900,162 @@
         .getInitialWorkspaceData(window.DN_SESSION.token);
     }
 
+    function getKpiFilteredOrders() {
+      const orders = window.DN_ORDERS || [];
+      const period = document.getElementById('kpi-period-filter')?.value || 'all';
+      if (period === 'all') return orders;
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const toStr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      const todayStr = toStr(now);
+
+      let startStr = '';
+      let endStr = '';
+      if (period === 'today') {
+        startStr = todayStr; endStr = todayStr;
+      } else if (period === 'week') {
+        const day = now.getDay();
+        const diff = day === 0 ? 6 : day - 1;
+        const mon = new Date(now); mon.setDate(now.getDate() - diff);
+        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+        startStr = toStr(mon); endStr = toStr(sun);
+      } else if (period === 'month') {
+        startStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-01';
+        endStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-31';
+      } else if (period === 'year') {
+        startStr = now.getFullYear() + '-01-01';
+        endStr = now.getFullYear() + '-12-31';
+      } else if (period === 'custom') {
+        startStr = document.getElementById('kpi-date-start')?.value || '';
+        endStr = document.getElementById('kpi-date-end')?.value || '';
+      }
+
+      return orders.filter(o => {
+        const dStr = (o.tglAkad || o.createdAt || '').slice(0, 10);
+        if (!dStr) return false;
+        if (startStr && dStr < startStr) return false;
+        if (endStr && dStr > endStr) return false;
+        return true;
+      });
+    }
+
+    function getKpiPeriodLabel() {
+      const period = document.getElementById('kpi-period-filter')?.value || 'all';
+      if (period === 'today') return 'Hari Ini';
+      if (period === 'week') return 'Minggu Ini';
+      if (period === 'month') return 'Bulan Ini';
+      if (period === 'year') return 'Tahun Ini';
+      if (period === 'custom') {
+        const s = document.getElementById('kpi-date-start')?.value || '...';
+        const e = document.getElementById('kpi-date-end')?.value || '...';
+        return s + ' s/d ' + e;
+      }
+      return 'Semua Waktu';
+    }
+
+    function onKpiPeriodChange() {
+      const period = document.getElementById('kpi-period-filter')?.value || 'all';
+      document.getElementById('kpi-custom-range-wrap')?.classList.toggle('hidden', period !== 'custom');
+      refreshAllKpiViews();
+    }
+
+    function refreshAllKpiViews() {
+      renderKPIs();
+      if (typeof renderKpiScopesM2 === 'function') renderKpiScopesM2();
+      if (typeof renderKpiDocsM3 === 'function') renderKpiDocsM3();
+    }
+
     function renderKPIs() {
-      const orders = window.DN_ORDERS;
+      const orders = getKpiFilteredOrders();
       const total = orders.length;
       const berjalan = orders.filter(o => (o.scopes || []).some(s => s.status !== 'selesai')).length;
       const selesai = orders.filter(o => (o.scopes || []).length > 0 && (o.scopes || []).every(s => s.status === 'selesai')).length;
 
       document.getElementById('badge-pending-count').textContent = window.DN_PENDING.length;
-      document.getElementById('badge-orders-count').textContent = total;
+      document.getElementById('badge-orders-count').textContent = (window.DN_ORDERS || []).length;
 
       document.getElementById('kpi-tab-panel-summary').innerHTML = `
         <button type="button" onclick="openKpiDetailModal('summary', 'all')" class="text-left p-3.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:shadow-md hover:border-blue-400 transition cursor-pointer">
-          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-blue-800 dark:text-blue-300">Total Order Masuk</span><span class="text-[10px] font-bold text-blue-600">Lihat &rarr;</span></div>
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-blue-800 dark:text-blue-300">Total Order Masuk</span><span class="text-[10px] font-bold text-blue-600">Intip &rarr;</span></div>
           <div class="text-2xl font-extrabold mt-0.5">${total} <span class="text-xs font-medium text-slate-500">Order</span></div>
         </button>
         <button type="button" onclick="openKpiDetailModal('summary', 'berjalan')" class="text-left p-3.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35 hover:shadow-md hover:border-amber-400 transition cursor-pointer">
-          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-amber-800 dark:text-amber-300">Order Masih Berjalan</span><span class="text-[10px] font-bold text-amber-600">Lihat &rarr;</span></div>
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-amber-800 dark:text-amber-300">Order Masih Berjalan</span><span class="text-[10px] font-bold text-amber-600">Intip &rarr;</span></div>
           <div class="text-2xl font-extrabold mt-0.5">${berjalan} <span class="text-xs font-medium text-slate-500">Order</span></div>
         </button>
         <button type="button" onclick="openKpiDetailModal('summary', 'selesai')" class="text-left p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:shadow-md hover:border-emerald-400 transition cursor-pointer">
-          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Order Selesai Semua</span><span class="text-[10px] font-bold text-emerald-600">Lihat &rarr;</span></div>
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Order Selesai Semua</span><span class="text-[10px] font-bold text-emerald-600">Intip &rarr;</span></div>
           <div class="text-2xl font-extrabold mt-0.5">${selesai} <span class="text-xs font-medium text-slate-500">Order</span></div>
         </button>
       `;
     }
 
+    function openOwnerPeriodRecapPdfModal() {
+      if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return showToast('Fitur ini khusus untuk Owner Notaris.', 'error');
+      const list = getKpiFilteredOrders();
+      const periodLbl = getKpiPeriodLabel();
+      const sheet = document.getElementById('printable-quotation-sheet');
+      document.getElementById('pdf-modal-toolbar')?.classList.add('hidden');
+      document.getElementById('pdf-preview-modal-title').textContent = 'Rekapitulasi Owner — ' + periodLbl;
+
+      let grandTotal = 0, grandPaid = 0;
+      list.forEach(o => {
+        (o.scopes || []).forEach(s => {
+          const c = Number(s.cost) || 0;
+          grandTotal += c;
+          if (s.isPaid) grandPaid += c;
+        });
+      });
+
+      sheet.innerHTML = `
+        ${getNotarisPdfHeaderHtml('REKAPITULASI DATA KANTOR (' + periodLbl.toUpperCase() + ')', periodLbl)}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="p-2.5 rounded-lg bg-slate-100 border"><div class="text-[10px] font-bold text-slate-500">TOTAL ORDER</div><div class="text-sm font-extrabold">${list.length} Order</div></div>
+          <div class="p-2.5 rounded-lg bg-slate-100 border"><div class="text-[10px] font-bold text-slate-500">TOTAL NILAI</div><div class="text-sm font-extrabold">${formatRupiah(grandTotal)}</div></div>
+          <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-700">SUDAH DIBAYAR</div><div class="text-sm font-extrabold text-emerald-800">${formatRupiah(grandPaid)}</div></div>
+          <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700">SISA PIUTANG</div><div class="text-sm font-extrabold text-amber-900">${formatRupiah(Math.max(0, grandTotal - grandPaid))}</div></div>
+        </div>
+        <table class="w-full text-[11px] border-collapse border border-slate-300 mt-3">
+          <thead><tr class="bg-slate-900 text-white"><th class="p-2 border text-left">Konsumen &amp; Mitra</th><th class="p-2 border text-left">Akta &amp; Tgl Akad</th><th class="p-2 border text-left">Pekerjaan &amp; Kendala</th><th class="p-2 border text-right">Biaya / Sisa</th></tr></thead>
+          <tbody>${list.length ? list.map(o => {
+            const tot = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const pd = (o.scopes || []).filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const scText = (o.scopes || []).map(s => escapeHtml(s.name) + ' [' + (s.status || 'belum') + (s.status === 'kendala' && s.issueNote ? ': ' + escapeHtml(s.issueNote) : '') + ']').join('<br/>');
+            return `<tr><td class="p-2 border align-top"><strong>${escapeHtml(o.konsumen)}</strong><br/><span class="text-[10px] text-slate-500">${escapeHtml(o.kategoriTipe || 'Mitra')} — ${escapeHtml(o.kategoriNama || '-')} (${escapeHtml(o.id)})</span></td><td class="p-2 border align-top">${escapeHtml(o.jenisAkta || '-')}<br/><span class="text-[10px] text-slate-500">${escapeHtml(o.tglAkad || '-')}</span></td><td class="p-2 border align-top">${scText || '-'}</td><td class="p-2 border align-top text-right font-bold">${formatRupiah(tot)}<br/><span class="text-[10px] text-amber-700">Sisa: ${formatRupiah(Math.max(0, tot - pd))}</span></td></tr>`;
+          }).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Tidak ada order pada rentang waktu ini.</td></tr>'}</tbody>
+        </table>
+      `;
+
+      window.DN_ACTIVE_PDF_FN = function() {
+        const { jsPDF } = window.jspdf;
+        const format = window.DN_PDF_CFG.paperSize === 'F4' ? [215, 330] : 'a4';
+        const doc = new jsPDF({ orientation: window.DN_PDF_CFG.orientation, unit: 'mm', format: format });
+        const startY = drawNotarisPdfHeader(doc, 'REKAPITULASI OWNER — ' + periodLbl.toUpperCase());
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'bold');
+        doc.text('Total Order: ' + list.length + ' | Nilai: ' + formatRupiah(grandTotal) + ' | Lunas: ' + formatRupiah(grandPaid) + ' | Sisa: ' + formatRupiah(Math.max(0, grandTotal - grandPaid)), 14, startY);
+        doc.autoTable({
+          startY: startY + 5,
+          headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+          styles: { fontSize: 8, cellPadding: 2.5 },
+          head: [['Konsumen & Mitra', 'Akta & Tgl Akad', 'Pekerjaan & Kendala', 'Total / Sisa']],
+          body: list.map(o => {
+            const tot = (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const pd = (o.scopes || []).filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+            const scText = (o.scopes || []).map(s => '• ' + s.name + ' [' + (s.status || 'belum') + (s.status === 'kendala' && s.issueNote ? ': ' + s.issueNote : '') + ']').join('\n');
+            return [
+              (o.konsumen || '-') + '\n' + (o.kategoriTipe || 'Mitra') + ' — ' + (o.kategoriNama || '-') + ' (' + o.id + ')',
+              (o.jenisAkta || '-') + '\nAkad: ' + (o.tglAkad || '-'),
+              scText || '-',
+              formatRupiah(tot) + '\nSisa: ' + formatRupiah(Math.max(0, tot - pd))
+            ];
+          })
+        });
+        doc.save('Rekap_Owner_' + periodLbl.replace(/\s+/g, '_') + '.pdf');
+      };
+      document.getElementById('quotation-modal').classList.remove('hidden');
+    }
 
     function jumpToOrderFromKpi(menuKey, orderId) {
       closeModal('kpi-detail-modal');
@@ -872,7 +1067,8 @@
     }
 
     function openKpiDetailModal(category, filterKey) {
-      const orders = window.DN_ORDERS || [];
+      const orders = getKpiFilteredOrders();
+      const periodLbl = getKpiPeriodLabel();
       let title = 'Detail Ringkasan';
       let subtitle = '';
       let html = '';
@@ -889,50 +1085,77 @@
           : filterKey === 'selesai'
             ? orders.filter(o => (o.scopes || []).length > 0 && (o.scopes || []).every(s => s.status === 'selesai'))
             : orders;
-        title = filterKey === 'berjalan' ? 'Order Masih Berjalan' : filterKey === 'selesai' ? 'Order Selesai Semua' : 'Total Order Masuk';
+        title = (filterKey === 'berjalan' ? 'Order Masih Berjalan' : filterKey === 'selesai' ? 'Order Selesai Semua' : 'Total Order Masuk') + ' (' + periodLbl + ')';
         subtitle = list.length + ' Konsumen / Order ditemukan';
         html = list.length ? list.map(o => {
           const done = (o.scopes || []).filter(s => s.status === 'selesai').length;
           const tot = (o.scopes || []).length;
           return `
-            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen || '-')}</div>
-                <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400">${fmtMitra(o)} • ${escapeHtml(o.jenisAkta || '-')}</div>
-                <div class="text-[11px] text-slate-500">Order: ${escapeHtml(o.id)} • Akad: ${escapeHtml(o.tglAkad || '-')} • Progres: ${done}/${tot}</div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold">Pantau Progres</button>
-                <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Dokumen &amp; Box</button>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-1.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-0.5">
+                  <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen || '-')}</div>
+                  <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400">${fmtMitra(o)} • ${escapeHtml(o.jenisAkta || '-')}</div>
+                  <div class="text-[11px] text-slate-500">Order: ${escapeHtml(o.id)} • Akad: ${escapeHtml(o.tglAkad || '-')} • Progres: ${done}/${tot}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold">Pantau</button>
+                  <button type="button" onclick="jumpToOrderFromKpi('menu3', '${escapeHtml(o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Box</button>
+                </div>
               </div>
             </div>`;
-        }).join('') : '<div class="text-center py-8 text-slate-400 italic">Belum ada data order pada kategori ini.</div>';
+        }).join('') : '<div class="text-center py-8 text-slate-400 italic">Belum ada data order pada rentang waktu ini.</div>';
       } else if (category === 'scopes') {
-        const items = [];
+        const groupedByOrder = [];
+        let totalItems = 0;
         orders.forEach(o => {
-          (o.scopes || []).forEach(s => {
-            const match =
-              (filterKey === 'belum' && (!s.status || s.status === 'belum')) ||
-              (filterKey === 'proses' && s.status === 'proses') ||
-              (filterKey === 'kendala' && s.status === 'kendala') ||
-              (filterKey === 'selesai' && s.status === 'selesai') ||
-              (filterKey === 'lunas' && s.isPaid) ||
-              (filterKey === 'piutang' && !s.isPaid);
-            if (match) items.push({ o: o, s: s });
-          });
+          const matchedScopes = (o.scopes || []).filter(s =>
+            (filterKey === 'belum' && (!s.status || s.status === 'belum')) ||
+            (filterKey === 'proses' && s.status === 'proses') ||
+            (filterKey === 'kendala' && s.status === 'kendala') ||
+            (filterKey === 'selesai' && s.status === 'selesai') ||
+            (filterKey === 'lunas' && s.isPaid) ||
+            (filterKey === 'piutang' && !s.isPaid)
+          );
+          if (matchedScopes.length) {
+            totalItems += matchedScopes.length;
+            groupedByOrder.push({ o: o, scopes: matchedScopes });
+          }
         });
-        const labels = { belum: 'Pekerjaan Belum Mulai', proses: 'Pekerjaan Sedang Proses', kendala: 'Pekerjaan Ada Kendala', selesai: 'Pekerjaan Selesai', lunas: 'Tagihan Lunas', piutang: 'Tagihan Belum Lunas (Piutang)' };
-        title = labels[filterKey] || 'Detail Pekerjaan';
-        subtitle = items.length + ' item pekerjaan ditemukan';
-        html = items.length ? items.map(it => `
-          <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="space-y-0.5">
-              <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(it.o.konsumen || '-')} <span class="text-xs font-bold text-blue-700 dark:text-blue-400">• ${escapeHtml(it.s.name || '-')}</span></div>
-              <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${fmtMitra(it.o)} • Biaya: ${formatRupiah(it.s.cost)} • ${it.s.isPaid ? 'Lunas' : 'Piutang'}</div>
-              <div class="text-[11px] text-slate-500">Order: ${escapeHtml(it.o.id)} • Akad: ${escapeHtml(it.o.tglAkad || '-')}</div>
+        const labels = {
+          belum: 'Intip Pekerjaan Belum Mulai',
+          proses: 'Intip Pekerjaan Sedang Proses',
+          kendala: 'Intip Pekerjaan Ada Kendala',
+          selesai: 'Intip Pekerjaan Selesai',
+          lunas: 'Intip Tagihan Lunas',
+          piutang: 'Intip Tagihan Belum Lunas (Piutang)'
+        };
+        title = (labels[filterKey] || 'Detail Pekerjaan') + ' (' + periodLbl + ')';
+        subtitle = groupedByOrder.length + ' Konsumen • ' + totalItems + ' item pekerjaan';
+        html = groupedByOrder.length ? groupedByOrder.map(g => {
+          const scopeRowsHtml = g.scopes.map(s => `
+            <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-slate-800 dark:text-slate-100">• ${escapeHtml(s.name || '-')} <span class="text-[10px] text-slate-400">(${escapeHtml(s.category || 'Umum')})</span></span>
+                <span class="font-extrabold text-[11px] ${s.isPaid ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">${formatRupiah(s.cost)} • ${s.isPaid ? 'Lunas' + (s.paidAt ? ' (' + escapeHtml(s.paidAt) + ')' : '') : 'Belum Bayar'}</span>
+              </div>
+              ${s.status === 'kendala' ? `<div class="text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800">Kendala: ${escapeHtml(s.issueNote || 'Belum ada catatan kendala')}</div>` : ''}
+              ${s.status === 'proses' && s.processNote ? `<div class="text-[11px] text-blue-700 dark:text-blue-300">Catatan Progres: ${escapeHtml(s.processNote)}</div>` : ''}
             </div>
-            <button type="button" onclick="jumpToOrderFromKpi('menu2', '${escapeHtml(it.o.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white font-bold shrink-0">Buka Order</button>
-          </div>`).join('') : '<div class="text-center py-8 text-slate-400 italic">Tidak ada item pada kategori ini.</div>';
+          `).join('');
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(g.o.konsumen || '-')}</div>
+                  <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400">${fmtMitra(g.o)} • ${escapeHtml(g.o.jenisAkta || '-')}</div>
+                  <div class="text-[11px] text-slate-500">Order: ${escapeHtml(g.o.id)} • Akad: ${escapeHtml(g.o.tglAkad || '-')}</div>
+                </div>
+                <button type="button" onclick="closeModal('kpi-detail-modal')" title="Tutup" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-rose-600 hover:text-white text-[11px] font-bold shrink-0">✕</button>
+              </div>
+              <div class="space-y-1.5">${scopeRowsHtml}</div>
+            </div>`;
+        }).join('') : '<div class="text-center py-8 text-slate-400 italic">Tidak ada pekerjaan pada kategori &amp; rentang waktu ini.</div>';
       } else if (category === 'docs') {
         if (filterKey === 'in_box') {
           const boxed = orders.filter(o => o.notaryProgress && o.notaryProgress.inBox);

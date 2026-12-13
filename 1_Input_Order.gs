@@ -119,7 +119,7 @@ function getInitialWorkspaceData(token) {
       ord.scopes.push({
         id: String(r[0] || ''), category: String(r[2] || ''), name: String(r[3] || ''), cost: Number(r[4]) || 0,
         status: String(r[5] || 'belum'), isPaid: r[6] === true || r[6] === 'TRUE',
-        paidAt: formatCellStringMenu1_(r[7], tz, 'dd MMM yyyy, HH:mm'), processNote: r[5] === 'proses' ? String(r[8] || '') : '',
+        paidAt: (r[7] instanceof Date ? Utilities.formatDate(r[7], tz, 'yyyy-MM-dd') : String(r[7] || '').trim()), processNote: r[5] === 'proses' ? String(r[8] || '') : '',
         issueNote: r[5] === 'kendala' ? String(r[8] || '') : ''
       });
     }
@@ -188,7 +188,26 @@ function getInitialWorkspaceData(token) {
     } catch (e) {}
   }
 
-  return { orders: ordersList.reverse(), pendingOrders: pendingList.reverse() };
+  let usedBytes = 0;
+  const quotaLimitMb = Number(session.quotaLimitMb) || 1024;
+  try {
+    const cacheKey = 'DN_STORAGE_' + String(session.rootFolderId || '');
+    const cachedBytes = CacheService.getScriptCache().get(cacheKey);
+    if (cachedBytes !== null && cachedBytes !== undefined) {
+      usedBytes = Number(cachedBytes) || 0;
+    } else if (session.rootFolderId && typeof hitungUkuranFolderBytes === 'function') {
+      usedBytes = hitungUkuranFolderBytes(DriveApp.getFolderById(session.rootFolderId));
+      CacheService.getScriptCache().put(cacheKey, String(usedBytes), 300);
+    }
+  } catch (e) { usedBytes = 0; }
+  const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
+  const usagePct = quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0;
+
+  return {
+    orders: ordersList.reverse(),
+    pendingOrders: pendingList.reverse(),
+    storageInfo: { usedBytes: usedBytes, usedMb: usedMb, quotaLimitMb: quotaLimitMb, usagePct: usagePct }
+  };
 }
 
 function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, filesList) {
