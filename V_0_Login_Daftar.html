@@ -68,6 +68,11 @@
         </div>
         <span id="login-tank-text" class="relative z-10 drop-shadow-xs">Masuk ke Ruang Kerja</span>
       </button>
+      <div class="text-center pt-1">
+        <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+          Lupa Kata Sandi?
+        </button>
+      </div>
     </form>
 
     <!-- FORM DAFTAR NOTARIS BARU -->
@@ -139,10 +144,72 @@
   </div>
 </div>
 
+<!-- Modal Lupa Kata Sandi -->
+<div id="forgot-password-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl text-xs">
+    <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Reset Kata Sandi (Lupa Password)</h3>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Verifikasi username, nama akun, &amp; email terdaftar untuk kirim sandi baru.</p>
+      </div>
+      <button type="button" onclick="document.getElementById('forgot-password-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">&times;</button>
+    </div>
+    <form onsubmit="submitForgotPasswordGAS(event)" class="space-y-3">
+      <div>
+        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Username Akun *</label>
+        <input type="text" id="fp-username" required placeholder="Contoh: notaris.ardan" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Lengkap / Nama Kantor *</label>
+        <input type="text" id="fp-fullname" required placeholder="Ketik nama Anda atau nama kantor" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Email Terdaftar *</label>
+        <input type="email" id="fp-email" required placeholder="email.terdaftar@gmail.com" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('forgot-password-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">Batal</button>
+        <button type="submit" id="fp-submit-btn" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 text-white font-extrabold shadow-md">Kirim Sandi Baru ke Email</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   window.DN_SESSION = null;
   window.DN_LOGO_DATA_URL = '';
   let regLogoPayload = null;
+
+
+  function openForgotPasswordModal() {
+    document.getElementById('fp-username').value = document.getElementById('login-username')?.value.trim() || '';
+    document.getElementById('fp-fullname').value = '';
+    document.getElementById('fp-email').value = '';
+    document.getElementById('forgot-password-modal').classList.remove('hidden');
+  }
+
+  function submitForgotPasswordGAS(e) {
+    e.preventDefault();
+    const btn = document.getElementById('fp-submit-btn');
+    btn.disabled = true; btn.textContent = 'Memverifikasi & Mengirim...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Kirim Sandi Baru ke Email';
+        document.getElementById('forgot-password-modal').classList.add('hidden');
+        if (typeof showAppAlert === 'function') showAppAlert('Reset Sandi Berhasil', res.message, 'success');
+        else if (typeof showToast === 'function') showToast(res.message, 'success');
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Kirim Sandi Baru ke Email';
+        if (typeof showAppAlert === 'function') showAppAlert('Verifikasi Gagal', err.message || 'Gagal mereset kata sandi.', 'error');
+        else if (typeof showToast === 'function') showToast(err.message || 'Gagal mereset kata sandi.', 'error');
+      })
+      .forgotPasswordResetGAS({
+        username: document.getElementById('fp-username').value.trim(),
+        fullName: document.getElementById('fp-fullname').value.trim(),
+        email: document.getElementById('fp-email').value.trim()
+      });
+  }
 
   function switchAuthTab(tab) {
     const isLogin = tab === 'login';

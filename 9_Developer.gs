@@ -734,6 +734,29 @@ function saveMaintenanceSettingsDevGAS(token, payload) {
 /**
  * ACC & Perpanjang Otomatis Masa Aktif Notaris + Kirim Kuitansi JPG
  */
+
+function resolveParentNotarisIdGAS(authSS, rawId) {
+  const target = String(rawId || '').trim();
+  if (!target) return '';
+  const uSheet = authSS.getSheetByName('Users_Notaris');
+  const uRows = uSheet.getDataRange().getValues();
+  for (let i = 1; i < uRows.length; i++) {
+    if (String(uRows[i][0]) === target) {
+      return String(uRows[i][5] || uRows[i][0]);
+    }
+  }
+  const sRoute = authSS.getSheetByName('Staff_Routing');
+  if (sRoute && sRoute.getLastRow() > 1) {
+    const rRows = sRoute.getRange(1, 1, sRoute.getLastRow(), 4).getValues();
+    for (let i = 1; i < rRows.length; i++) {
+      if (String(rRows[i][3]) === target) {
+        return String(rRows[i][1] || target);
+      }
+    }
+  }
+  return target;
+}
+
 function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
   const session = getSessionFromToken(token);
   if (session.role !== 'Developer') throw new Error('Akses ditolak.');
@@ -762,7 +785,7 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
     const curStatus = String(reqData[11] || '');
     if (curStatus === 'APPROVED' || curStatus === 'DISETUJUI') throw new Error('Request ini sudah disetujui sebelumnya.');
 
-    const notarisId = String(reqData[1]);
+    const notarisId = resolveParentNotarisIdGAS(authSS, String(reqData[1]));
     const months = Math.max(1, Number(reqData[5]) || 1);
     const uSheet = authSS.getSheetByName('Users_Notaris');
     const uRows = uSheet.getDataRange().getValues();
@@ -866,7 +889,7 @@ function pendingNegoMaintenanceRequestDevGAS(token, payload) {
     for (let i = 1; i < reqRows.length; i++) {
       if (String(reqRows[i][0]) === reqId) {
         const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-        const notarisId = String(reqRows[i][1]);
+        const notarisId = resolveParentNotarisIdGAS(authSS, String(reqRows[i][1]));
         sheets.sReq.getRange(i + 1, 12).setValue('PENDING_NEGO');
         sheets.sReq.getRange(i + 1, 14).setValue(nowStr);
         sheets.sReq.getRange(i + 1, 15).setValue(devNote);
@@ -920,7 +943,7 @@ function rejectMaintenanceRequestDevGAS(token, payloadOrReqId) {
     for (let i = 1; i < reqRows.length; i++) {
       if (String(reqRows[i][0]) === reqId) {
         const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-        const notarisId = String(reqRows[i][1]);
+        const notarisId = resolveParentNotarisIdGAS(authSS, String(reqRows[i][1]));
         sheets.sReq.getRange(i + 1, 12).setValue('REJECTED');
         sheets.sReq.getRange(i + 1, 14).setValue(nowStr);
         sheets.sReq.getRange(i + 1, 15).setValue(devNote);

@@ -680,7 +680,7 @@ function loginUser(payload) {
       };
 
       CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.notarisId) };
+      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId) };
     }
   }
 
@@ -753,7 +753,7 @@ function loginUser(payload) {
             permissions: permissions
           };
           CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.notarisId) };
+          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId) };
         }
       }
     }
@@ -880,7 +880,7 @@ function resumeSessionGAS(token) {
     session: sessionObj,
     logoDataUrl: logoDataUrl,
     maintenanceConfig: sessionObj.role === 'Developer' ? null : getMaintenancePublicConfigGAS(),
-    latestMaintStatus: sessionObj.role === 'Developer' ? null : getLatestMaintStatusForNotaris(sessionObj.notarisId)
+    latestMaintStatus: sessionObj.role === 'Developer' ? null : getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId)
   };
 }
 
@@ -900,17 +900,34 @@ function logNotificationAckGAS(token, notifType, detail) {
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const officeId = session.parentNotarisId || session.notarisId;
     const officeName = session.namaNotarisPpat || session.namaNotaris || '-';
-    sheets.sAck.appendRow([
+    const nType = String(notifType || 'MASA_AKTIF');
+    const uName = String(session.username || '').toLowerCase();
+    const ackRows = sheets.sAck.getDataRange().getValues();
+    let hitRow = -1;
+    for (let i = 1; i < ackRows.length; i++) {
+      if (String(ackRows[i][1]) === String(officeId) &&
+          String(ackRows[i][3]).toLowerCase() === uName &&
+          String(ackRows[i][6]) === nType) {
+        hitRow = i + 1;
+        break;
+      }
+    }
+    const rowVals = [
       'ACK-' + Date.now(),
       officeId,
       officeName,
       session.username,
       session.namaNotaris,
       session.role,
-      String(notifType || 'MASA_AKTIF'),
+      nType,
       String(detail || ''),
       nowStr
-    ]);
+    ];
+    if (hitRow !== -1) {
+      sheets.sAck.getRange(hitRow, 1, 1, 9).setValues([rowVals]);
+    } else {
+      sheets.sAck.appendRow(rowVals);
+    }
     return { success: true };
   });
 }
@@ -951,11 +968,12 @@ function submitMaintenanceRenewalGAS(token, payload) {
     const bankTujuan = String(payload.bankTujuan || 'QRIS');
     const catatan = String(payload.catatan || '').trim();
 
+    const parentOfficeId = String(session.parentNotarisId || session.notarisId || '');
     sheets.sReq.appendRow([
       reqId,
-      session.notarisId,
+      parentOfficeId,
       session.namaNotarisPpat || session.namaNotaris,
-      session.namaNotaris + ' (@' + session.username + ')',
+      session.namaNotaris + ' (@' + session.username + ' • ' + session.role + ')',
       paketLabel,
       months,
       nominal,
@@ -995,5 +1013,144 @@ function submitMaintenanceRenewalGAS(token, payload) {
       reqId: reqId,
       message: 'Konfirmasi perpanjangan (' + reqId + ') berhasil dikirim ke Developer. Mohon tunggu verifikasi.'
     };
+  });
+}
+
+function calcNameSimilarityPct(a, b) {
+  const clean = s => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const s1 = clean(a);
+  const s2 = clean(b);
+  if (!s1 || !s2) return 0;
+  if (s1 === s2 || s2.indexOf(s1) !== -1 || s1.indexOf(s2) !== -1) return 100;
+
+  // Token overlap + Bigram Dice similarity (ambil nilai tertinggi)
+  const t1 = s1.split(' ').filter(Boolean);
+  const t2 = s2.split(' ').filter(Boolean);
+  let tokenMatches = 0;
+  t1.forEach(w => { if (t2.some(x => x === w || x.indexOf(w) !== -1 || w.indexOf(x) !== -1)) tokenMatches++; });
+  const tokenPct = Math.round((tokenMatches / Math.max(1, Math.min(t1.length, t2.length))) * 100);
+
+  const bigrams = str => {
+    const out = [];
+    const compact = str.replace(/\s+/g, '');
+    for (let i = 0; i < compact.length - 1; i++) out.push(compact.slice(i, i + 2));
+    return out;
+  };
+  const b1 = bigrams(s1);
+  const b2 = bigrams(s2);
+  if (!b1.length || !b2.length) return tokenPct;
+  let inter = 0;
+  const b2Copy = b2.slice();
+  b1.forEach(bg => {
+    const idx = b2Copy.indexOf(bg);
+    if (idx !== -1) { inter++; b2Copy.splice(idx, 1); }
+  });
+  const dicePct = Math.round((2 * inter / (b1.length + b2.length)) * 100);
+  return Math.max(tokenPct, dicePct);
+}
+
+/**
+ * Lupa Password: Validasi Username + Email cocok + Kemiripan Nama minimal 50%, lalu kirim sandi sementara ke email
+ */
+function forgotPasswordResetGAS(payload) {
+  const username = String(payload && payload.username || '').trim().toLowerCase();
+  const fullName = String(payload && payload.fullName || '').trim();
+  const email = String(payload && payload.email || '').trim().toLowerCase();
+
+  if (!username || !fullName || !email) {
+    throw new Error('Username, Nama Lengkap/Kantor, dan Email wajib diisi semua.');
+  }
+  if (email.indexOf('@') === -1) {
+    throw new Error('Format alamat email tidak valid.');
+  }
+
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (!authDbId) throw new Error('Database Auth belum siap.');
+
+  return runWithLock(function() {
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const uSheet = authSS.getSheetByName('Users_Notaris');
+    const uRows = uSheet.getDataRange().getValues();
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    let tempPwd = '';
+    for (let k = 0; k < 8; k++) tempPwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    const tempHash = hashPassword(tempPwd);
+
+    // 1. Cek di Users_Notaris (Owner / Legacy)
+    for (let i = 1; i < uRows.length; i++) {
+      const r = uRows[i];
+      if (String(r[2]).trim().toLowerCase() === username) {
+        const regEmail = String(r[20] || '').trim().toLowerCase();
+        if (!regEmail) throw new Error('Akun ini belum memiliki email terdaftar. Hubungi Developer untuk reset sandi.');
+        if (regEmail !== email) throw new Error('Email yang dimasukkan tidak cocok dengan email terdaftar pada akun ini.');
+
+        const sim1 = calcNameSimilarityPct(fullName, String(r[1] || ''));
+        const sim2 = calcNameSimilarityPct(fullName, String(r[16] || ''));
+        const bestSim = Math.max(sim1, sim2);
+        if (bestSim < 50) {
+          throw new Error('Nama yang dimasukkan kurang cocok dengan data akun (kemiripan ' + bestSim + '%, minimal 50%).');
+        }
+
+        uSheet.getRange(i + 1, 4).setValue(tempHash);
+        sendNotarisNotificationEmail(
+          regEmail,
+          'Reset Kata Sandi (Lupa Password) — DN Smart (@' + username + ')',
+          'RESET KATA SANDI AKUN',
+          'Kata Sandi Sementara Akun Anda',
+          'Yth. <strong>' + String(r[16] || r[1]) + '</strong>,<br/>Permintaan reset kata sandi untuk akun Anda telah terverifikasi. Gunakan kata sandi sementara berikut untuk masuk:',
+          [
+            { label: 'Username', value: username },
+            { label: 'Kata Sandi Baru', value: tempPwd }
+          ],
+          'Demi keamanan, segera ganti kata sandi sementara ini setelah Anda berhasil masuk melalui menu Profil / Ganti Password.'
+        );
+        return { success: true, message: 'Verifikasi berhasil! Kata sandi baru telah dikirim ke email ' + regEmail + '.' };
+      }
+    }
+
+    // 2. Cek di Staff_Routing -> Staff_Users
+    const sRoute = authSS.getSheetByName('Staff_Routing');
+    if (sRoute && sRoute.getLastRow() > 1) {
+      const rRows = sRoute.getRange(1, 1, sRoute.getLastRow(), 4).getValues();
+      for (let i = 1; i < rRows.length; i++) {
+        if (String(rRows[i][0]).trim().toLowerCase() === username) {
+          const dbMasterId = String(rRows[i][2] || '');
+          if (!dbMasterId) break;
+          const mSS = SpreadsheetApp.openById(dbMasterId);
+          const sSt = mSS.getSheetByName('Staff_Users');
+          if (!sSt || sSt.getLastRow() <= 1) break;
+          const stRows = sSt.getDataRange().getValues();
+          for (let j = 1; j < stRows.length; j++) {
+            if (String(stRows[j][2]).trim().toLowerCase() === username) {
+              const regEmail = String(stRows[j][6] || '').trim().toLowerCase();
+              if (!regEmail) throw new Error('Akun karyawan ini belum memiliki email terdaftar. Hubungi Owner atau Developer.');
+              if (regEmail !== email) throw new Error('Email yang dimasukkan tidak cocok dengan email terdaftar pada akun ini.');
+
+              const bestSim = calcNameSimilarityPct(fullName, String(stRows[j][1] || ''));
+              if (bestSim < 50) {
+                throw new Error('Nama yang dimasukkan kurang cocok dengan data akun (kemiripan ' + bestSim + '%, minimal 50%).');
+              }
+
+              sSt.getRange(j + 1, 4).setValue(tempHash);
+              sendNotarisNotificationEmail(
+                regEmail,
+                'Reset Kata Sandi (Lupa Password) — DN Smart (@' + username + ')',
+                'RESET KATA SANDI KARYAWAN',
+                'Kata Sandi Sementara Akun Anda',
+                'Yth. <strong>' + String(stRows[j][1]) + '</strong>,<br/>Permintaan reset kata sandi untuk akun karyawan Anda telah terverifikasi. Gunakan kata sandi sementara berikut untuk masuk:',
+                [
+                  { label: 'Username', value: username },
+                  { label: 'Kata Sandi Baru', value: tempPwd }
+                ],
+                'Demi keamanan, segera ganti kata sandi setelah Anda berhasil masuk.'
+              );
+              return { success: true, message: 'Verifikasi berhasil! Kata sandi baru telah dikirim ke email ' + regEmail + '.' };
+            }
+          }
+        }
+      }
+    }
+
+    throw new Error('Username tidak ditemukan.');
   });
 }

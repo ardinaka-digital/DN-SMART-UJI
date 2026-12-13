@@ -103,10 +103,14 @@
               <input type="number" id="dev-cfg-warn-days" min="0" max="90" value="10" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
               <p class="text-[10px] text-slate-400 mt-1">Misal 10 = muncul dari H-10 sampai H-0 sebelum jatuh tempo.</p>
             </div>
-            <div>
-              <label class="block font-bold text-slate-300 mb-1">Jeda Muncul Ulang Setelah Disilang (Hari)</label>
-              <input type="number" id="dev-cfg-warn-interval" min="0" max="30" value="1" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
-              <p class="text-[10px] text-slate-400 mt-1">0 = muncul setiap login; 1 = muncul lagi keesokan harinya.</p>
+            <div class="flex flex-col justify-end">
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer font-semibold text-slate-200">
+                <input type="checkbox" id="dev-cfg-warn-daily" checked class="w-4 h-4 mt-0.5 accent-amber-400 shrink-0" />
+                <span>
+                  <span class="block text-xs font-bold text-white">Jeda 1 Hari Setelah Disilang</span>
+                  <span class="block text-[10px] text-slate-400 font-normal">Jika tidak dicentang, notifikasi muncul lagi setiap kali login.</span>
+                </span>
+              </label>
             </div>
             <div class="sm:col-span-2">
               <label class="block font-bold text-slate-300 mb-1">Ambang Sisa Kuota Cloud / Drive untuk Peringatan (%)</label>
@@ -631,14 +635,20 @@
               : '<span class="px-2 py-0.5 rounded bg-emerald-900 text-emerald-200 font-bold">Sisa ' + t.sisaHari + ' hari</span>';
 
           const staffHtml = (t.staffList || []).length
-            ? '<div class="mt-2 pt-2 border-t border-slate-800 space-y-1">' +
-              '<div class="text-[10px] font-bold text-slate-400 uppercase">Karyawan (' + t.staffList.length + '):</div>' +
+            ? `<div class="mt-2">
+                <button type="button" onclick="toggleDevStaffList('${escapeHtml(t.notarisId)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 text-[10px] font-bold border border-slate-700">
+                  Karyawan (${t.staffList.length}) &#9662;
+                </button>
+                <div id="dev-staff-box-${escapeHtml(t.notarisId)}" class="hidden mt-2 pt-2 border-t border-slate-800 space-y-1">` +
               t.staffList.map(st => `
-                <div class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-slate-800 text-[11px]">
-                  <span class="text-slate-200 truncate">${escapeHtml(st.nama)} <span class="text-slate-400">(@${escapeHtml(st.username)})</span></span>
-                  <button type="button" onclick="openDevPermDeleteModal('STAFF', '${escapeHtml(st.staffId)}', '${escapeHtml(t.notarisId)}')" class="px-2 py-0.5 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold shrink-0">Hapus Permanen</button>
+                <div class="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1.5 rounded-lg border border-slate-800 text-[11px]">
+                  <div class="min-w-0">
+                    <div class="text-slate-200 font-bold truncate">${escapeHtml(st.nama)} <span class="text-slate-400 font-normal">(@${escapeHtml(st.username)})</span></div>
+                    ${st.email ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(st.email)}</div>` : ''}
+                  </div>
+                  <button type="button" onclick="openDevPermDeleteModal('STAFF', '${escapeHtml(st.staffId)}', '${escapeHtml(t.notarisId)}')" class="px-2 py-0.5 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold shrink-0">Hapus</button>
                 </div>
-              `).join('') + '</div>'
+              `).join('') + '</div></div>'
             : '';
 
           return `
@@ -667,15 +677,17 @@
               <td class="py-3.5 px-4">
                 <span class="px-2.5 py-1 rounded-lg font-extrabold text-[10px] ${t.status === 'AKTIF' ? 'bg-emerald-600 text-white' : 'bg-rose-700 text-white'}">${escapeHtml(t.status)}</span>
               </td>
-              <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
-                <button type="button" onclick="openDevTenantDetailModal('${escapeHtml(t.notarisId)}')"
-                  class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg">Profil</button>
-                <button type="button" onclick="openDevEditById('${escapeHtml(t.notarisId)}')"
-                  class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg">Atur</button>
-                <button type="button" onclick="openNotarisPwdModalById('${escapeHtml(t.notarisId)}')"
-                  class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg">Password</button>
-                <button type="button" onclick="openDevPermDeleteModal('NOTARIS', '${escapeHtml(t.notarisId)}', '${escapeHtml(t.notarisId)}')"
-                  class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg">Hapus Permanen</button>
+              <td class="py-3.5 px-4 text-right w-40">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" onclick="openDevTenantDetailModal('${escapeHtml(t.notarisId)}')"
+                    class="px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg text-[11px]">Profil</button>
+                  <button type="button" onclick="openDevEditById('${escapeHtml(t.notarisId)}')"
+                    class="px-2 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px]">Atur</button>
+                  <button type="button" onclick="openNotarisPwdModalById('${escapeHtml(t.notarisId)}')"
+                    class="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px]">Sandi</button>
+                  <button type="button" onclick="openDevPermDeleteModal('NOTARIS', '${escapeHtml(t.notarisId)}', '${escapeHtml(t.notarisId)}')"
+                    class="px-2 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-[11px]">Hapus</button>
+                </div>
               </td>
             </tr>
           `;
@@ -896,7 +908,7 @@
     document.getElementById('dev-cfg-email').value = cfg.devEmail || devCachedEmail || '';
     document.getElementById('dev-cfg-wa').value = cfg.devWa || '';
     document.getElementById('dev-cfg-warn-days').value = (cfg.warnDaysBefore !== undefined ? cfg.warnDaysBefore : 10);
-    document.getElementById('dev-cfg-warn-interval').value = (cfg.warnIntervalDays !== undefined ? cfg.warnIntervalDays : 1);
+    document.getElementById('dev-cfg-warn-daily').checked = Number(cfg.warnIntervalDays !== undefined ? cfg.warnIntervalDays : 1) >= 1;
 
     const qPct = Number(cfg.quotaWarnRemainingPct !== undefined ? cfg.quotaWarnRemainingPct : 10);
     document.getElementById('dev-cfg-quota-pct').value = qPct;
@@ -1083,52 +1095,78 @@
         bankAccounts: banks,
         packages: packages,
         warnDaysBefore: Number(document.getElementById('dev-cfg-warn-days').value),
-        warnIntervalDays: Number(document.getElementById('dev-cfg-warn-interval').value),
+        warnIntervalDays: document.getElementById('dev-cfg-warn-daily').checked ? 1 : 0,
         quotaWarnRemainingPct: Number(document.getElementById('dev-cfg-quota-pct').value)
       });
+  }
+
+  function toggleDevStaffList(notarisId) {
+    const box = document.getElementById('dev-staff-box-' + notarisId);
+    if (box) box.classList.toggle('hidden');
+  }
+
+  function generateAutoReceiptNo(notarisId) {
+    const d = new Date();
+    const ymd = d.toISOString().slice(2, 10).replace(/-/g, '');
+    const rnd = Math.floor(1000 + Math.random() * 9000);
+    return 'KWT-' + (notarisId || 'DNS') + '-' + ymd + '-' + rnd;
   }
 
   function buildReceiptJpegDataUrl(opts) {
     const canvas = document.createElement('canvas');
     canvas.width = 1200;
-    canvas.height = 720;
+    canvas.height = 760;
     const ctx = canvas.getContext('2d');
+    const devEmailTxt = opts.devEmail || (devMaintCfg && devMaintCfg.devEmail) || devCachedEmail || 'ardinaka.digital@gmail.com';
 
-    // Background white
+    // Outer light canvas background (outside receipt card)
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, 1200, 760);
+
+    // Main Receipt Card Box
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 1200, 720);
+    ctx.fillRect(36, 28, 1128, 650);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 28, 1128, 650);
 
-    // Top Navy Header
-    const grad = ctx.createLinearGradient(0, 0, 1200, 0);
+    // Top Navy Header inside card
+    const grad = ctx.createLinearGradient(36, 28, 1164, 28);
     grad.addColorStop(0, '#0f172a');
     grad.addColorStop(1, '#1e3a8a');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1200, 150);
+    ctx.fillRect(36, 28, 1128, 148);
 
     // Gold Accent Line
     ctx.fillStyle = '#d97706';
-    ctx.fillRect(0, 150, 1200, 8);
+    ctx.fillRect(36, 176, 1128, 7);
 
     // Header Text
     ctx.fillStyle = '#fcd34d';
-    ctx.font = 'bold 20px Arial, sans-serif';
-    ctx.fillText('KUITANSI PEMBAYARAN RESMI', 56, 56);
+    ctx.font = 'bold 19px Arial, sans-serif';
+    ctx.fillText('KUITANSI PEMBAYARAN RESMI', 72, 74);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 38px Arial, sans-serif';
-    ctx.fillText('DN Smart — Digital Notaris Smart', 56, 106);
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.fillText('DN Smart — Digital Notaris Smart', 72, 120);
 
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = '18px Arial, sans-serif';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText('Email Resmi: ' + devEmailTxt, 72, 152);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px Arial, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('No: ' + (opts.receiptNo || 'KWT-' + Date.now()), 1144, 62);
-    ctx.fillText('Tanggal: ' + (opts.tanggal || new Date().toLocaleDateString('id-ID')), 1144, 96);
+    ctx.fillText('No: ' + (opts.receiptNo || generateAutoReceiptNo(opts.notarisId)), 1128, 84);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '17px Arial, sans-serif';
+    ctx.fillText('Tanggal: ' + (opts.tanggal || new Date().toLocaleDateString('id-ID')), 1128, 118);
     ctx.textAlign = 'left';
 
-    // Body Box
-    ctx.strokeStyle = '#cbd5e1';
+    // Inner Details Box
+    ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 2;
-    ctx.strokeRect(56, 194, 1088, 390);
+    ctx.strokeRect(72, 212, 1056, 330);
 
     const rows = [
       ['Telah Terima Dari', opts.namaKantor || '-'],
@@ -1136,55 +1174,53 @@
       ['Metode Pembayaran', opts.metodeBayar || 'Transfer / QRIS'],
       ['Untuk Pembayaran', opts.keterangan || 'Pemeliharaan Sistem DN Smart']
     ];
-    let y = 248;
+    let y = 262;
     rows.forEach(([lbl, val]) => {
       ctx.fillStyle = '#64748b';
-      ctx.font = 'bold 20px Arial, sans-serif';
-      ctx.fillText(lbl, 90, y);
+      ctx.font = 'bold 19px Arial, sans-serif';
+      ctx.fillText(lbl, 104, y);
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 22px Arial, sans-serif';
-      ctx.fillText(':  ' + String(val).slice(0, 62), 340, y);
-      y += 58;
+      ctx.font = 'bold 21px Arial, sans-serif';
+      ctx.fillText(':  ' + String(val).slice(0, 62), 344, y);
+      y += 54;
     });
 
-    // Nominal Pill
+    // Nominal Box
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(90, 480, 560, 74);
+    ctx.fillRect(72, 566, 560, 82);
     ctx.strokeStyle = '#1e3a8a';
     ctx.lineWidth = 2;
-    ctx.strokeRect(90, 480, 560, 74);
+    ctx.strokeRect(72, 566, 560, 82);
     ctx.fillStyle = '#475569';
-    ctx.font = 'bold 17px Arial, sans-serif';
-    ctx.fillText('JUMLAH PEMBAYARAN', 112, 508);
+    ctx.font = 'bold 16px Arial, sans-serif';
+    ctx.fillText('JUMLAH PEMBAYARAN', 96, 596);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 30px Arial, sans-serif';
     const nomStr = 'Rp ' + Math.round(Number(opts.nominal) || 0).toLocaleString('id-ID');
-    ctx.fillText(nomStr, 112, 542);
+    ctx.fillText(nomStr, 96, 632);
 
     // LUNAS Stamp
     ctx.save();
-    ctx.translate(960, 505);
+    ctx.translate(970, 606);
     ctx.rotate(-0.14);
     ctx.strokeStyle = '#059669';
     ctx.lineWidth = 6;
-    ctx.strokeRect(-115, -42, 230, 84);
+    ctx.strokeRect(-115, -38, 230, 76);
     ctx.fillStyle = '#059669';
-    ctx.font = 'bold 42px Arial, sans-serif';
+    ctx.font = 'bold 40px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('LUNAS', 0, 15);
+    ctx.fillText('LUNAS', 0, 14);
     ctx.restore();
     ctx.textAlign = 'left';
 
-    // Footer
+    // Outer Footer OUTSIDE the receipt card box
+    ctx.fillStyle = '#475569';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText('Dokumen ini diterbitkan secara elektronik oleh sistem DN Smart (' + devEmailTxt + ').', 36, 722);
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 628, 1200, 92);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '18px Arial, sans-serif';
-    ctx.fillText('Dokumen ini diterbitkan secara elektronik oleh sistem DN Smart.', 56, 672);
-    ctx.fillStyle = '#fcd34d';
-    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.font = 'bold 18px Arial, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('Developed by Ardinaka.Digital', 1144, 674);
+    ctx.fillText('Developed by Ardinaka.Digital', 1164, 722);
     ctx.textAlign = 'left';
 
     return canvas.toDataURL('image/jpeg', 0.94);
@@ -1203,7 +1239,7 @@
     const id = document.getElementById('dev-kwt-tenant')?.value || '';
     const t = devTenantsCache.find(x => x.notarisId === id);
     const dataUrl = buildReceiptJpegDataUrl({
-      receiptNo: 'KWT-' + id + '-' + new Date().toISOString().slice(0,10).replace(/-/g,''),
+      receiptNo: generateAutoReceiptNo(id),
       namaKantor: t ? t.namaNotaris : 'Kantor Notaris',
       notarisId: id,
       nominal: Number(document.getElementById('dev-kwt-nominal')?.value || 0),
@@ -1231,7 +1267,7 @@
     const keterangan = document.getElementById('dev-kwt-desc').value.trim();
     const nominal = Number(document.getElementById('dev-kwt-nominal').value) || 0;
     const metodeBayar = document.getElementById('dev-kwt-method').value.trim();
-    const receiptNo = 'KWT-' + id + '-' + Date.now().toString().slice(-6);
+    const receiptNo = generateAutoReceiptNo(id);
     const dataUrl = buildReceiptJpegDataUrl({
       receiptNo: receiptNo,
       namaKantor: t ? t.namaNotaris : 'Kantor Notaris',
@@ -1293,7 +1329,7 @@
     const modalEl = document.getElementById('dev-maint-action-modal');
     if (mode === 'APPROVE') {
       const jpgDataUrl = buildReceiptJpegDataUrl({
-        receiptNo: reqId,
+        receiptNo: generateAutoReceiptNo(r ? r.notarisId : 'ACC'),
         namaKantor: r ? r.namaKantor : '',
         notarisId: r ? r.notarisId : '',
         nominal: r ? r.nominal : 0,
@@ -1486,6 +1522,7 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 
 
