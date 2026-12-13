@@ -1424,6 +1424,7 @@
       try {
         const lastAck = Number(localStorage.getItem(key) || 0);
         if (!lastAck) return true;
+        if (intervalDays === 'ONCE') return false;
         const iv = Number(intervalDays !== undefined ? intervalDays : 1);
         if (iv <= 0) return true;
         return (Date.now() - lastAck) >= (iv * 86400000);
@@ -1494,7 +1495,8 @@
       const stReq = window.DN_LATEST_MAINT_STATUS;
       if (stReq && (stReq.status === 'PENDING_NEGO' || stReq.status === 'REJECTED' || stReq.status === 'DITOLAK' || stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI')) {
         const reqKey = 'STATUS_REQ_' + stReq.reqId + '_' + stReq.status;
-        if (shouldShowSoftNotif(reqKey, warnInterval)) {
+        const isApprovedReq = (stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI');
+        if (shouldShowSoftNotif(reqKey, isApprovedReq ? 'ONCE' : 0)) {
           const isNego = stReq.status === 'PENDING_NEGO';
           const isRej = (stReq.status === 'REJECTED' || stReq.status === 'DITOLAK');
           const borderCls = isRej ? 'border-rose-400' : (isNego ? 'border-sky-400' : 'border-emerald-400');
