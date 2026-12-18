@@ -181,25 +181,28 @@
       transform: translateY(-1px);
     }
 
-    /* Penyelarasan Outline, Sidebar & Permukaan Kartu Mengikuti Tema Aktif */
+    /* Penyelarasan Outline, Sidebar & Permukaan Kartu Mengikuti Tema Aktif (Anti-Tabrakan Dark/Light) */
     #app-sidebar { background-color: var(--dn-sidebar-bg) !important; border-right-color: var(--dn-border-dark) !important; }
     #mobile-bottom-nav { background-color: var(--dn-sidebar-bg) !important; border-top-color: var(--dn-border-dark) !important; }
-    #floating-user-pill { border-color: var(--dn-border-light) !important; }
+    html:not(.dark) #floating-user-pill { border-color: var(--dn-border-light) !important; }
     html.dark #floating-user-pill { background-color: var(--dn-surface-dark) !important; border-color: var(--dn-border-dark) !important; }
-    /* Penyelarasan Kartu, Panel, Modal, & Developer Screen Mengikuti Tema Aktif */
-    #app-main-content section,
-    #app-main-content .bg-white.rounded-2xl,
-    #app-main-content .bg-white.rounded-xl,
-    #developer-screen .rounded-2xl,
-    .fixed .rounded-2xl:not(#printable-quotation-sheet) {
+
+    /* Kartu, Panel, Modal, & Developer Screen */
+    html:not(.dark) #app-main-content section,
+    html:not(.dark) #app-main-content .bg-white.rounded-2xl,
+    html:not(.dark) #app-main-content .bg-white.rounded-xl,
+    html:not(.dark) .fixed .rounded-2xl:not(#printable-quotation-sheet) {
       border-color: var(--dn-border-light) !important;
       box-shadow: 0 8px 26px -12px rgba(7, 13, 25, 0.10);
     }
     html.dark #app-main-content section,
+    html.dark #app-main-content .bg-white.rounded-2xl,
+    html.dark #app-main-content .bg-white.rounded-xl,
     html.dark #app-main-content .dark\:bg-slate-900.rounded-2xl,
     html.dark #app-main-content .dark\:bg-slate-900.rounded-xl,
-    html.dark #developer-screen .bg-slate-900.rounded-2xl,
-    html.dark .fixed .dark\:bg-slate-900.rounded-2xl:not(#printable-quotation-sheet) {
+    html.dark .fixed .bg-white.rounded-2xl:not(#printable-quotation-sheet),
+    html.dark .fixed .dark\:bg-slate-900.rounded-2xl:not(#printable-quotation-sheet),
+    #developer-screen .rounded-2xl {
       background-color: var(--dn-surface-dark) !important;
       border-color: var(--dn-border-dark) !important;
       box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.55);
@@ -211,16 +214,24 @@
         radial-gradient(ellipse at 82% 80%, var(--dn-glow-2) 0%, transparent 56%) !important;
     }
 
-    /* Sub-header Card di Menu 1, 2, 3, 4 & Modal */
-    #app-main-content .bg-slate-50.border-b,
-    #app-main-content .bg-slate-100.border-b {
+    /* Sub-header Card di Menu 1, 2, 3, 4 & Modal (Semua Varian Opacity /50 /60 /80 Aman) */
+    html:not(.dark) #app-main-content .bg-slate-50.border-b,
+    html:not(.dark) #app-main-content .bg-slate-100.border-b,
+    html:not(.dark) .fixed .bg-slate-50.border-b,
+    html:not(.dark) .fixed .bg-slate-100.border-b {
       background-color: var(--dn-header-bg-light) !important;
       border-bottom-color: var(--dn-border-light) !important;
     }
-    html.dark #app-main-content .dark\:bg-slate-800\/50.border-b,
-    html.dark #app-main-content .dark\:bg-slate-800.border-b {
+    html.dark #app-main-content .bg-slate-50.border-b,
+    html.dark #app-main-content .bg-slate-100.border-b,
+    html.dark #app-main-content [class*="dark:bg-slate-800"].border-b,
+    html.dark #app-main-content [class*="dark:bg-slate-900"].border-b,
+    html.dark .fixed .bg-slate-50.border-b,
+    html.dark .fixed .bg-slate-100.border-b,
+    html.dark .fixed [class*="dark:bg-slate-800"].border-b {
       background-color: var(--dn-header-bg-dark) !important;
       border-bottom-color: var(--dn-border-dark) !important;
+      color: #f8fafc !important;
     }
 
     /* Seluruh Tabel di Menu 1, 2, 3, 4, Modal & Developer (kecuali Kertas Cetak PDF) */
@@ -228,14 +239,14 @@
     #developer-screen table {
       animation: fadeSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    #app-main-content table thead tr,
-    #developer-screen table thead tr {
+    html:not(.dark) #app-main-content table thead tr {
       background: var(--dn-thead-bg-light) !important;
       color: var(--dn-accent-text-light) !important;
       border-bottom: 1.5px solid var(--dn-border-light) !important;
     }
+    html.dark #app-main-content table thead,
     html.dark #app-main-content table thead tr,
-    html.dark #developer-screen table thead tr,
+    #developer-screen table thead,
     #developer-screen table thead tr {
       background: var(--dn-thead-bg-dark) !important;
       color: var(--dn-accent-text-dark) !important;
@@ -245,16 +256,16 @@
     #developer-screen table thead th {
       color: inherit !important;
     }
-    #app-main-content table tbody tr,
-    #developer-screen table tbody tr {
+    html:not(.dark) #app-main-content table tbody tr {
       border-color: var(--dn-border-light) !important;
       transition: background-color 0.16s ease;
     }
     html.dark #app-main-content table tbody tr,
     #developer-screen table tbody tr {
       border-color: var(--dn-border-dark) !important;
+      transition: background-color 0.16s ease;
     }
-    #app-main-content table tbody tr:hover {
+    html:not(.dark) #app-main-content table tbody tr:hover {
       background-color: var(--dn-row-hover-light) !important;
     }
     html.dark #app-main-content table tbody tr:hover,
@@ -262,14 +273,12 @@
       background-color: var(--dn-row-hover-dark) !important;
     }
 
-    /* Input & Select Outline Elegan Mengikuti Tema */
-    #app-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-    #app-main-content select,
-    #app-main-content textarea,
-    #developer-screen input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-    #developer-screen select,
-    #developer-screen textarea {
+    /* Input, Select & Textarea Outline Elegan */
+    html:not(.dark) #app-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    html:not(.dark) #app-main-content select,
+    html:not(.dark) #app-main-content textarea {
       border-color: var(--dn-input-border-light) !important;
+      color: #0f172a;
     }
     html.dark #app-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     html.dark #app-main-content select,
@@ -278,6 +287,7 @@
     #developer-screen select,
     #developer-screen textarea {
       border-color: var(--dn-input-border-dark) !important;
+      color: #f1f5f9;
     }
     #app-main-content input:focus,
     #app-main-content select:focus,
@@ -294,28 +304,31 @@
     #developer-screen h2, #developer-screen h3, #developer-screen h4 {
       letter-spacing: -0.01em;
     }
-    #app-main-content .text-blue-700,
-    #app-main-content .text-blue-600,
-    #app-main-content .text-amber-700 {
+    html:not(.dark) #app-main-content .text-blue-700,
+    html:not(.dark) #app-main-content .text-blue-600,
+    html:not(.dark) #app-main-content .text-amber-700 {
       color: var(--dn-accent-text-light) !important;
     }
     html.dark #app-main-content .dark\:text-blue-400,
     html.dark #app-main-content .dark\:text-blue-300,
     html.dark #app-main-content .text-blue-400,
+    html.dark #app-main-content .text-blue-300,
+    html.dark #app-main-content .text-blue-700,
+    html.dark #app-main-content .text-blue-600,
     html.dark #app-main-content .dark\:text-amber-300,
     html.dark #app-main-content .text-amber-300,
     #developer-screen .text-amber-300 {
       color: var(--dn-accent-text-dark) !important;
     }
-    #app-main-content .bg-blue-50,
-    #app-main-content .bg-blue-100 {
+    html:not(.dark) #app-main-content .bg-blue-50,
+    html:not(.dark) #app-main-content .bg-blue-100 {
       background-color: var(--dn-row-hover-light) !important;
       border-color: var(--dn-border-light) !important;
     }
-    html.dark #app-main-content .dark\:bg-blue-950,
-    html.dark #app-main-content .dark\:bg-blue-950\/40,
-    html.dark #app-main-content .dark\:bg-blue-950\/30,
-    html.dark #app-main-content .dark\:bg-blue-900\/30 {
+    html.dark #app-main-content .bg-blue-50,
+    html.dark #app-main-content .bg-blue-100,
+    html.dark #app-main-content [class*="dark:bg-blue-950"],
+    html.dark #app-main-content [class*="dark:bg-blue-900"] {
       background-color: var(--dn-row-hover-dark) !important;
       border-color: var(--dn-border-dark) !important;
     }
@@ -337,6 +350,19 @@
       border: 1px solid var(--dn-border-dark) !important;
       color: var(--dn-accent-text-dark) !important;
       font-weight: 700;
+    }
+
+    /* Pill Pemilih Tema Warna Mengikuti Aksen Tema Aktif */
+    html:not(.dark) #floating-user-pill button[onclick="cycleColorTheme()"] {
+      background-color: var(--dn-row-hover-light) !important;
+      border-color: var(--dn-border-light) !important;
+      color: var(--dn-accent-text-light) !important;
+    }
+    html.dark #floating-user-pill button[onclick="cycleColorTheme()"],
+    #developer-screen button[onclick="cycleColorTheme()"] {
+      background-color: var(--dn-row-hover-dark) !important;
+      border-color: var(--dn-border-dark) !important;
+      color: var(--dn-accent-text-dark) !important;
     }
 
     /* Tombol Aksi Utama Non-Semantik Mengikuti Gradien Tema */
@@ -1913,7 +1939,8 @@
     function shouldShowSoftNotif(notifType, intervalDays) {
       if (dnSessionDismissedNotifs[notifType]) return false;
       const s = window.DN_SESSION || {};
-      const key = 'dn_notif_ack_' + notifType + '_' + (s.notarisId || '') + '_' + (s.username || '');
+      const officeId = s.parentNotarisId || s.notarisId || '';
+      const key = 'dn_notif_ack_' + notifType + '_' + officeId + '_' + String(s.username || '').toLowerCase();
       try {
         const lastAck = Number(localStorage.getItem(key) || 0);
         if (!lastAck) return true;
@@ -1929,8 +1956,14 @@
       const card = document.getElementById('soft-notif-card-' + notifType);
       if (card) card.remove();
       const s = window.DN_SESSION || {};
-      const key = 'dn_notif_ack_' + notifType + '_' + (s.notarisId || '') + '_' + (s.username || '');
+      const officeId = s.parentNotarisId || s.notarisId || '';
+      const key = 'dn_notif_ack_' + notifType + '_' + officeId + '_' + String(s.username || '').toLowerCase();
       try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+      const stReq = window.DN_LATEST_MAINT_STATUS;
+      if (stReq && ('STATUS_REQ_' + stReq.reqId + '_' + stReq.status) === notifType &&
+          (stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI')) {
+        stReq.isAcked = true;
+      }
       if (s.token) {
         google.script.run.logNotificationAckGAS(s.token, notifType, detailText || '');
       }
@@ -1989,7 +2022,7 @@
       if (stReq && (stReq.status === 'PENDING_NEGO' || stReq.status === 'REJECTED' || stReq.status === 'DITOLAK' || stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI')) {
         const reqKey = 'STATUS_REQ_' + stReq.reqId + '_' + stReq.status;
         const isApprovedReq = (stReq.status === 'APPROVED' || stReq.status === 'DISETUJUI');
-        if (shouldShowSoftNotif(reqKey, isApprovedReq ? 'ONCE' : 0)) {
+        if (!(isApprovedReq && stReq.isAcked) && shouldShowSoftNotif(reqKey, isApprovedReq ? 'ONCE' : 0)) {
           const isNego = stReq.status === 'PENDING_NEGO';
           const isRej = (stReq.status === 'REJECTED' || stReq.status === 'DITOLAK');
           const borderCls = isRej ? 'border-rose-400' : (isNego ? 'border-sky-400' : 'border-emerald-400');

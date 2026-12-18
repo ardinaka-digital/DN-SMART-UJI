@@ -269,7 +269,7 @@ function logEmailSendGAS_(toEmail, subject, badgeType, status, errorMsg, attachm
 }
 
 
-function getLatestMaintStatusForNotaris(notarisId) {
+function getLatestMaintStatusForNotaris(notarisId, username) {
   try {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     if (!authDbId || !notarisId) return null;
@@ -279,14 +279,35 @@ function getLatestMaintStatusForNotaris(notarisId) {
     const rows = sReq.getDataRange().getValues();
     for (let i = rows.length - 1; i >= 1; i--) {
       if (String(rows[i][1] || '') === String(notarisId)) {
+        const reqId = String(rows[i][0] || '');
+        const status = String(rows[i][11] || '');
+        let isAcked = false;
+        const isApproved = (status === 'APPROVED' || status === 'DISETUJUI');
+        if (isApproved && username) {
+          const sAck = authSS.getSheetByName('Notification_Ack_Logs');
+          if (sAck) {
+            const targetKey = 'STATUS_REQ_' + reqId + '_' + status;
+            const targetUser = String(username || '').toLowerCase();
+            const ackRows = sAck.getDataRange().getValues();
+            for (let j = ackRows.length - 1; j >= 1; j--) {
+              if (String(ackRows[j][1] || '') === String(notarisId) &&
+                  String(ackRows[j][3] || '').toLowerCase() === targetUser &&
+                  String(ackRows[j][6] || '') === targetKey) {
+                isAcked = true;
+                break;
+              }
+            }
+          }
+        }
         return {
-          reqId: String(rows[i][0] || ''),
+          reqId: reqId,
           paketLabel: String(rows[i][4] || ''),
           nominal: Number(rows[i][6] || 0),
-          status: String(rows[i][11] || ''),
+          status: status,
           createdAt: String(rows[i][12] || ''),
           processedAt: String(rows[i][13] || ''),
-          devNote: String(rows[i][14] || '')
+          devNote: String(rows[i][14] || ''),
+          isAcked: isAcked
         };
       }
     }
@@ -680,7 +701,7 @@ function loginUser(payload) {
       };
 
       CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId) };
+      return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId, sessionObj.username) };
     }
   }
 
@@ -753,7 +774,7 @@ function loginUser(payload) {
             permissions: permissions
           };
           CacheService.getScriptCache().put('SESI_' + token, JSON.stringify(sessionObj), 21600);
-          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId) };
+          return { success: true, session: sessionObj, logoDataUrl: getLogoDataUrlById(logoFileId), maintenanceConfig: getMaintenancePublicConfigGAS(), latestMaintStatus: getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId, sessionObj.username) };
         }
       }
     }
@@ -880,7 +901,7 @@ function resumeSessionGAS(token) {
     session: sessionObj,
     logoDataUrl: logoDataUrl,
     maintenanceConfig: sessionObj.role === 'Developer' ? null : getMaintenancePublicConfigGAS(),
-    latestMaintStatus: sessionObj.role === 'Developer' ? null : getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId)
+    latestMaintStatus: sessionObj.role === 'Developer' ? null : getLatestMaintStatusForNotaris(sessionObj.parentNotarisId || sessionObj.notarisId, sessionObj.username)
   };
 }
 
