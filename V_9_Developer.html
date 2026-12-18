@@ -22,6 +22,10 @@
           <i data-lucide="palette" class="w-3.5 h-3.5"></i>
           <span class="dn-color-theme-label">Gold</span>
         </button>
+        <button type="button" onclick="openDevDummyModal()"
+          class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition">
+          + Akun Dummy (20 Data)
+        </button>
         <button type="button" onclick="openDevPasswordModal()"
           class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold rounded-xl transition">
           Update User &amp; Password Dev
@@ -519,6 +523,69 @@
   </div>
 </div>
 
+<!-- Modal Buat Akun Dummy Real + 20 Data Customer -->
+<div id="dev-dummy-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+      <div>
+        <h3 class="text-base font-extrabold text-white">Buat Akun Dummy Real + Data Customer</h3>
+        <p class="text-[11px] text-slate-400">Otomatis membuat folder Drive, 3 database terpisah, akun staf, &amp; data order beragam.</p>
+      </div>
+      <button type="button" onclick="document.getElementById('dev-dummy-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">&times;</button>
+    </div>
+    <form onsubmit="submitDevCreateDummy(event)" class="p-5 overflow-y-auto flex-1 min-h-0 space-y-3 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Username Owner *</label>
+          <input type="text" id="dev-dum-username" required placeholder="Contoh: demo.batam" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Kata Sandi (Min. 6) *</label>
+          <input type="text" id="dev-dum-password" required minlength="6" value="demo1234" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Nama Akun / Kantor *</label>
+          <input type="text" id="dev-dum-nama" required placeholder="Kantor Notaris Demo Batam" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Nama Notaris &amp; PPAT (Kop PDF) *</label>
+          <input type="text" id="dev-dum-ppat" required placeholder="Dr. Demo, S.H., M.Kn." class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Nama Pegawai (Opsional / Default)</label>
+          <input type="text" id="dev-dum-pegawai" placeholder="Default: Staf Admin Demo" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">No. WA Kantor (Opsional)</label>
+          <input type="text" id="dev-dum-wa" placeholder="Default otomatis" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+        </div>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Email Kantor (Opsional)</label>
+        <input type="email" id="dev-dum-email" placeholder="Default: username@dnsmart.local" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div>
+          <label class="block font-bold text-amber-300 mb-1">Maks. Akun Karyawan</label>
+          <input type="number" id="dev-dum-maxstaff" min="1" max="100" value="5" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-emerald-300 mb-1">Jumlah Customer Dummy</label>
+          <input type="number" id="dev-dum-count" min="1" max="30" value="20" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+        <button type="button" onclick="document.getElementById('dev-dummy-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold">Batal</button>
+        <button type="submit" id="dev-dum-submit-btn" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Buat Akun &amp; 20 Data Dummy</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Modal Edit Kontrol Notaris -->
 <div id="dev-edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
   <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
@@ -546,6 +613,10 @@
           <option value="CUSTOM">Custom (Ketik MB Sendiri)</option>
         </select>
         <input type="number" id="dev-edit-quota" min="5" step="1" placeholder="Masukkan batas MB..." class="hidden mt-2 w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white outline-none" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-300 mb-1">Maksimal Akun Karyawan (Default 5)</label>
+        <input type="number" id="dev-edit-max-staff" min="1" max="100" step="1" value="5" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-white font-bold outline-none" />
       </div>
       <div>
         <label class="block font-bold text-slate-300 mb-1">Status Akses</label>
@@ -682,7 +753,7 @@
               <td class="py-3.5 px-4 min-w-[200px]">
                 <div class="flex justify-between text-[11px] font-bold mb-1">
                   <span class="text-amber-300">${escapeHtml(t.usedLabel)}</span>
-                  <span class="text-slate-400">Batas: ${escapeHtml(t.quotaLabel)} (${t.usagePct}%)</span>
+                  <span class="text-slate-400">Batas: ${escapeHtml(t.quotaLabel)} (${t.usagePct}%)</span></div><div class="text-[10px] text-slate-400 mb-1">Maks. Karyawan: <strong class="text-slate-200">${Number(t.maxStaffLimit || 5)} akun</strong>
                 </div>
                 <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                   <div class="h-full ${t.usagePct >= 90 ? 'bg-rose-500' : 'bg-blue-500'}" style="width: ${t.usagePct}%"></div>
@@ -716,7 +787,7 @@
   function openDevEditById(id) {
     const t = devTenantsCache.find(x => x.notarisId === id);
     if (!t) return;
-    openDevEditModal(t.notarisId, t.namaNotaris, t.expiredAt, t.quotaLimitMb, t.status);
+    openDevEditModal(t.notarisId, t.namaNotaris, t.expiredAt, t.quotaLimitMb, t.status, t.maxStaffLimit || 5);
   }
 
   function openNotarisPwdModalById(id) {
@@ -874,7 +945,7 @@
     }
   }
 
-  function openDevEditModal(id, nama, exp, quotaMb, status) {
+  function openDevEditModal(id, nama, exp, quotaMb, status, maxStaffLimit) {
     document.getElementById('dev-edit-id').value = id;
     document.getElementById('dev-edit-title').textContent = 'Atur: ' + nama;
     document.getElementById('dev-edit-expired').value = exp;
@@ -892,6 +963,8 @@
       customInp.value = qStr;
     }
     document.getElementById('dev-edit-status').value = status;
+    const msEl = document.getElementById('dev-edit-max-staff');
+    if (msEl) msEl.value = Math.max(1, Number(maxStaffLimit) || 5);
     document.getElementById('dev-edit-modal').classList.remove('hidden');
   }
 
@@ -900,7 +973,8 @@
       notarisId: document.getElementById('dev-edit-id').value,
       expiredAt: document.getElementById('dev-edit-expired').value,
       quotaLimitMb: document.getElementById('dev-edit-quota').value,
-      status: document.getElementById('dev-edit-status').value
+      status: document.getElementById('dev-edit-status').value,
+      maxStaffLimit: Number(document.getElementById('dev-edit-max-staff')?.value || 5)
     };
 
     google.script.run
@@ -1545,6 +1619,50 @@
     a.click();
   }
 
+  function openDevDummyModal() {
+    const suf = Math.floor(100 + Math.random() * 900);
+    document.getElementById('dev-dum-username').value = 'demo.notaris' + suf;
+    document.getElementById('dev-dum-password').value = 'demo1234';
+    document.getElementById('dev-dum-nama').value = 'Kantor Notaris Demo ' + suf;
+    document.getElementById('dev-dum-ppat').value = 'Dr. Demo Nusantara, S.H., M.Kn.';
+    document.getElementById('dev-dum-pegawai').value = 'Staf Admin Demo';
+    document.getElementById('dev-dum-wa').value = '';
+    document.getElementById('dev-dum-email').value = '';
+    document.getElementById('dev-dum-maxstaff').value = 5;
+    document.getElementById('dev-dum-count').value = 20;
+    document.getElementById('dev-dummy-modal').classList.remove('hidden');
+  }
+
+  function submitDevCreateDummy(e) {
+    e.preventDefault();
+    const payload = {
+      username: document.getElementById('dev-dum-username').value.trim(),
+      password: document.getElementById('dev-dum-password').value.trim(),
+      namaNotaris: document.getElementById('dev-dum-nama').value.trim(),
+      namaNotarisPpat: document.getElementById('dev-dum-ppat').value.trim(),
+      namaPegawai: document.getElementById('dev-dum-pegawai').value.trim(),
+      noWa: document.getElementById('dev-dum-wa').value.trim(),
+      emailNotaris: document.getElementById('dev-dum-email').value.trim(),
+      maxStaffLimit: Number(document.getElementById('dev-dum-maxstaff').value) || 5,
+      customerCount: Number(document.getElementById('dev-dum-count').value) || 20
+    };
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('dev-dum-submit-btn', 'Membuat akun & data...') : null;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (tank) window.dnFinishTankProgress(tank, 'Selesai!');
+        document.getElementById('dev-dummy-modal').classList.add('hidden');
+        if (typeof showAppAlert === 'function') showAppAlert('Akun Dummy Siap!', res.message, 'success');
+        else if (typeof showToast === 'function') showToast(res.message, 'success');
+        loadDeveloperDashboard(true);
+      })
+      .withFailureHandler(function(err) {
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal');
+        if (typeof showAppAlert === 'function') showAppAlert('Gagal Membuat Dummy', err.message || 'Terjadi kesalahan.', 'error');
+        else if (typeof showToast === 'function') showToast(err.message || 'Gagal.', 'error');
+      })
+      .createDummyNotarisPackageGAS(window.DN_SESSION.token, payload);
+  }
+
   function logoutDeveloper() {
     const tok = window.DN_SESSION ? window.DN_SESSION.token : '';
     if (tok) google.script.run.logoutToken(tok);
@@ -1556,6 +1674,7 @@
     document.getElementById('login-screen').classList.remove('hidden');
   }
 </script>
+
 
 
 

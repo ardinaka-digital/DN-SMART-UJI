@@ -39,7 +39,8 @@ function getStaffAndOfficeMenu4GAS(token) {
         alamatKantor: String(r[19] || ''),
         emailNotaris: String(r[20] || ''),
         noWa: String(r[21] || ''),
-        hasLogo: Boolean(r[17])
+        hasLogo: Boolean(r[17]),
+        maxStaffLimit: (function() { const ml = Number(r[22]); return (!isNaN(ml) && ml >= 1) ? Math.floor(ml) : 5; })()
       };
     } else if (String(r[5]) === session.notarisId && String(r[0]) !== session.notarisId) {
       legacyStaffRows.push({ rowIndex: i + 1, row: r });
@@ -100,7 +101,7 @@ function getStaffAndOfficeMenu4GAS(token) {
     }
   }
 
-  return { office: office, staffList: staffList };
+  return { office: office, staffList: staffList, maxStaffLimit: (office && office.maxStaffLimit) ? office.maxStaffLimit : 5 };
 }
 
 /**
@@ -277,9 +278,24 @@ function saveStaffAccountMenu4GAS(token, payload) {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     const authSS = SpreadsheetApp.openById(authDbId);
     const authRows = authSS.getSheetByName('Users_Notaris').getDataRange().getValues();
+    let maxStaffLimit = 5;
+    const ownerOfficeId = String(session.parentNotarisId || session.notarisId || '');
     for (let a = 1; a < authRows.length; a++) {
+      if (String(authRows[a][0]) === ownerOfficeId || String(authRows[a][5]) === ownerOfficeId) {
+        const rawLim = Number(authRows[a][22]);
+        if (!isNaN(rawLim) && rawLim >= 1) maxStaffLimit = Math.floor(rawLim);
+      }
       if (String(authRows[a][2]).trim().toLowerCase() === username) {
         throw new Error('Username "' + username + '" sudah terdaftar sebagai akun utama.');
+      }
+    }
+    if (!isEdit) {
+      let existingStaffCount = 0;
+      for (let sc = 1; sc < rows.length; sc++) {
+        if (rows[sc][0]) existingStaffCount++;
+      }
+      if (existingStaffCount >= maxStaffLimit) {
+        throw new Error('Batas maksimal akun karyawan (' + maxStaffLimit + ' akun) telah tercapai. Hubungi Developer untuk menambah kuota akun karyawan.');
       }
     }
     if (typeof ensureStaffRoutingSheet === 'function') {
@@ -416,3 +432,4 @@ function deleteStaffPermanentMenu4GAS(token, staffId) {
     return { success: true, message: 'Akun karyawan "' + deletedInfo.nama + '" dihapus permanen.' };
   });
 }
+

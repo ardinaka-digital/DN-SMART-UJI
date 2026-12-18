@@ -99,6 +99,7 @@ function getDeveloperDashboard(token, forceRefresh) {
       quotaLimitMb: quotaLimitMb,
       quotaLabel: quotaLimitMb >= 1024 ? (quotaLimitMb / 1024).toFixed(2) + ' GB' : quotaLimitMb + ' MB',
       usagePct: quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0,
+      maxStaffLimit: (function() { const ml = Number(r[22]); return (!isNaN(ml) && ml >= 1) ? Math.floor(ml) : 5; })(),
       incompleteFields: (function() {
         const miss = [];
         if (!String(r[20] || '').trim()) miss.push('Email');
@@ -242,6 +243,7 @@ function updateNotarisControl(token, payload) {
     const newExpiredAt = String(payload.expiredAt || '').slice(0, 10);
     const newQuotaMb = Math.max(50, Number(payload.quotaLimitMb) || 1024);
     const newStatus = payload.status === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const newMaxStaff = Math.max(1, Math.floor(Number(payload.maxStaffLimit) || 5));
 
     let updatedCount = 0;
     let ownerInfo = null;
@@ -250,6 +252,7 @@ function updateNotarisControl(token, payload) {
         sheet.getRange(i + 1, 13).setValue(newStatus);
         sheet.getRange(i + 1, 14).setValue(newExpiredAt);
         sheet.getRange(i + 1, 15).setValue(newQuotaMb);
+        sheet.getRange(i + 1, 23).setValue(newMaxStaff);
         updatedCount++;
         if (String(rows[i][0]) === String(rows[i][5])) {
           ownerInfo = {
@@ -287,24 +290,38 @@ function updateNotarisControl(token, payload) {
 /**
  * GENERATOR PAKET DUMMY NOTARIS LENGKAP (Hanya Developer)
  */
-function createDummyNotarisPackageGAS(token) {
+function createDummyNotarisPackageGAS(token, payload) {
   const session = getSessionFromToken(token);
   if (session.role !== 'Developer') {
     throw new Error('Akses ditolak. Hanya untuk akun Developer.');
   }
 
+  payload = payload || {};
   const suffix = Math.floor(100 + Math.random() * 900);
-  const ownerUsername = 'demo.notaris' + suffix;
-  const ownerPass = 'demo1234';
-  const staffUsername = 'staf.demo' + suffix;
-  const staffPass = 'staf1234';
+  const ownerUsername = String(payload.username || ('demo.notaris' + suffix)).trim().toLowerCase();
+  const ownerPass = String(payload.password || 'demo1234').trim();
+  if (ownerPass.length < 6) {
+    throw new Error('Kata sandi minimal 6 karakter.');
+  }
+  const namaKantor = String(payload.namaNotaris || ('Kantor Notaris Demo ' + suffix)).trim();
+  const namaPpat = String(payload.namaNotarisPpat || (namaKantor + ' — Notaris & PPAT')).trim();
+  const namaPegawai = String(payload.namaPegawai || ('Staf Admin Demo ' + suffix)).trim();
+  const emailNotaris = String(payload.emailNotaris || (ownerUsername.replace(/[^a-z0-9]/g, '') + '@dnsmart.local')).trim().toLowerCase();
+  const noWa = String(payload.noWa || ('08123456' + suffix)).replace(/[^\d+]/g, '') || ('08123456' + suffix);
+  const alamatKantor = String(payload.alamatKantor || ('Jl. Engku Putri No. ' + suffix + ', Batam Kota')).trim();
+  const maxStaffLimit = Math.max(1, Math.floor(Number(payload.maxStaffLimit) || 5));
+  const targetCustomers = Math.max(1, Math.min(30, Math.floor(Number(payload.customerCount) || 20)));
+
+  const cleanUser = ownerUsername.replace(/[^a-z0-9]/g, '').slice(0, 12) || ('demo' + suffix);
+  const staffUsername = 'staf.' + cleanUser + suffix;
+  const staffPass = ownerPass;
 
   const regRes = registerNotaris({
-    namaNotaris: 'Kantor Notaris Demo ' + suffix,
-    namaNotarisPpat: 'Dr. Demo Nusantara, S.H., M.Kn. — Notaris & PPAT',
-    alamatKantor: 'Jl. Engku Putri No. ' + suffix + ', Batam Kota',
-    emailNotaris: 'demo' + suffix + '@dnsmart.local',
-    noWa: '08123456' + suffix,
+    namaNotaris: namaKantor,
+    namaNotarisPpat: namaPpat,
+    alamatKantor: alamatKantor,
+    emailNotaris: emailNotaris,
+    noWa: noWa,
     username: ownerUsername,
     password: ownerPass,
     skipEmail: true,
@@ -313,13 +330,25 @@ function createDummyNotarisPackageGAS(token) {
 
   return runWithLock(function() {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
-    const authSheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+    const authSS = SpreadsheetApp.openById(authDbId);
+    const authSheet = authSS.getSheetByName('Users_Notaris');
     const rows = authSheet.getDataRange().getValues();
     let ownerRow = null;
+    let ownerRowIdx = -1;
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === regRes.notarisId) { ownerRow = rows[i]; break; }
+      if (String(rows[i][0]) === regRes.notarisId) {
+        ownerRow = rows[i];
+        ownerRowIdx = i + 1;
+        break;
+      }
     }
     if (!ownerRow) throw new Error('Gagal membaca akun dummy yang baru dibuat.');
+
+    // Set max_staff_limit (kolom 23 / W)
+    if (authSheet.getLastColumn() < 23) {
+      authSheet.getRange(1, 23).setValue('max_staff_limit');
+    }
+    authSheet.getRange(ownerRowIdx, 23).setValue(maxStaffLimit);
 
     const notarisId = String(ownerRow[0]);
     const masterSS = SpreadsheetApp.openById(String(ownerRow[7]));
@@ -331,13 +360,13 @@ function createDummyNotarisPackageGAS(token) {
     if (typeof setupSheetMenu2 === 'function') setupSheetMenu2(detailSS, logsSS);
     if (typeof setupSheetMenu3 === 'function') setupSheetMenu3(detailSS);
 
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const staffId = 'STF-' + Math.floor(1000 + Math.random() * 9000);
     const staffPerms = {
       isOwner: false,
       menus: { menu1: true, menu2: true, menu3: true, menu4: false },
-      actions: { canView: true, canEdit: true, canDeletePermanent: false, canPrintPdf: true }
+      actions: { canView: true, canEdit: true, canFinalizePending: true, canUploadFile: true, canDownloadFile: true, canManageBox: true, canDeletePermanent: false, canPrintPdf: true }
     };
-    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const sStaffDemo = typeof ensureStaffUsersSheet === 'function'
       ? ensureStaffUsersSheet(masterSS)
       : masterSS.getSheetByName('Staff_Users');
@@ -345,29 +374,36 @@ function createDummyNotarisPackageGAS(token) {
       const sRowIdx = sStaffDemo.getLastRow() + 1;
       sStaffDemo.getRange(sRowIdx, 8).setNumberFormat('@');
       sStaffDemo.getRange(sRowIdx, 1, 1, 10).setValues([[
-        staffId, 'Staf Admin Demo ' + suffix, staffUsername, hashPassword(staffPass), 'Staf / Karyawan',
-        'AKTIF', 'staf' + suffix + '@dnsmart.local', '08199887' + suffix, nowStr, JSON.stringify(staffPerms)
+        staffId, namaPegawai, staffUsername, hashPassword(staffPass), 'Staf / Karyawan',
+        'AKTIF', 'staf.' + cleanUser + '@dnsmart.local', '08199887' + suffix, nowStr, JSON.stringify(staffPerms)
       ]]);
       if (typeof upsertStaffRouting === 'function') {
-        upsertStaffRouting(SpreadsheetApp.openById(authDbId), staffUsername, notarisId, String(ownerRow[7]), staffId);
+        upsertStaffRouting(authSS, staffUsername, notarisId, String(ownerRow[7]), staffId);
       }
     }
 
+    // Pending Orders (2 Draft Contoh)
     const sPending = masterSS.getSheetByName('Pending_Orders');
-    const pndPayload = {
-      konsumen: 'Bpk. Hendra Wijaya (Draft)',
-      kategoriTipe: 'Bank',
-      bankNama: 'Bank Mandiri',
-      bankCabang: 'KC Batam Centre',
-      bankKacab: 'Ibu Sari',
-      kategoriNama: 'Bank Mandiri - KC Batam Centre',
-      jenisAkta: 'AJB & APHT',
-      tglAkad: '2026-12-20',
-      noShgb: 'SHGB No. 08812',
-      selectedScopes: [{ category: 'BPN', name: 'Cek Sertifikat', cost: 250000 }],
-      akadBroughtDocs: ['Sertifikat Asli', 'PBB']
-    };
-    sPending.appendRow(['PND-DEMO1', pndPayload.konsumen, pndPayload.kategoriNama, JSON.stringify(pndPayload), '', nowStr]);
+    if (sPending) {
+      const pnd1 = {
+        konsumen: 'Bpk. Hendra Wijaya (Draft)',
+        kategoriTipe: 'Bank', bankNama: 'Bank Mandiri', bankCabang: 'KC Batam Centre', bankKacab: 'Ibu Sari',
+        kategoriNama: 'Bank Mandiri - KC Batam Centre', jenisAkta: 'AJB & APHT', tglAkad: '2026-12-22',
+        noShgb: 'SHGB No. 08812', selectedScopes: [{ category: 'BPN', name: 'Cek Sertifikat', cost: 350000 }, { category: 'Akta', name: 'Pembuatan AJB & APHT', cost: 4500000 }],
+        akadBroughtDocs: ['Sertifikat Asli', 'PBB', 'KTP Para Pihak']
+      };
+      const pnd2 = {
+        konsumen: 'PT Cahaya Nusantara (Draft)',
+        kategoriTipe: 'PT', bankNama: '', bankCabang: '', bankKacab: '',
+        kategoriNama: 'PT Cahaya Nusantara', jenisAkta: 'Perubahan Anggaran Dasar PT', tglAkad: '2026-12-28',
+        noShgb: 'AHU-002918', selectedScopes: [{ category: 'Notaris', name: 'Akta RUPS & SK AHU', cost: 3800000 }],
+        akadBroughtDocs: ['Akta Pendirian', 'SK Kemenkumham', 'NPWP PT']
+      };
+      sPending.getRange(sPending.getLastRow() + 1, 1, 2, 6).setValues([
+        ['PND-DEMO01', pnd1.konsumen, pnd1.kategoriNama, JSON.stringify(pnd1), '', nowStr],
+        ['PND-DEMO02', pnd2.konsumen, pnd2.kategoriNama, JSON.stringify(pnd2), '', nowStr]
+      ]);
+    }
 
     const yearFolder = berkasRoot.createFolder(String(new Date().getFullYear()));
     const sOrders = masterSS.getSheetByName('Orders');
@@ -377,41 +413,86 @@ function createDummyNotarisPackageGAS(token) {
     const sSteps = detailSS.getSheetByName('Notary_Steps');
     const sLogs = logsSS.getSheetByName('Activity_Logs');
 
-    const dummyOrders = [
-      { id: 'ORD-DEMO1', konsumen: 'Ibu Siti Rahmawati', tipe: 'Bank', bank: 'Bank BTN', cab: 'KC Nagoya', kacab: 'Bpk. Andi', mitra: 'Bank BTN - KC Nagoya', akta: 'AJB & APHT', tglAkad: '2026-12-01', shgb: 'SHGB No. 01234', tglSelesai: '2027-03-01', inBox: false, box: '' },
-      { id: 'ORD-DEMO2', konsumen: 'PT Batam Karya Properti', tipe: 'Developer', bank: '', cab: '', kacab: '', mitra: 'PT Batam Karya Properti', akta: 'PPJB', tglAkad: '2026-11-20', shgb: 'SHGB No. 05567', tglSelesai: '2027-02-20', inBox: false, box: '' },
-      { id: 'ORD-DEMO3', konsumen: 'Bpk. Budi Santoso', tipe: 'PT', bank: '', cab: '', kacab: '', mitra: 'PT Maju Jaya', akta: 'Roya & Balik Nama', tglAkad: '2026-11-05', shgb: 'SHM No. 00911', tglSelesai: '2027-02-05', inBox: true, box: 'BOX-2026-001' }
+    const seedTemplates = [
+      { k: 'Ibu Siti Rahmawati', t: 'Bank', b: 'Bank BTN', c: 'KC Nagoya', kc: 'Bpk. Andi', m: 'Bank BTN - KC Nagoya', a: 'AJB & APHT', ta: '2026-11-02', sh: 'SHGB No. 01234', ts: '2027-02-02', box: '', sc: [['Akta', 'AJB & APHT', 4500000, 'selesai', true], ['BPN', 'Balik Nama & HT', 2800000, 'proses', false]] },
+      { k: 'PT Batam Karya Properti', t: 'Developer', b: '', c: '', kc: '', m: 'PT Batam Karya Properti', a: 'PPJB', ta: '2026-11-05', sh: 'SHGB No. 05567', ts: '2027-02-05', box: '', sc: [['Akta', 'Akta PPJB Notariil', 2500000, 'selesai', true], ['Pajak', 'Validasi SSP/BPHTB', 1200000, 'kendala', false]] },
+      { k: 'Bpk. Budi Santoso', t: 'PT', b: '', c: '', kc: '', m: 'PT Maju Jaya', a: 'Roya & Balik Nama', ta: '2026-10-12', sh: 'SHM No. 00911', ts: '2027-01-12', box: 'BOX-2026-001', sc: [['BPN', 'Roya Elektronik', 750000, 'selesai', true], ['BPN', 'Balik Nama Sertifikat', 1900000, 'selesai', true]] },
+      { k: 'Dewi Lestari Putri', t: 'Bank', b: 'Bank Mandiri', c: 'KC Batam Centre', kc: 'Ibu Rina', m: 'Bank Mandiri - KC Batam Centre', a: 'PK & SKMHT', ta: '2026-11-10', sh: 'SHGB No. 03421', ts: '2027-02-10', box: '', sc: [['Akta', 'Perjanjian Kredit', 3200000, 'selesai', true], ['Akta', 'SKMHT', 1800000, 'proses', false], ['BPN', 'Cek Sertifikat', 350000, 'selesai', true]] },
+      { k: 'CV Sinar Abadi Logistik', t: 'PT', b: '', c: '', kc: '', m: 'CV Sinar Abadi Logistik', a: 'Pendirian PT', ta: '2026-10-20', sh: 'AHU-001245', ts: '2026-12-20', box: 'BOX-2026-001', sc: [['Notaris', 'Akta Pendirian PT', 5500000, 'selesai', true], ['SK/AHU', 'Pengesahan Kemenkumham & NIB', 2200000, 'selesai', true]] },
+      { k: 'Bpk. Ahmad Fauzi', t: 'Pribadi', b: '', c: '', kc: '', m: 'Klien Pribadi', a: 'AJB', ta: '2026-11-14', sh: 'SHM No. 04102', ts: '2027-02-14', box: '', sc: [['Akta', 'Akta Jual Beli', 3500000, 'proses', false], ['BPN', 'Balik Nama', 2100000, 'belum', false]] },
+      { k: 'PT Harbour Bay Residences', t: 'Developer', b: '', c: '', kc: '', m: 'PT Harbour Bay Residences', a: 'AJB Kavling', ta: '2026-11-18', sh: 'SHGB No. 07781', ts: '2027-02-18', box: '', sc: [['Akta', 'AJB Satuan', 3900000, 'selesai', true], ['BPN', 'Pendaftaran BPN', 1750000, 'proses', false]] },
+      { k: 'Rizky Pratama & Nadia', t: 'Bank', b: 'Bank BCA', c: 'KCU Jodoh', kc: 'Bpk. Kevin', m: 'Bank BCA - KCU Jodoh', a: 'APHT', ta: '2026-11-22', sh: 'SHGB No. 06210', ts: '2027-02-22', box: '', sc: [['Akta', 'Akta APHT', 4100000, 'selesai', true], ['BPN', 'Pendaftaran HT Elektronik', 1600000, 'proses', true]] },
+      { k: 'Ibu Kartika Sari', t: 'Pribadi', b: '', c: '', kc: '', m: 'Klien Pribadi', a: 'Hibah', ta: '2026-10-28', sh: 'SHM No. 02190', ts: '2027-01-28', box: 'BOX-2026-002', sc: [['Akta', 'Akta Hibah PPAT', 2900000, 'selesai', true], ['Pajak', 'Pengecekan BPHTB Hibah', 950000, 'selesai', true]] },
+      { k: 'PT Global Tech Batam', t: 'PT', b: '', c: '', kc: '', m: 'PT Global Tech Batam', a: 'Perubahan AD PT', ta: '2026-11-25', sh: 'AHU-004981', ts: '2027-01-25', box: '', sc: [['Notaris', 'Akta RUPS Perubahan', 4200000, 'proses', true], ['SK/AHU', 'Penerimaan Pemberitahuan AHU', 1500000, 'belum', false]] },
+      { k: 'Bpk. Darmawan Putra', t: 'Bank', b: 'Bank BRI', c: 'KC Batam', kc: 'Bpk. Wahyu', m: 'Bank BRI - KC Batam', a: 'PK & APHT', ta: '2026-11-27', sh: 'SHM No. 08833', ts: '2027-02-27', box: '', sc: [['Akta', 'PK & SKMHT', 2800000, 'selesai', true], ['Akta', 'APHT Peringkat I', 3600000, 'proses', false], ['BPN', 'Cek Plot BPN', 400000, 'selesai', true]] },
+      { k: 'PT Kepri Graha Mandiri', t: 'Developer', b: '', c: '', kc: '', m: 'PT Kepri Graha Mandiri', a: 'Kuasa Menjual', ta: '2026-11-01', sh: 'SHGB No. 09112', ts: '2027-02-01', box: 'BOX-2026-002', sc: [['Notaris', 'Akta Kuasa Menjual', 1800000, 'selesai', true], ['BPN', 'Pengecekan Sertifikat', 350000, 'selesai', true]] },
+      { k: 'Ibu Melati Kusuma', t: 'Pribadi', b: '', c: '', kc: '', m: 'Klien Pribadi', a: 'Waris / SKW', ta: '2026-11-29', sh: 'SHM No. 03055', ts: '2027-02-29', box: '', sc: [['Notaris', 'Surat Keterangan Waris', 2400000, 'proses', false], ['BPN', 'Turun Waris', 2700000, 'belum', false]] },
+      { k: 'Bpk. Tommy Gunawan', t: 'Bank', b: 'Bank Jatim', c: 'Cabang Batam', kc: 'Bpk. Arif', m: 'Bank Jatim - Cabang Batam', a: 'PK & APHT', ta: '2026-12-02', sh: 'SHGB No. 07340', ts: '2027-03-02', box: '', sc: [['Akta', 'Akta PK Komersial', 6500000, 'selesai', true], ['Akta', 'APHT', 4800000, 'proses', false], ['BPN', 'HT Elektronik', 1950000, 'belum', false]] },
+      { k: 'PT Nusantara Energi', t: 'PT', b: '', c: '', kc: '', m: 'PT Nusantara Energi', a: 'Sewa Menyewa', ta: '2026-12-04', sh: 'SHGB No. 04419', ts: '2027-03-04', box: '', sc: [['Notaris', 'Akta Perjanjian Sewa', 3100000, 'selesai', false], ['Legalisasi', 'Legalisasi Lampiran', 500000, 'selesai', true]] },
+      { k: 'Ibu Yuniar Safitri', t: 'Bank', b: 'Bank BNI', c: 'KC Batam', kc: 'Ibu Lita', m: 'Bank BNI - KC Batam', a: 'Roya', ta: '2026-10-18', sh: 'SHM No. 01620', ts: '2027-01-18', box: 'BOX-2026-003', sc: [['BPN', 'Pengurusan Roya Lunas', 900000, 'selesai', true]] },
+      { k: 'PT Golden Palm Realty', t: 'Developer', b: '', c: '', kc: '', m: 'PT Golden Palm Realty', a: 'AJB & Peningkatan Hak', ta: '2026-12-06', sh: 'SHGB No. 06674', ts: '2027-03-06', box: '', sc: [['Akta', 'AJB Rumah Tinggal', 3400000, 'selesai', true], ['BPN', 'Peningkatan SHGB ke SHM', 2600000, 'kendala', false]] },
+      { k: 'Bpk. Eko Prasetyo', t: 'Pribadi', b: '', c: '', kc: '', m: 'Klien Pribadi', a: 'Legalisasi', ta: '2026-12-08', sh: 'Dokumen Perikatan', ts: '2026-12-22', box: 'BOX-2026-003', sc: [['Legalisasi', 'Legalisasi 5 Rangkap', 750000, 'selesai', true]] },
+      { k: 'Koperasi Sejahtera Bersama', t: 'Bank', b: 'Bank Syariah Indonesia', c: 'KC Nagoya', kc: 'Bpk. Farhan', m: 'BSI - KC Nagoya', a: 'Murabahah & APHT', ta: '2026-12-10', sh: 'SHGB No. 08115', ts: '2027-03-10', box: '', sc: [['Akta', 'Akad Murabahah Notariil', 4900000, 'proses', true], ['BPN', 'Pemasangan HT', 2100000, 'belum', false]] },
+      { k: 'PT Sukses Maritim Indo', t: 'PT', b: '', c: '', kc: '', m: 'PT Sukses Maritim Indo', a: 'Pendirian PT & Sewa', ta: '2026-12-12', sh: 'AHU-006120', ts: '2027-03-12', box: '', sc: [['Notaris', 'Akta Pendirian PT PMA', 12500000, 'proses', false], ['SK/AHU', 'Pengurusan SK & NIB OSS', 4500000, 'belum', false]] }
     ];
 
-    dummyOrders.forEach((o, idx) => {
-      const f = yearFolder.createFolder(o.id + ' - ' + o.konsumen);
-      sOrders.appendRow([o.id, o.konsumen, o.tipe, o.bank, o.cab, o.kacab, o.mitra, o.akta, o.tglAkad, 'AKD-0' + (idx + 1), o.shgb, o.tglSelesai, o.tglAkad, 'No. 1' + idx, o.inBox, o.box, f.getId(), '2026-12-01', nowStr]);
-      sScopes.appendRow(['SC-D1-' + idx, o.id, 'Akta', 'Pembuatan Akta ' + o.akta, 3500000, idx === 2 ? 'selesai' : 'proses', idx !== 1, idx !== 1 ? '2026-12-05' : '', idx === 0 ? 'Menunggu tanda tangan para pihak' : '']);
-      sScopes.appendRow(['SC-D2-' + idx, o.id, 'BPN', 'Balik Nama / HT di BPN', 2500000, idx === 1 ? 'kendala' : (idx === 2 ? 'selesai' : 'belum'), idx === 2, idx === 2 ? '2026-12-08' : '', idx === 1 ? 'Kurang bukti lunas PBB tahun berjalan' : '']);
-      sDocsNotary.appendRow(['DN-D-' + idx, o.id, 'Sertifikat Asli ' + o.shgb, 'Berkas Fisik', '', 'asli_notaris']);
-      sAkad.appendRow(['AD-D-' + idx, o.id, 'Cover Note Bank', idx === 2 ? 'selesai' : 'di_mitra', '2026-12-05', idx === 2 ? 'Sudah arsip' : 'Masih dipegang analis bank']);
-      sSteps.appendRow(['ST-D1-' + idx, o.id, 1, 'Cek Kesesuaian Sertifikat di BPN', true]);
-      sSteps.appendRow(['ST-D2-' + idx, o.id, 2, 'Penomoran & Penjilidan Minuta', idx === 2]);
-      sLogs.appendRow(['LOG-D-' + idx, o.id, nowStr, 'Developer Generator', 'Paket Dummy Dibuat', 'Data contoh siap diuji pada Menu 1, 2, & 3.']);
-    });
+    const orderRows = [];
+    const scopeRows = [];
+    const docNotaryRows = [];
+    const akadRows = [];
+    const stepRows = [];
+    const logRows = [];
+
+    for (let idx = 0; idx < targetCustomers; idx++) {
+      const tpl = seedTemplates[idx % seedTemplates.length];
+      const numStr = String(idx + 1).padStart(2, '0');
+      const ordId = 'ORD-DEMO' + numStr;
+      const custName = idx < seedTemplates.length ? tpl.k : (tpl.k + ' #' + (idx + 1));
+      const inBox = Boolean(tpl.box);
+      const safeTs = tpl.ts === '2027-02-29' ? '2027-02-28' : tpl.ts;
+      const f = yearFolder.createFolder(ordId + ' - ' + custName);
+
+      orderRows.push([ordId, custName, tpl.t, tpl.b, tpl.c, tpl.kc, tpl.m, tpl.a, tpl.ta, 'AKD-' + numStr, tpl.sh, safeTs, tpl.ta, 'No. ' + (100 + idx), inBox, tpl.box, f.getId(), tpl.ta, nowStr]);
+
+      tpl.sc.forEach((scItem, sIdx) => {
+        const scStatus = scItem[3];
+        const isPaid = Boolean(scItem[4]);
+        const note = scStatus === 'kendala' ? 'Menunggu kelengkapan validasi PBB/pajak.' : (scStatus === 'proses' ? 'Sedang diproses oleh tim terkait.' : '');
+        scopeRows.push(['SC-' + numStr + '-' + (sIdx + 1), ordId, scItem[0], scItem[1], scItem[2], scStatus, isPaid, isPaid ? tpl.ta : '', note]);
+      });
+
+      docNotaryRows.push(['DN-' + numStr, ordId, 'Sertifikat / Berkas ' + tpl.sh, 'Berkas Fisik', '', inBox ? 'arsip_box' : 'asli_notaris']);
+      akadRows.push(['AD-' + numStr, ordId, tpl.t === 'Bank' ? 'Cover Note Bank' : 'Salinan Akta', inBox ? 'selesai' : 'di_mitra', tpl.ta, inBox ? 'Sudah masuk arsip ' + tpl.box : 'Dalam pemantauan kantor']);
+      stepRows.push(['ST-' + numStr + '-1', ordId, 1, 'Verifikasi Identitas & Berkas Awal', true]);
+      stepRows.push(['ST-' + numStr + '-2', ordId, 2, 'Tanda Tangan Akta & Proses Instansi', tpl.sc.every(x => x[3] === 'selesai')]);
+      logRows.push(['LOG-' + numStr, ordId, nowStr, namaPpat, 'Input order dummy otomatis (' + tpl.a + ' - ' + tpl.t + ')']);
+    }
+
+    if (orderRows.length) sOrders.getRange(sOrders.getLastRow() + 1, 1, orderRows.length, orderRows[0].length).setValues(orderRows);
+    if (scopeRows.length) sScopes.getRange(sScopes.getLastRow() + 1, 1, scopeRows.length, scopeRows[0].length).setValues(scopeRows);
+    if (docNotaryRows.length) sDocsNotary.getRange(sDocsNotary.getLastRow() + 1, 1, docNotaryRows.length, docNotaryRows[0].length).setValues(docNotaryRows);
+    if (akadRows.length) sAkad.getRange(sAkad.getLastRow() + 1, 1, akadRows.length, akadRows[0].length).setValues(akadRows);
+    if (stepRows.length) sSteps.getRange(sSteps.getLastRow() + 1, 1, stepRows.length, stepRows[0].length).setValues(stepRows);
+    if (logRows.length) sLogs.getRange(sLogs.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
 
     return {
       success: true,
+      notarisId: notarisId,
       credentials: {
-        notarisId: notarisId,
-        ownerUser: ownerUsername,
+        office: namaKantor,
+        ownerUsername: ownerUsername,
         ownerPass: ownerPass,
-        staffUser: staffUsername,
-        staffPass: staffPass
+        staffUsername: staffUsername,
+        staffPass: staffPass,
+        staffName: namaPegawai,
+        maxStaffLimit: maxStaffLimit,
+        customerCount: orderRows.length
       },
-      message: 'Paket Dummy Notaris Lengkap berhasil dibuat!'
+      message: 'Akun Dummy Real "' + namaKantor + '" + ' + orderRows.length + ' customer beragam kategori & biaya berhasil dibuat!\n\nLogin Owner: ' + ownerUsername + ' / ' + ownerPass + '\nLogin Staf (' + namaPegawai + '): ' + staffUsername + ' / ' + staffPass + '\nMaks. Akun Karyawan: ' + maxStaffLimit + ' akun'
     };
   });
 }
 
-/**
- * Helper pengecekan kuota sebelum upload file (dipanggil dari 1_Input_Order.gs)
- */
 function cekKuotaNotarisAman(session, tambahanBytes) {
   if (!session || !session.rootFolderId) return true;
   const folder = DriveApp.getFolderById(session.rootFolderId);
@@ -1156,3 +1237,4 @@ function getEmailAttachmentPreviewDevGAS(token, fileId) {
     url: f.getUrl()
   };
 }
+

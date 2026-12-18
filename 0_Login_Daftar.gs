@@ -331,7 +331,7 @@ function ensureAuthSchemaCols(sheet) {
     'db_logs_id', 'berkas_folder_id', 'pending_folder_id', 'status',
     'expired_at', 'quota_limit_mb', 'created_at',
     'nama_notaris_ppat', 'logo_file_id', 'permissions_json',
-    'alamat_kantor', 'email_notaris', 'no_wa'
+    'alamat_kantor', 'email_notaris', 'no_wa', 'max_staff_limit'
   ];
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);

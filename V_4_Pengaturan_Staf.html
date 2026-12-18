@@ -72,11 +72,28 @@
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           <span>Log Hapus Permanen</span>
         </button>
-        <button type="button" onclick="openStaffModalM4(null)"
+        <button type="button" id="m4-btn-add-staff" onclick="openStaffModalM4(null)"
           class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5">
           <i data-lucide="user-plus" class="w-4 h-4"></i>
           <span>+ Tambah Karyawan</span>
         </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+      <div class="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+        <span>Kuota Akun Karyawan:</span>
+        <span id="m4-staff-quota-badge" class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-extrabold">0 / 5 akun</span>
+      </div>
+      <span id="m4-staff-limit-note" class="text-[11px] text-slate-500 dark:text-slate-400">Default maksimal 5 akun karyawan per kantor.</span>
+    </div>
+
+    <div id="m4-staff-limit-banner" class="hidden px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-600/50 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+      <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+      <div>
+        <div class="font-extrabold">Batas Maksimal Akun Karyawan Tercapai</div>
+        <p class="mt-0.5 leading-relaxed">Jumlah akun karyawan sudah mencapai kuota maksimal kantor Anda (<strong id="m4-staff-limit-max-text">5</strong> akun). Untuk menambah kuota akun karyawan, <strong>silakan hubungi Developer</strong>.</p>
       </div>
     </div>
 
@@ -178,6 +195,7 @@
 
 <script>
   let m4StaffCache = [];
+  let m4MaxStaffLimit = 5;
   let m4OfficeLogoPayload = null;
 
   function loadMenu4StaffDashboard() {
@@ -198,6 +216,8 @@
         const codeBadge = document.getElementById('m4-office-code-badge');
         if (codeBadge) codeBadge.textContent = off.notarisId || window.DN_SESSION.notarisId || '-';
         m4StaffCache = res.staffList || [];
+        m4MaxStaffLimit = Math.max(1, Number(res.maxStaffLimit || off.maxStaffLimit || 5));
+        updateM4StaffQuotaUI();
         renderM4StaffList();
       })
       .withFailureHandler(err => showToast(err.message, 'error'))
@@ -219,8 +239,7 @@
   }
 
   function saveOfficeProfileM4() {
-    const btn = document.getElementById('m4-btn-save-office');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m4-btn-save-office', 'Menyimpan...') : null;
     const payload = {
       namaNotaris: document.getElementById('m4-off-nama').value,
       namaNotarisPpat: document.getElementById('m4-off-ppat').value,
@@ -238,7 +257,7 @@
         m4OfficeLogoPayload = null;
         showToast(res.message, 'success');
       })
-      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); showToast(err.message, 'error'); })
+      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Gagal'); showToast(err.message, 'error'); })
       .updateOfficeProfileMenu4GAS(window.DN_SESSION.token, payload);
   }
 
@@ -283,7 +302,41 @@
     }).join('');
   }
 
+  function updateM4StaffQuotaUI() {
+    const used = m4StaffCache.length;
+    const maxLim = Math.max(1, Number(m4MaxStaffLimit) || 5);
+    const isFull = used >= maxLim;
+    const badge = document.getElementById('m4-staff-quota-badge');
+    const banner = document.getElementById('m4-staff-limit-banner');
+    const maxTxt = document.getElementById('m4-staff-limit-max-text');
+    const note = document.getElementById('m4-staff-limit-note');
+    const addBtn = document.getElementById('m4-btn-add-staff');
+    if (badge) {
+      badge.textContent = used + ' / ' + maxLim + ' akun';
+      badge.className = isFull
+        ? 'px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 font-extrabold'
+        : 'px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-extrabold';
+    }
+    if (maxTxt) maxTxt.textContent = String(maxLim);
+    if (banner) banner.classList.toggle('hidden', !isFull);
+    if (note) {
+      note.textContent = isFull
+        ? 'Kuota penuh — silakan hubungi Developer untuk penambahan.'
+        : 'Tersisa ' + Math.max(0, maxLim - used) + ' slot akun karyawan lagi.';
+    }
+    if (addBtn) {
+      addBtn.classList.toggle('opacity-60', isFull);
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
   function openStaffModalM4(staffId) {
+    if (!staffId && m4StaffCache.length >= m4MaxStaffLimit) {
+      const msg = 'Batas maksimal akun karyawan (' + m4MaxStaffLimit + ' akun) telah tercapai. Silakan hubungi Developer untuk menambah kuota akun karyawan kantor Anda.';
+      if (typeof showAppAlert === 'function') showAppAlert('Kuota Akun Karyawan Penuh', msg, 'info');
+      else if (typeof showToast === 'function') showToast(msg, 'error');
+      return;
+    }
     const st = staffId ? m4StaffCache.find(x => x.staffId === staffId) : null;
     document.getElementById('m4-staff-modal-title').textContent = st ? 'Edit Akun & Izin Karyawan' : 'Tambah Akun Karyawan Baru';
     document.getElementById('m4-stf-id').value = st ? st.staffId : '';
@@ -374,7 +427,7 @@
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
       })
-      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); showToast(err.message, 'error'); })
+      .withFailureHandler(err => { if (tank) window.dnFinishTankProgress(tank, 'Gagal'); showToast(err.message, 'error'); })
       .saveStaffAccountMenu4GAS(window.DN_SESSION.token, payload);
   }
 
