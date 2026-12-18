@@ -141,7 +141,7 @@ function getDeveloperDashboard(token, forceRefresh) {
   }
 
   const authSSMain = SpreadsheetApp.openById(authDbId);
-  const maintSheets = typeof ensureMaintenanceSheetsGAS === 'function' ? ensureMaintenanceSheetsGAS(authSSMain) : null;
+  const maintSheets = typeof ensureMaintenanceSheetsGAS_ === 'function' ? ensureMaintenanceSheetsGAS_(authSSMain) : null;
   const maintenanceRequests = [];
   const notificationAcks = [];
 
@@ -494,7 +494,7 @@ function updateDeveloperPasswordGAS(token, payload) {
   };
 }
 
-function permanentDeleteDriveItemGAS(itemId) {
+function permanentDeleteDriveItemGAS_(itemId) {
   if (!itemId) return { permanent: true };
   try {
     if (typeof Drive !== 'undefined' && Drive.Files) {
@@ -596,10 +596,10 @@ function permanentDeleteAccountByDevGAS(token, payload) {
 
     let drivePermanent = true;
     if (rootFolderId) {
-      const resDrv = permanentDeleteDriveItemGAS(rootFolderId);
+      const resDrv = permanentDeleteDriveItemGAS_(rootFolderId);
       if (!resDrv.permanent) drivePermanent = false;
     }
-    dbIds.forEach(id => { permanentDeleteDriveItemGAS(id); });
+    dbIds.forEach(id => { permanentDeleteDriveItemGAS_(id); });
 
     let removedRows = 0;
     for (let i = rows.length - 1; i >= 1; i--) {
@@ -735,7 +735,7 @@ function saveMaintenanceSettingsDevGAS(token, payload) {
  * ACC & Perpanjang Otomatis Masa Aktif Notaris + Kirim Kuitansi JPG
  */
 
-function resolveParentNotarisIdGAS(authSS, rawId) {
+function resolveParentNotarisIdGAS_(authSS, rawId) {
   const target = String(rawId || '').trim();
   if (!target) return '';
   const uSheet = authSS.getSheetByName('Users_Notaris');
@@ -769,7 +769,7 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
   return runWithLock(function() {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const reqRows = sheets.sReq.getDataRange().getValues();
 
     let targetRowIdx = -1;
@@ -785,7 +785,7 @@ function approveMaintenanceRequestDevGAS(token, payloadOrReqId) {
     const curStatus = String(reqData[11] || '');
     if (curStatus === 'APPROVED' || curStatus === 'DISETUJUI') throw new Error('Request ini sudah disetujui sebelumnya.');
 
-    const notarisId = resolveParentNotarisIdGAS(authSS, String(reqData[1]));
+    const notarisId = resolveParentNotarisIdGAS_(authSS, String(reqData[1]));
     const months = Math.max(1, Number(reqData[5]) || 1);
     const uSheet = authSS.getSheetByName('Users_Notaris');
     const uRows = uSheet.getDataRange().getValues();
@@ -881,7 +881,7 @@ function pendingNegoMaintenanceRequestDevGAS(token, payload) {
   return runWithLock(function() {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const reqRows = sheets.sReq.getDataRange().getValues();
     const uRows = authSS.getSheetByName('Users_Notaris').getDataRange().getValues();
     const tz = Session.getScriptTimeZone();
@@ -889,7 +889,7 @@ function pendingNegoMaintenanceRequestDevGAS(token, payload) {
     for (let i = 1; i < reqRows.length; i++) {
       if (String(reqRows[i][0]) === reqId) {
         const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-        const notarisId = resolveParentNotarisIdGAS(authSS, String(reqRows[i][1]));
+        const notarisId = resolveParentNotarisIdGAS_(authSS, String(reqRows[i][1]));
         sheets.sReq.getRange(i + 1, 12).setValue('PENDING_NEGO');
         sheets.sReq.getRange(i + 1, 14).setValue(nowStr);
         sheets.sReq.getRange(i + 1, 15).setValue(devNote);
@@ -935,7 +935,7 @@ function rejectMaintenanceRequestDevGAS(token, payloadOrReqId) {
   return runWithLock(function() {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const reqRows = sheets.sReq.getDataRange().getValues();
     const uRows = authSS.getSheetByName('Users_Notaris').getDataRange().getValues();
     const tz = Session.getScriptTimeZone();
@@ -943,7 +943,7 @@ function rejectMaintenanceRequestDevGAS(token, payloadOrReqId) {
     for (let i = 1; i < reqRows.length; i++) {
       if (String(reqRows[i][0]) === reqId) {
         const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-        const notarisId = resolveParentNotarisIdGAS(authSS, String(reqRows[i][1]));
+        const notarisId = resolveParentNotarisIdGAS_(authSS, String(reqRows[i][1]));
         sheets.sReq.getRange(i + 1, 12).setValue('REJECTED');
         sheets.sReq.getRange(i + 1, 14).setValue(nowStr);
         sheets.sReq.getRange(i + 1, 15).setValue(devNote);

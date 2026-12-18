@@ -213,7 +213,7 @@ function getMaintenancePublicConfigGAS() {
   };
 }
 
-function ensureMaintenanceSheetsGAS(authSS) {
+function ensureMaintenanceSheetsGAS_(authSS) {
   let sReq = authSS.getSheetByName('Maintenance_Requests');
   if (!sReq) {
     sReq = authSS.insertSheet('Maintenance_Requests');
@@ -245,12 +245,12 @@ function ensureMaintenanceSheetsGAS(authSS) {
   return { sReq: sReq, sAck: sAck, sEmail: sEmail };
 }
 
-function logEmailSendGAS(toEmail, subject, badgeType, status, errorMsg, attachmentMeta) {
+function logEmailSendGAS_(toEmail, subject, badgeType, status, errorMsg, attachmentMeta) {
   try {
     const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
     if (!authDbId) return;
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const meta = attachmentMeta || {};
     sheets.sEmail.appendRow([
@@ -358,7 +358,7 @@ function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introT
   const cleanEmail = String(toEmail || '').trim();
   const meta = attachmentMeta || (attachments && attachments.length ? { name: attachments[0].getName() } : null);
   if (!cleanEmail || cleanEmail.indexOf('@') === -1) {
-    logEmailSendGAS(cleanEmail || '(Email Kosong)', subject, badgeText, 'NO_EMAIL', 'Alamat email belum diisi / tidak valid', meta);
+    logEmailSendGAS_(cleanEmail || '(Email Kosong)', subject, badgeText, 'NO_EMAIL', 'Alamat email belum diisi / tidak valid', meta);
     return false;
   }
 
@@ -407,11 +407,11 @@ function sendNotarisNotificationEmail(toEmail, subject, badgeText, title, introT
       mailOpts.attachments = attachments;
     }
     MailApp.sendEmail(mailOpts);
-    logEmailSendGAS(cleanEmail, subject, badgeText, 'TERKIRIM', '', meta);
+    logEmailSendGAS_(cleanEmail, subject, badgeText, 'TERKIRIM', '', meta);
     return true;
   } catch (e) {
     Logger.log('Gagal kirim email ke ' + cleanEmail + ': ' + e.message);
-    logEmailSendGAS(cleanEmail, subject, badgeText, 'GAGAL', e.message, meta);
+    logEmailSendGAS_(cleanEmail, subject, badgeText, 'GAGAL', e.message, meta);
     return false;
   }
 }
@@ -896,7 +896,7 @@ function logNotificationAckGAS(token, notifType, detail) {
 
   return runWithLock(function() {
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const officeId = session.parentNotarisId || session.notarisId;
     const officeName = session.namaNotarisPpat || session.namaNotaris || '-';
@@ -945,7 +945,7 @@ function submitMaintenanceRenewalGAS(token, payload) {
 
   return runWithLock(function() {
     const authSS = SpreadsheetApp.openById(authDbId);
-    const sheets = ensureMaintenanceSheetsGAS(authSS);
+    const sheets = ensureMaintenanceSheetsGAS_(authSS);
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     const reqId = 'MNT-' + Date.now();
 
