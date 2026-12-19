@@ -236,6 +236,9 @@ function updateOfficeProfileMenu4GAS(token, payload) {
     }
 
     const newLogoDataUrl = typeof getLogoDataUrlById === 'function' ? getLogoDataUrlById(logoFileId) : '';
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, 'KANTOR', 'UPDATE PROFIL KANTOR', 'Memperbarui profil/logo kantor: ' + namaNotaris);
+    }
     return {
       success: true,
       logoDataUrl: newLogoDataUrl,
@@ -382,6 +385,9 @@ function saveStaffAccountMenu4GAS(token, payload) {
       );
     }
 
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, 'STAF', isEdit ? 'EDIT AKUN STAF' : 'TAMBAH AKUN STAF', nama + ' (@' + username + ') | Role: ' + (perms.rolePreset || 'Custom') + ' | Status: ' + status);
+    }
     return { success: true, message: 'Akun karyawan "' + nama + '" berhasil disimpan di database kantor.' };
   });
 }
@@ -429,6 +435,9 @@ function deleteStaffPermanentMenu4GAS(token, staffId) {
       );
     }
 
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, 'STAF', 'HAPUS PERMANEN STAF', 'Menghapus akun "' + deletedInfo.nama + '" (@' + deletedInfo.username + ').');
+    }
     return { success: true, message: 'Akun karyawan "' + deletedInfo.nama + '" dihapus permanen.' };
   });
 }

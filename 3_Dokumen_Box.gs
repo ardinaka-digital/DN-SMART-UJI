@@ -292,6 +292,12 @@ function saveDokumenBoxMenu3GAS(token, payload) {
       if (keptSteps.length > 0) sSteps.getRange(1, 1, keptSteps.length, 5).setValues(keptSteps);
     }
 
+    if (typeof appendActivityLog_ === 'function') {
+      const boxNote = (payload && payload.inBox) ? ('Masuk Box: ' + (payload.boxNumber || 'TERARSIP')) : 'Belum masuk box';
+      const docCount = (payload && Array.isArray(payload.akadBroughtDocs)) ? payload.akadBroughtDocs.length : 0;
+      const stepCount = (payload && Array.isArray(payload.notarySteps)) ? payload.notarySteps.length : 0;
+      appendActivityLog_(session, orderId, 'SIMPAN DOKUMEN & BOX', boxNote + ' | ' + docCount + ' dok akad, ' + stepCount + ' langkah kantor.');
+    }
     return { success: true, message: 'Dokumen & status Box Arsip untuk ' + orderId + ' berhasil disimpan.' };
   });
 }
@@ -348,6 +354,10 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
 
     const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
 
+    if (typeof appendActivityLog_ === 'function') {
+      const names = normalized.map(function(x) { return x.name || 'file'; }).slice(0, 5).join(', ');
+      appendActivityLog_(session, cleanOrderId, 'UPLOAD LAMPIRAN DRIVE', normalized.length + ' file (' + String(bucket || 'konsumen') + '): ' + names);
+    }
     return {
       success: true,
       message: normalized.length + ' file berhasil diupload ke Drive Order ' + cleanOrderId + '.',
@@ -446,6 +456,9 @@ function deleteOrderFilesPermanentMenu3GAS(token, orderId, fileIds) {
     const orderFolder = foundRow > -1 ? findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, cleanOrderId, folderId) : null;
     const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
 
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, cleanOrderId, 'HAPUS PERMANEN FILE', ids.length + ' file lampiran dihapus permanen dari Drive & Order_Files.');
+    }
     return {
       success: true,
       message: ids.length + ' file berhasil dihapus permanen.',
@@ -545,6 +558,9 @@ function replaceOrderFileMenu3GAS(token, orderId, oldFileId, filePayload) {
     clearStorageCacheMenu3_(session);
 
     const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, cleanOrderId, 'TIMPA DOKUMEN DRIVE', 'Mengganti file lama dengan "' + String(filePayload.name || '-') + '" pada bucket ' + bucket + '.');
+    }
     return {
       success: true,
       message: 'Dokumen berhasil diperbarui (ditimpa).',

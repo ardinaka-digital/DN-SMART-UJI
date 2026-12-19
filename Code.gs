@@ -72,3 +72,48 @@ function formatUkuranMemori(bytes) {
   }
   return mb.toFixed(2) + ' MB';
 }
+
+/**
+ * Helper internal aman untuk mencatat log aktivitas ke DB_LOGS -> Activity_Logs
+ * Tidak akan menggagalkan transaksi utama bila sheet log sedang sibuk.
+ */
+function appendActivityLog_(session, orderId, action, note) {
+  try {
+    if (!session || !session.dbLogsId) return false;
+    const logsSS = SpreadsheetApp.openById(session.dbLogsId);
+    let sLogs = logsSS.getSheetByName('Activity_Logs');
+    if (!sLogs) {
+      sLogs = logsSS.insertSheet('Activity_Logs');
+      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
+      sLogs.setFrozenRows(1);
+    } else if (sLogs.getLastRow() === 0) {
+      sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
+      sLogs.setFrozenRows(1);
+    }
+    const actorName = String(session.namaNotaris || session.nama || session.username || 'User').trim();
+    const actorUser = String(session.username || '').trim();
+    const actorLabel = actorUser ? (actorName + ' (@' + actorUser + ')') : actorName;
+    const nowTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const logId = 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 100);
+    sLogs.appendRow([
+      logId,
+      String(orderId || '-').trim() || '-',
+      nowTs,
+      actorLabel,
+      String(action || 'AKTIVITAS').trim(),
+      String(note || '').trim()
+    ]);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * RPC endpoint untuk mencatat aktivitas frontend (preview, download, cetak TT/PDF, dll.)
+ */
+function logUserActivityGAS(token, orderId, action, note) {
+  const session = getSessionFromToken(token);
+  const ok = appendActivityLog_(session, orderId, action, note);
+  return { success: ok };
+}

@@ -194,7 +194,7 @@
         <p id="m3-preview-subtitle" class="text-[11px] text-slate-300 truncate">Pratinjau Berkas Cloud</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <a id="m3-preview-download-link" href="#" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Download File</a>
+        <a id="m3-preview-download-link" href="#" target="_blank" rel="noopener" onclick="logActionM3_(m3ActiveOrder ? m3ActiveOrder.id : '-', 'DOWNLOAD FILE', 'Mengunduh: ' + (document.getElementById('m3-preview-title').textContent || 'file'))" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Download File</a>
         <a id="m3-preview-drive-btn" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Buka Drive</a>
         <button type="button" onclick="closeFilePreviewM3()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
       </div>
@@ -300,6 +300,15 @@
   var m3ReplaceTarget = null;
   var m3TtTargetOrder = null;
   var m3TtItems = [];
+
+  function logActionM3_(orderId, action, note) {
+    try {
+      if (!window.DN_SESSION || !window.DN_SESSION.token || !google || !google.script || !google.script.run) return;
+      google.script.run
+        .withFailureHandler(function() {})
+        .logUserActivityGAS(window.DN_SESSION.token, String(orderId || '-'), String(action || 'AKTIVITAS'), String(note || ''));
+    } catch (e) {}
+  }
 
   function renderKpiDocsM3() {
     var panel = document.getElementById('kpi-tab-panel-docs');
@@ -869,7 +878,7 @@
               ? '<button type="button" onclick="openReplaceFileModalM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">Timpa Dokumen</button>'
               : '') +
             (!m3EditFilesMode && r.fileId && canView ? '<button type="button" onclick="openFilePreviewM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>' : '') +
-            (!m3EditFilesMode && canDl && (r.fileId || r.url) ? '<a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download</a>' : '') +
+            (!m3EditFilesMode && canDl && (r.fileId || r.url) ? '<a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener" onclick="logFileDownloadM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download</a>' : '') +
             (!m3EditFilesMode && r.url ? '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Buka Drive</a>' : '') +
           '</div>' +
         '</div>'
@@ -963,6 +972,7 @@
 
     var body = document.getElementById('m3-preview-body');
     body.innerHTML = '<iframe src="https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/preview" class="w-full h-full rounded-xl border bg-white" allow="autoplay"></iframe>';
+    logActionM3_(orderId || '-', 'PREVIEW FILE', 'Melihat preview: ' + fileName);
     document.getElementById('m3-file-preview-modal').classList.remove('hidden');
   }
 
@@ -1226,6 +1236,7 @@
       doc.text('( ' + p.receiver + ' )', pageW * 0.75, endY + 22, { align: 'center' });
 
       doc.save('Tanda_Terima_' + String(p.order.id || 'Order') + '.pdf');
+      logActionM3_(p.order.id, 'CETAK TANDA TERIMA PDF', p.items.length + ' dokumen dipilih.');
     } catch (err) {
       showAppAlert('Gagal Cetak PDF', (err && err.message) || 'Terjadi kesalahan saat membuat PDF.', 'error');
     }
@@ -1283,12 +1294,20 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = 'Tanda_Terima_' + String(p.order.id || 'Order') + '.doc';
+    logActionM3_(p.order.id, 'EXPORT TANDA TERIMA WORD', p.items.length + ' dokumen dipilih.');
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
   }
 
+  function logFileDownloadM3(idx) {
+    var item = m3CurrentFiles[idx];
+    if (!item) return;
+    logActionM3_(m3ActiveOrder ? m3ActiveOrder.id : '-', 'DOWNLOAD FILE', 'Mengunduh: ' + (item.customTitle ? item.customTitle + ' — ' : '') + (item.name || 'file'));
+  }
+
+  window.logFileDownloadM3 = logFileDownloadM3;
   window.toggleEditFilesModeM3 = toggleEditFilesModeM3;
   window.toggleSelectFileM3 = toggleSelectFileM3;
   window.toggleSelectAllFilesM3 = toggleSelectAllFilesM3;

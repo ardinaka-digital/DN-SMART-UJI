@@ -149,6 +149,7 @@
             <option value="Admin Order">Admin Order &amp; Input</option>
             <option value="Staf Lapangan">Staf BPN &amp; Lapangan</option>
             <option value="Arsiparis Box">Arsiparis &amp; Dokumen Box</option>
+            <option value="Pimpinan (Viewer)">Pimpinan / Notaris (Pantau &amp; PDF)</option>
             <option value="Viewer">Viewer / Magang (Read-Only)</option>
             <option value="Full Staf">Full Staf (Semua Menu 1-3)</option>
           </select>
@@ -172,7 +173,7 @@
         </div>
       </div>
     </div>
-    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-end gap-2 shrink-0">
       <button type="button" onclick="closeModal('m4-staff-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
       <button type="button" id="m4-btn-save-staff" onclick="saveStaffM4()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Simpan &amp; Kirim Email</button>
     </div>
@@ -371,7 +372,8 @@
       'Admin Order':   { m1: true,  m2: true,  m3: true,  v: true, e: true,  f: true,  u: true,  dl: true,  b: false, del: false, pdf: true },
       'Staf Lapangan': { m1: false, m2: true,  m3: true,  v: true, e: true,  f: false, u: true,  dl: true,  b: false, del: false, pdf: true },
       'Arsiparis Box': { m1: false, m2: false, m3: true,  v: true, e: true,  f: false, u: true,  dl: true,  b: true,  del: false, pdf: true },
-      'Viewer':        { m1: true,  m2: true,  m3: true,  v: true, e: false, f: false, u: false, dl: true,  b: false, del: false, pdf: false },
+      'Pimpinan (Viewer)': { m1: true,  m2: true,  m3: true,  v: true, e: false, f: false, u: false, dl: true,  b: false, del: false, pdf: true },
+      'Viewer':            { m1: true,  m2: true,  m3: true,  v: true, e: false, f: false, u: false, dl: false, b: false, del: false, pdf: false },
       'Full Staf':     { m1: true,  m2: true,  m3: true,  v: true, e: true,  f: true,  u: true,  dl: true,  b: true,  del: true,  pdf: true }
     };
     const c = map[preset];
@@ -499,4 +501,3 @@
       .getStaffLast10LogsGAS(window.DN_SESSION.token, username, nama);
   }
 </script>
-
