@@ -442,10 +442,53 @@
   }
 
   function deleteCategoryM2(catName) {
-    m2ExtraCategories = m2ExtraCategories.filter(c => c !== catName);
-    m2ActiveOrder.scopes = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') !== catName);
-    markM2Dirty();
-    renderM2ScopesEditor();
+    const count = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') === catName).length;
+    const msg = count > 0
+      ? `Apakah Anda yakin menghapus kategori "${catName}" beserta ${count} rincian pekerjaan di dalamnya?`
+      : `Apakah Anda yakin menghapus kategori "${catName}"?`;
+    const runDelete = () => {
+      m2ExtraCategories = m2ExtraCategories.filter(c => c !== catName);
+      m2ActiveOrder.scopes = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') !== catName);
+      markM2Dirty();
+      renderM2ScopesEditor();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Kategori Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
+  }
+
+  function removeScopeItemM2(idx) {
+    const item = (m2ActiveOrder && m2ActiveOrder.scopes) ? m2ActiveOrder.scopes[idx] : null;
+    if (!item) return;
+    const msg = `Apakah Anda yakin menghapus rincian pekerjaan "${item.name || 'Item ini'}"?`;
+    const runDelete = () => {
+      m2ActiveOrder.scopes.splice(idx, 1);
+      markM2Dirty();
+      renderM2ScopesEditor();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Rincian Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
+  }
+
+  function removeNotaryDocM2(idx) {
+    const item = (m2ActiveOrder && m2ActiveOrder.submittedDocsToNotary) ? m2ActiveOrder.submittedDocsToNotary[idx] : null;
+    if (!item) return;
+    const msg = `Apakah Anda yakin menghapus berkas "${item.name || 'Berkas ini'}" dari daftar?`;
+    const runDelete = () => {
+      m2ActiveOrder.submittedDocsToNotary.splice(idx, 1);
+      markM2Dirty();
+      renderM2NotaryDocs();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Berkas Masuk Notaris', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
   }
 
   function renderM2ScopesEditor() {
@@ -491,7 +534,7 @@
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                       <span>${escapeHtml(s.name)}</span>
-                      <button type="button" onclick="m2ActiveOrder.scopes.splice(${idx},1); markM2Dirty(); renderM2ScopesEditor();" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
+                      <button type="button" onclick="removeScopeItemM2(${idx});" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                       <select onchange="updateM2ScopeField(${idx}, 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold">
@@ -573,7 +616,7 @@
             <option value="diterima" ${d.asliStatus === 'diterima' ? 'selected' : ''}>Fotokopi Diterima</option>
             <option value="belum" ${d.asliStatus === 'belum' ? 'selected' : ''}>Belum Diserahkan</option>
           </select>
-          <button type="button" onclick="m2ActiveOrder.submittedDocsToNotary.splice(${idx},1); markM2Dirty(); renderM2NotaryDocs();" class="px-2 py-1 text-rose-600 font-bold">Hapus</button>
+          <button type="button" onclick="removeNotaryDocM2(${idx});" class="px-2 py-1 text-rose-600 font-bold">Hapus</button>
         </div>
       </div>
     `).join('');
@@ -859,4 +902,3 @@
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
 </script>
-

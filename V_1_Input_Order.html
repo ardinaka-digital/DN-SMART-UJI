@@ -352,10 +352,36 @@
   }
 
   function deleteCategoryM1(catName) {
-    m1Categories = m1Categories.filter(c => c !== catName);
-    m1Scopes = m1Scopes.filter(s => (s.category || 'Umum') !== catName);
-    if (!m1Categories.length) m1Categories = ['Umum'];
-    renderM1Scopes();
+    const count = m1Scopes.filter(s => (s.category || 'Umum') === catName).length;
+    const msg = count > 0
+      ? `Apakah Anda yakin menghapus kategori "${catName}" beserta ${count} rincian pekerjaan di dalamnya?`
+      : `Apakah Anda yakin menghapus kategori "${catName}"?`;
+    const runDelete = () => {
+      m1Categories = m1Categories.filter(c => c !== catName);
+      m1Scopes = m1Scopes.filter(s => (s.category || 'Umum') !== catName);
+      if (!m1Categories.length) m1Categories = ['Umum'];
+      renderM1Scopes();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Kategori Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
+  }
+
+  function removeScopeItemM1(idx) {
+    const item = m1Scopes[idx];
+    if (!item) return;
+    const msg = `Apakah Anda yakin menghapus rincian pekerjaan "${item.name || 'Item ini'}"?`;
+    const runDelete = () => {
+      m1Scopes.splice(idx, 1);
+      renderM1Scopes();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Rincian Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
   }
 
   function renderM1Scopes() {
@@ -385,7 +411,7 @@
                     <input type="checkbox" ${it.s.selected ? 'checked' : ''} onchange="m1Scopes[${it.idx}].selected=this.checked; renderM1Scopes();" class="accent-blue-700" />
                     <span>${escapeHtml(it.s.name)}</span>
                   </label>
-                  <button type="button" onclick="m1Scopes.splice(${it.idx},1); renderM1Scopes();" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold px-1">✕</button>
+                  <button type="button" onclick="removeScopeItemM1(${it.idx});" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold px-1">✕</button>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10px] font-bold text-slate-500">${formatRupiah(it.s.cost)}</span>
@@ -914,4 +940,3 @@
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
 </script>
-

@@ -382,10 +382,40 @@
             '</select>' +
           '</div>' +
           '<div class="sm:col-span-4"><input type="text" value="' + escapeHtml(d.note || '') + '" oninput="m3ActiveOrder.akadBroughtDocs[' + idx + '].note=this.value" placeholder="Catatan posisi / penerima..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 outline-none" /></div>' +
-          '<div class="sm:col-span-1 text-right"><button type="button" onclick="m3ActiveOrder.akadBroughtDocs.splice(' + idx + ',1); renderM3AkadDocsEditor();" class="text-rose-600 font-bold">Hapus</button></div>' +
+          '<div class="sm:col-span-1 text-right"><button type="button" onclick="removeAkadDocM3(' + idx + ');" class="text-rose-600 font-bold">Hapus</button></div>' +
         '</div>'
       );
     }).join('');
+  }
+
+  function removeAkadDocM3(idx) {
+    if (!m3ActiveOrder || !m3ActiveOrder.akadBroughtDocs || !m3ActiveOrder.akadBroughtDocs[idx]) return;
+    var item = m3ActiveOrder.akadBroughtDocs[idx];
+    var msg = 'Apakah Anda yakin menghapus dokumen "' + (item.name || 'Dokumen ini') + '"?';
+    var runDelete = function() {
+      m3ActiveOrder.akadBroughtDocs.splice(idx, 1);
+      renderM3AkadDocsEditor();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Dokumen Akad', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
+  }
+
+  function removeNotaryStepM3(idx) {
+    if (!m3ActiveOrder || !m3ActiveOrder.notaryProgress || !m3ActiveOrder.notaryProgress.steps || !m3ActiveOrder.notaryProgress.steps[idx]) return;
+    var item = m3ActiveOrder.notaryProgress.steps[idx];
+    var msg = 'Apakah Anda yakin menghapus langkah kerja "' + (item.label || 'Langkah ini') + '"?';
+    var runDelete = function() {
+      m3ActiveOrder.notaryProgress.steps.splice(idx, 1);
+      renderM3StepsEditor();
+    };
+    if (typeof showAppConfirm === 'function') {
+      showAppConfirm('Hapus Langkah Kerja', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+    } else if (confirm(msg)) {
+      runDelete();
+    }
   }
 
   function addAkadDocInM3() {
@@ -409,7 +439,7 @@
       return (
         '<div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">' +
           '<label class="flex items-center gap-2.5 font-semibold cursor-pointer flex-1"><input type="checkbox" ' + (st.done ? 'checked' : '') + ' onchange="m3ActiveOrder.notaryProgress.steps[' + idx + '].done=this.checked" class="w-4 h-4 accent-blue-700" /><span>' + (idx + 1) + '. ' + escapeHtml(st.label) + '</span></label>' +
-          '<button type="button" onclick="m3ActiveOrder.notaryProgress.steps.splice(' + idx + ',1); renderM3StepsEditor();" class="text-rose-600 font-bold px-2">Hapus</button>' +
+          '<button type="button" onclick="removeNotaryStepM3(' + idx + ');" class="text-rose-600 font-bold px-2">Hapus</button>' +
         '</div>'
       );
     }).join('');
@@ -468,7 +498,7 @@
     };
 
     if (queuedFiles.length > 0 && hasPermAction('canUploadFile')) {
-      if (tank) { const t = tank.btn.querySelector('.dn-btn-tank-txt'); if (t) t.textContent = '60% • Mengupload ke Cloud...'; }
+      btn.disabled = true; btn.textContent = 'Mengupload...';
       var bucketEl = document.getElementById('m3-upload-bucket');
       var bucket = bucketEl ? bucketEl.value : 'konsumen';
       Promise.all(queuedFiles.map(function(file) {
@@ -715,6 +745,8 @@
   window.renderMenu3 = renderMenu3;
   window.openModalMenu3 = openModalMenu3;
   window.syncOrderFilesFromDriveM3 = syncOrderFilesFromDriveM3;
+  window.removeAkadDocM3 = removeAkadDocM3;
+  window.removeNotaryStepM3 = removeNotaryStepM3;
   window.addAkadDocInM3 = addAkadDocInM3;
   window.addNotaryStepInM3 = addNotaryStepInM3;
   window.loadDefaultNotaryStepsM3 = loadDefaultNotaryStepsM3;
@@ -729,4 +761,3 @@
     renderMenu3();
   }
 </script>
-
