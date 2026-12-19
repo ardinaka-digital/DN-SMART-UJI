@@ -117,3 +117,120 @@ function logUserActivityGAS(token, orderId, action, note) {
   const ok = appendActivityLog_(session, orderId, action, note);
   return { success: ok };
 }
+
+/**
+ * Memastikan sheet Register_Config & Register_Void_Queue tersedia di DB_MASTER.
+ * Mendukung penomoran terpisah PPAT (reset per YYYY-MM) & NOTARIS (abadi/ALL),
+ * serta opsi pemisahan per akta_type (AJB, APHT, SKMHT, dll.).
+ */
+function ensureRegisterSheets_(masterSS) {
+  let sCfg = masterSS.getSheetByName('Register_Config');
+  if (!sCfg) {
+    sCfg = masterSS.insertSheet('Register_Config');
+    sCfg.getRange(1, 1, 1, 5).setValues([[
+      'reg_type', 'akta_type', 'reg_period', 'last_number', 'updated_at'
+    ]]);
+    sCfg.setFrozenRows(1);
+  }
+  let sVoid = masterSS.getSheetByName('Register_Void_Queue');
+  if (!sVoid) {
+    sVoid = masterSS.insertSheet('Register_Void_Queue');
+    sVoid.getRange(1, 1, 1, 8).setValues([[
+      'void_id', 'reg_type', 'akta_type', 'reg_period', 'reg_number', 'deleted_order_id', 'status', 'created_at'
+    ]]);
+    sVoid.setFrozenRows(1);
+  }
+  return { sCfg: sCfg, sVoid: sVoid };
+}
+
+/**
+ * Mengambil nomor register berikutnya (wajib dipanggil di dalam runWithLock()).
+ * Prioritas 1: mendaur ulang nomor batal (status OPEN) di Register_Void_Queue.
+ * Prioritas 2: menaikkan counter di Register_Config.
+ */
+function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
+  const { sCfg, sVoid } = ensureRegisterSheets_(masterSS);
+  const rType = String(regType || 'NOTARIS').trim().toUpperCase();
+  const aType = String(aktaType || 'UMUM').trim().toUpperCase();
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const rPeriod = rType === 'PPAT' ? (String(periodStr || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+
+  // 1) Cek antrean nomor batal (recycle)
+  if (sVoid.getLastRow() > 1) {
+    const vRows = sVoid.getDataRange().getValues();
+    let bestRow = -1;
+    let bestNum = Infinity;
+    for (let i = 1; i < vRows.length; i++) {
+      const rvType = String(vRows[i][1] || '').trim().toUpperCase();
+      const rvAkta = String(vRows[i][2] || '').trim().toUpperCase();
+      const rvPeriod = String(vRows[i][3] || '').trim();
+      const rvNum = Number(vRows[i][4] || 0);
+      const rvStatus = String(vRows[i][6] || '').trim().toUpperCase();
+      if (rvStatus === 'OPEN' && rvType === rType && rvAkta === aType && rvPeriod === rPeriod && rvNum > 0) {
+        if (rvNum < bestNum) {
+          bestNum = rvNum;
+          bestRow = i + 1;
+        }
+      }
+    }
+    if (bestRow > 0) {
+      sVoid.getRange(bestRow, 7).setValue('REUSED');
+      return { number: bestNum, regType: rType, aktaType: aType, period: rPeriod, recycled: true };
+    }
+  }
+
+  // 2) Naikkan counter di Register_Config
+  let cfgRow = -1;
+  let lastNum = 0;
+  if (sCfg.getLastRow() > 1) {
+    const cRows = sCfg.getDataRange().getValues();
+    for (let i = 1; i < cRows.length; i++) {
+      const cType = String(cRows[i][0] || '').trim().toUpperCase();
+      const cAkta = String(cRows[i][1] || '').trim().toUpperCase();
+      const cPeriod = String(cRows[i][2] || '').trim();
+      if (cType === rType && cAkta === aType && cPeriod === rPeriod) {
+        cfgRow = i + 1;
+        lastNum = Number(cRows[i][3] || 0);
+        break;
+      }
+    }
+  }
+  const nextNum = Math.max(0, lastNum) + 1;
+  if (cfgRow > 0) {
+    sCfg.getRange(cfgRow, 4, 1, 2).setValues([[nextNum, nowStr]]);
+  } else {
+    sCfg.appendRow([rType, aType, rPeriod, nextNum, nowStr]);
+  }
+  return { number: nextNum, regType: rType, aktaType: aType, period: rPeriod, recycled: false };
+}
+
+/**
+ * Mengembalikan daftar nomor register dari order yang dihapus permanen ke Register_Void_Queue.
+ */
+function recycleOrderRegisterNumbers_(masterSS, regItems, deletedOrderId) {
+  if (!regItems || !regItems.length) return 0;
+  const { sVoid } = ensureRegisterSheets_(masterSS);
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+  const toAppend = [];
+  regItems.forEach(function(item, idx) {
+    const num = Number(item.regNumber || 0);
+    if (!num) return;
+    toAppend.push([
+      'VOID-' + Date.now() + '-' + idx,
+      String(item.regType || 'NOTARIS').trim().toUpperCase(),
+      String(item.aktaType || 'UMUM').trim().toUpperCase(),
+      String(item.regPeriod || 'ALL').trim(),
+      num,
+      String(deletedOrderId || '-'),
+      'OPEN',
+      nowStr
+    ]);
+  });
+  if (toAppend.length > 0) {
+    sVoid.getRange(sVoid.getLastRow() + 1, 1, toAppend.length, 8).setValues(toAppend);
+  }
+  return toAppend.length;
+}

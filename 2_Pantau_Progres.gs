@@ -191,7 +191,30 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
       }
     }
 
-    ['Order_Scopes', 'Order_Docs_Notary', 'Order_Akad_Docs', 'Notary_Steps', 'Order_Files'].forEach(sheetName => {
+    // Kumpulkan nomor register dari Order_Scopes sebelum dihapus untuk di-recycle
+    const regToRecycle = [];
+    const sScopesPre = detailSS.getSheetByName('Order_Scopes');
+    if (sScopesPre && sScopesPre.getLastRow() > 1 && sScopesPre.getLastColumn() >= 14) {
+      const srPre = sScopesPre.getDataRange().getValues();
+      for (let k = 1; k < srPre.length; k++) {
+        if (String(srPre[k][1] || '').trim() === String(orderId).trim()) {
+          const rNum = Number(srPre[k][12] || 0);
+          if (rNum > 0) {
+            regToRecycle.push({
+              regType: String(srPre[k][9] || 'NOTARIS'),
+              aktaType: String(srPre[k][10] || 'UMUM'),
+              regNumber: rNum,
+              regPeriod: String(srPre[k][13] || 'ALL')
+            });
+          }
+        }
+      }
+    }
+    if (regToRecycle.length && typeof recycleOrderRegisterNumbers_ === 'function') {
+      recycleOrderRegisterNumbers_(masterSS, regToRecycle, orderId);
+    }
+
+    ['Order_Scopes', 'Order_Docs_Notary', 'Order_Akad_Docs', 'Notary_Steps', 'Order_Files', 'Scope_Comments'].forEach(sheetName => {
       const sh = detailSS.getSheetByName(sheetName);
       if (!sh || sh.getLastRow() <= 1) return;
       const rows = sh.getDataRange().getValues();
@@ -227,4 +250,3 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
     return { success: true, message: 'Order ' + orderId + ' (' + targetKonsumen + ') berhasil dihapus permanen & dicatat di Log Owner.' };
   });
 }
-

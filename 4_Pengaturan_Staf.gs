@@ -101,7 +101,70 @@ function getStaffAndOfficeMenu4GAS(token) {
     }
   }
 
-  return { office: office, staffList: staffList, maxStaffLimit: (office && office.maxStaffLimit) ? office.maxStaffLimit : 5 };
+  const sPicDef = ensurePicDefaultsSheetM4_(masterSS);
+  const picDefaults = [];
+  if (sPicDef && sPicDef.getLastRow() > 1) {
+    const pRows = sPicDef.getDataRange().getValues();
+    for (let i = 1; i < pRows.length; i++) {
+      picDefaults.push({
+        defaultId: String(pRows[i][0] || ''),
+        category: String(pRows[i][1] || ''),
+        scopeName: String(pRows[i][2] || ''),
+        picStaffId: String(pRows[i][3] || ''),
+        picName: String(pRows[i][4] || ''),
+        updatedAt: String(pRows[i][5] || '')
+      });
+    }
+  }
+  // Gabungkan template nama akta standar + uraian pekerjaan unik dari Order_Scopes (1 sumber)
+  const scopeSet = {};
+  ['AJB', 'APHT', 'SKMHT', 'Akta Hibah', 'Akta Jual Beli', 'APHB', 'Roya', 'Balik Nama', 'Pengecekan Sertifikat', 'Waarmeking', 'Legalisasi', 'Akta Kuasa', 'WTO'].forEach(function(n) { scopeSet[n] = true; });
+  try {
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const sSc = detailSS.getSheetByName('Order_Scopes');
+    if (sSc && sSc.getLastRow() > 1) {
+      const scVals = sSc.getRange(2, 3, sSc.getLastRow() - 1, 1).getValues();
+      scVals.forEach(function(rv) {
+        const nm = String(rv[0] || '').trim();
+        if (nm) scopeSet[nm] = true;
+      });
+    }
+  } catch (e) {}
+  const knownScopeNames = Object.keys(scopeSet).sort();
+
+  let registerConfigs = [];
+  let voidQueue = [];
+  if (typeof ensureRegisterSheets_ === 'function') {
+    const rs = ensureRegisterSheets_(masterSS);
+    if (rs.sCfg.getLastRow() > 1) {
+      const cRows = rs.sCfg.getDataRange().getValues();
+      for (let i = 1; i < cRows.length; i++) {
+        registerConfigs.push({
+          regType: String(cRows[i][0] || ''),
+          aktaType: String(cRows[i][1] || ''),
+          regPeriod: String(cRows[i][2] || ''),
+          lastNumber: Number(cRows[i][3] || 0),
+          updatedAt: String(cRows[i][4] || '')
+        });
+      }
+    }
+    if (rs.sVoid.getLastRow() > 1) {
+      const vRows = rs.sVoid.getDataRange().getValues();
+      for (let i = 1; i < vRows.length; i++) {
+        if (String(vRows[i][6] || '').toUpperCase() === 'OPEN') {
+          voidQueue.push({
+            voidId: String(vRows[i][0] || ''),
+            regType: String(vRows[i][1] || ''),
+            aktaType: String(vRows[i][2] || ''),
+            regPeriod: String(vRows[i][3] || ''),
+            regNumber: Number(vRows[i][4] || 0),
+            deletedOrderId: String(vRows[i][5] || '')
+          });
+        }
+      }
+    }
+  }
+  return { office: office, staffList: staffList, picDefaults: picDefaults, knownScopeNames: knownScopeNames, registerConfigs: registerConfigs, voidQueue: voidQueue, maxStaffLimit: (office && office.maxStaffLimit) ? office.maxStaffLimit : 5 };
 }
 
 /**
@@ -442,3 +505,105 @@ function deleteStaffPermanentMenu4GAS(token, staffId) {
   });
 }
 
+function ensurePicDefaultsSheetM4_(masterSS) {
+  let sPic = masterSS.getSheetByName('Pic_Defaults');
+  if (!sPic) {
+    sPic = masterSS.insertSheet('Pic_Defaults');
+    sPic.getRange(1, 1, 1, 6).setValues([[
+      'default_id', 'category', 'scope_name', 'pic_staff_id', 'pic_name', 'updated_at'
+    ]]);
+    sPic.setFrozenRows(1);
+  }
+  return sPic;
+}
+
+function savePicDefaultMenu4GAS(token, payload) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+  const category = String((payload && payload.category) || '').trim();
+  const scopeName = String((payload && payload.scopeName) || '').trim();
+  const picStaffId = String((payload && payload.picStaffId) || '').trim();
+  const picName = String((payload && payload.picName) || '').trim();
+  if (!scopeName || !picStaffId) throw new Error('Nama pekerjaan dan PIC wajib diisi.');
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sPic = ensurePicDefaultsSheetM4_(masterSS);
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd HH:mm');
+    const rows = sPic.getDataRange().getValues();
+    let foundRow = -1;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][1] || '').trim().toLowerCase() === category.toLowerCase() &&
+          String(rows[i][2] || '').trim().toLowerCase() === scopeName.toLowerCase()) {
+        foundRow = i + 1;
+        break;
+      }
+    }
+    if (foundRow > 0) {
+      sPic.getRange(foundRow, 4, 1, 3).setValues([[picStaffId, picName, nowStr]]);
+    } else {
+      const defId = 'PIC-' + Date.now();
+      sPic.appendRow([defId, category || 'Semua', scopeName, picStaffId, picName, nowStr]);
+    }
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, 'PIC_DEFAULT', 'MAPPING DEFAULT PIC', scopeName + ' (' + (category || 'Semua') + ') -> ' + picName);
+    }
+    return { success: true, message: 'Default PIC untuk "' + scopeName + '" berhasil disimpan.' };
+  });
+}
+
+function deletePicDefaultMenu4GAS(token, defaultId) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+  const id = String(defaultId || '').trim();
+  if (!id) throw new Error('ID mapping tidak valid.');
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sPic = ensurePicDefaultsSheetM4_(masterSS);
+    const rows = sPic.getDataRange().getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0] || '').trim() === id) {
+        sPic.deleteRow(i + 1);
+        return { success: true, message: 'Mapping default PIC dihapus.' };
+      }
+    }
+    throw new Error('Mapping tidak ditemukan.');
+  });
+}
+
+function saveRegisterSeedMenu4GAS(token, payload) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+  const rType = String((payload && payload.regType) || 'PPAT').trim().toUpperCase();
+  const aType = String((payload && payload.aktaType) || 'AJB').trim().toUpperCase();
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const rPeriod = rType === 'PPAT' ? (String((payload && payload.regPeriod) || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const lastNum = Math.max(0, Math.floor(Number((payload && payload.lastNumber) || 0)));
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const { sCfg } = ensureRegisterSheets_(masterSS);
+    const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+    const rows = sCfg.getDataRange().getValues();
+    let found = -1;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim().toUpperCase() === rType &&
+          String(rows[i][1] || '').trim().toUpperCase() === aType &&
+          String(rows[i][2] || '').trim() === rPeriod) {
+        found = i + 1;
+        break;
+      }
+    }
+    if (found > 0) {
+      sCfg.getRange(found, 4, 1, 2).setValues([[lastNum, nowStr]]);
+    } else {
+      sCfg.appendRow([rType, aType, rPeriod, lastNum, nowStr]);
+    }
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, 'REGISTER', 'SET ANGKA AWAL REGISTER', rType + ' / ' + aType + ' (' + rPeriod + ') -> ' + lastNum);
+    }
+    return { success: true, message: 'Angka terakhir register ' + rType + ' - ' + aType + ' disimpan: ' + lastNum };
+  });
+}

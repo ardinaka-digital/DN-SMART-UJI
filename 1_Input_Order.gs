@@ -399,3 +399,95 @@ function deletePendingOrderGAS(token, pendingId) {
     return { success: true };
   });
 }
+
+/**
+ * Pastikan Order_Scopes punya kolom register di sebelah kanan (tanpa mengganggu kolom 1-9).
+ * Kolom 10-14: reg_type, akta_type, objek_note, reg_number, reg_period
+ */
+function ensureOrderScopesRegisterCols_(detailSS) {
+  let sScopes = detailSS.getSheetByName('Order_Scopes');
+  if (!sScopes) return null;
+  if (sScopes.getLastColumn() < 9) {
+    const extra9 = ['pic_staff_id', 'pic_name', 'comment_count'];
+    for (let c = sScopes.getLastColumn(); c < 9; c++) {
+      sScopes.getRange(1, c + 1).setValue(extra9[c - 6] || ('col_' + (c + 1)));
+    }
+  }
+  if (sScopes.getLastColumn() < 14) {
+    const extra14 = ['reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'];
+    for (let c = sScopes.getLastColumn(); c < 14; c++) {
+      sScopes.getRange(1, c + 1).setValue(extra14[c - 9] || ('col_' + (c + 1)));
+    }
+  }
+  return sScopes;
+}
+
+/**
+ * Mengalokasikan nomor register otomatis per baris akta/pekerjaan (multi-agunan supported)
+ * di dalam runWithLock() + mencatat riwayatnya ke Activity_Logs.
+ */
+function allocateRegisterNumbersForOrderGAS(token, orderId, scopeItems) {
+  const session = getSessionFromToken(token);
+  const cleanOid = String(orderId || '').trim();
+  if (!cleanOid) throw new Error('Order ID tidak valid.');
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const sScopes = ensureOrderScopesRegisterCols_(detailSS);
+    if (!sScopes || sScopes.getLastRow() <= 1) throw new Error('Order_Scopes belum memiliki data.');
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const curPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+    const overrideMap = {};
+    (Array.isArray(scopeItems) ? scopeItems : []).forEach(function(it) {
+      if (it && it.scopeId) overrideMap[String(it.scopeId).trim()] = it;
+    });
+
+    const rows = sScopes.getRange(1, 1, sScopes.getLastRow(), 14).getValues();
+    const allocated = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][1] || '').trim() !== cleanOid) continue;
+      const sid = String(rows[i][0] || '').trim();
+      const ov = overrideMap[sid] || {};
+      const existingNum = Number(rows[i][12] || 0);
+      if (existingNum > 0) {
+        allocated.push({
+          scopeId: sid,
+          name: String(rows[i][2] || ''),
+          regType: String(rows[i][9] || ''),
+          aktaType: String(rows[i][10] || ''),
+          objekNote: String(rows[i][11] || ''),
+          regNumber: existingNum,
+          regPeriod: String(rows[i][13] || '')
+        });
+        continue;
+      }
+      const rType = String(ov.regType || rows[i][9] || 'NOTARIS').trim().toUpperCase();
+      const aType = String(ov.aktaType || rows[i][10] || rows[i][2] || 'UMUM').trim().toUpperCase();
+      const objNote = String(ov.objekNote !== undefined ? ov.objekNote : (rows[i][11] || '')).trim();
+      const period = ov.regPeriod || (rType === 'PPAT' ? curPeriod : 'ALL');
+
+      const res = getNextRegisterNumber_(masterSS, rType, aType, period);
+      sScopes.getRange(i + 1, 10, 1, 5).setValues([[res.regType, res.aktaType, objNote, res.number, res.period]]);
+      allocated.push({
+        scopeId: sid,
+        name: String(rows[i][2] || ''),
+        regType: res.regType,
+        aktaType: res.aktaType,
+        objekNote: objNote,
+        regNumber: res.number,
+        regPeriod: res.period,
+        recycled: res.recycled
+      });
+    }
+
+    if (allocated.length && typeof appendActivityLog_ === 'function') {
+      const summary = allocated.map(function(a) {
+        return a.aktaType + ' [' + a.regType + ' #' + a.regNumber + (a.recycled ? '♻' : '') + ']';
+      }).join(', ');
+      appendActivityLog_(session, cleanOid, 'ALOKASI NOMOR REGISTER', summary);
+    }
+    return { success: true, allocated: allocated, message: allocated.length + ' nomor register berhasil dialokasikan.' };
+  });
+}

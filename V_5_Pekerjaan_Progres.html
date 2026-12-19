@@ -1,0 +1,331 @@
+<!-- =====================================================================
+     FILE: V_5_Pekerjaan_Progres.html (URUTAN 6 / UPDATE 10)
+     FUNGSI: Menu 5 - Pekerjaan & Progres PIC (tampil #4 di staf, #5 di Owner)
+             Terhubung ke Notary_Steps, Scope_Comments, & Menu 2
+     ===================================================================== -->
+<section id="section-menu5" class="hidden space-y-6 fade-in">
+
+  <!-- HEADER & FILTER BAR -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div>
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="list-checks" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+          <span>Pekerjaan &amp; Progres PIC</span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Pantau pembagian pekerjaan per PIC, uraian langkah internal kantor (BPN/Pemko/minuta), serta catatan kendala.</p>
+      </div>
+      <button type="button" onclick="loadMenu5Workspace()"
+        class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span>Muat Ulang</span>
+      </button>
+    </div>
+
+    <div id="m5-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">Cari Konsumen / Order / Pekerjaan</label>
+        <input type="text" id="m5-filter-search" oninput="renderMenu5()" placeholder="Ketik nama, ORD-, SKMHT..."
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-600" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">Filter PIC Pekerjaan</label>
+        <select id="m5-filter-pic" onchange="renderMenu5()"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none">
+          <option value="ALL">Semua PIC</option>
+          <option value="MINE">Tugas Saya</option>
+          <option value="UNASSIGNED">Belum Ada PIC</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">Filter Catatan Kendala</label>
+        <select id="m5-filter-comment" onchange="renderMenu5()"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none">
+          <option value="ALL">Semua Pekerjaan</option>
+          <option value="HAS_COMMENT">Ada Komentar / Kendala</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="m5-cards-container" class="space-y-4"></div>
+</section>
+
+<!-- MODAL KOMENTAR / KENDALA PEKERJAAN -->
+<div id="m5-comment-modal" class="hidden fixed inset-0 z-[86] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0">
+        <h4 id="m5-comment-modal-title" class="text-sm font-extrabold truncate">Komentar &amp; Kendala</h4>
+        <p id="m5-comment-modal-subtitle" class="text-[11px] text-slate-300 truncate">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m5-comment-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
+    </div>
+    <div id="m5-comment-list" class="p-4 overflow-y-auto flex-1 min-h-0 space-y-2.5 text-xs bg-slate-50 dark:bg-slate-950/40"></div>
+    <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex gap-2 shrink-0">
+      <input type="text" id="m5-comment-input" placeholder="Tulis progres, arahan, atau kendala..."
+        class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+      <button type="button" id="m5-btn-send-comment" onclick="submitScopeCommentM5()"
+        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shrink-0">Kirim</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var m5Data = { orders: [], staffList: [], currentUser: {}, isOwner: false };
+  var m5ActiveCommentTarget = null;
+
+  function loadMenu5Workspace() {
+    if (!window.DN_SESSION || !window.DN_SESSION.token) return;
+    var box = document.getElementById('m5-cards-container');
+    if (box) box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400 italic">Memuat data pekerjaan &amp; progres PIC...</div>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        m5Data = res || { orders: [], staffList: [], currentUser: {}, isOwner: false };
+        populateM5PicFilter();
+        renderMenu5();
+      })
+      .withFailureHandler(function(err) {
+        if (box) box.innerHTML = '<div class="p-6 text-center text-xs text-rose-600 bg-white dark:bg-slate-900 rounded-2xl border border-rose-200">' + escapeHtml((err && err.message) || 'Gagal memuat Menu 5.') + '</div>';
+      })
+      .getMenu5WorkspaceGAS(window.DN_SESSION.token);
+  }
+
+  function populateM5PicFilter() {
+    var sel = document.getElementById('m5-filter-pic');
+    if (!sel) return;
+    var cur = sel.value || 'ALL';
+    var opts = '<option value="ALL">Semua PIC</option><option value="MINE">Tugas Saya</option><option value="UNASSIGNED">Belum Ada PIC</option>';
+    (m5Data.staffList || []).forEach(function(st) {
+      opts += '<option value="' + escapeHtml(st.staffId) + '">' + escapeHtml(st.nama) + '</option>';
+    });
+    sel.innerHTML = opts;
+    sel.value = cur;
+  }
+
+  function renderMenu5() {
+    var box = document.getElementById('m5-cards-container');
+    var kpi = document.getElementById('m5-kpi-row');
+    if (!box) return;
+
+    var q = ((document.getElementById('m5-filter-search') || {}).value || '').trim().toLowerCase();
+    var picFilter = (document.getElementById('m5-filter-pic') || {}).value || 'ALL';
+    var cmtFilter = (document.getElementById('m5-filter-comment') || {}).value || 'ALL';
+    var meId = String((m5Data.currentUser && m5Data.currentUser.staffId) || '');
+    var meName = String((m5Data.currentUser && m5Data.currentUser.nama) || '').toLowerCase();
+
+    var totalScopes = 0, myScopes = 0, withComments = 0, doneSteps = 0, allSteps = 0;
+    (m5Data.orders || []).forEach(function(o) {
+      (o.steps || []).forEach(function(st) { allSteps++; if (st.done) doneSteps++; });
+      (o.scopes || []).forEach(function(sc) {
+        totalScopes++;
+        if ((meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName)) myScopes++;
+        if ((sc.commentCount || 0) > 0) withComments++;
+      });
+    });
+
+    if (kpi) {
+      kpi.innerHTML =
+        '<div class="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/35"><div class="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">Total Pekerjaan</div><div class="text-xl font-extrabold mt-0.5">' + totalScopes + '</div></div>' +
+        '<div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/35"><div class="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Tugas Saya</div><div class="text-xl font-extrabold mt-0.5">' + myScopes + '</div></div>' +
+        '<div class="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35"><div class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Ada Komentar</div><div class="text-xl font-extrabold mt-0.5">' + withComments + '</div></div>' +
+        '<div class="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35"><div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Langkah Selesai</div><div class="text-xl font-extrabold mt-0.5">' + doneSteps + ' <span class="text-xs font-medium text-slate-500">/ ' + allSteps + '</span></div></div>';
+    }
+
+    var canAssignPic = Boolean(m5Data.isOwner || (window.DN_PERMS && window.DN_PERMS.actions && window.DN_PERMS.actions.canEdit));
+    var canUpdateStep = Boolean(m5Data.isOwner || (window.DN_PERMS && (window.DN_PERMS.isPicProgress || (window.DN_PERMS.actions && window.DN_PERMS.actions.canEdit))));
+
+    var filteredOrders = (m5Data.orders || []).map(function(o) {
+      var matchingScopes = (o.scopes || []).filter(function(sc) {
+        if (picFilter === 'MINE') {
+          var isMine = (meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName);
+          if (!isMine) return false;
+        } else if (picFilter === 'UNASSIGNED') {
+          if (sc.picStaffId || sc.picName) return false;
+        } else if (picFilter !== 'ALL') {
+          if (sc.picStaffId !== picFilter) return false;
+        }
+        if (cmtFilter === 'HAS_COMMENT' && (sc.commentCount || 0) === 0) return false;
+        if (q) {
+          var hay = [o.id, o.konsumen, o.kategoriNama, sc.name, sc.picName].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+      if (!matchingScopes.length) return null;
+      return { order: o, scopes: matchingScopes };
+    }).filter(Boolean);
+
+    if (!filteredOrders.length) {
+      box.innerHTML = '<div class="p-8 text-center text-xs text-slate-400 italic bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Tidak ada pekerjaan yang cocok dengan filter saat ini.</div>';
+      return;
+    }
+
+    box.innerHTML = filteredOrders.map(function(entry) {
+      var o = entry.order;
+      var scopeHtml = entry.scopes.map(function(sc) {
+        var linkedSteps = (o.steps || []).filter(function(st) { return st.scopeId === sc.scopeId; });
+        var stepsHtml = linkedSteps.map(function(st) {
+          return (
+            '<label class="flex items-center gap-2 text-[11px] py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">' +
+              '<input type="checkbox" ' + (st.done ? 'checked ' : '') + (canUpdateStep ? '' : 'disabled ') +
+              'onchange="toggleStepM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(st.stepId) + '\', this.checked)" class="w-3.5 h-3.5 accent-emerald-600 shrink-0" />' +
+              '<span class="' + (st.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200') + '">' + escapeHtml(st.label) + '</span>' +
+            '</label>'
+          );
+        }).join('');
+
+        var picControl = canAssignPic
+          ? '<select onchange="changeScopePicM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\', this)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold">' +
+              '<option value="">-- Pilih PIC --</option>' +
+              (m5Data.staffList || []).map(function(st) {
+                return '<option value="' + escapeHtml(st.staffId) + '"' + (sc.picStaffId === st.staffId ? ' selected' : '') + '>' + escapeHtml(st.nama) + '</option>';
+              }).join('') +
+            '</select>'
+          : '<span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">' + escapeHtml(sc.picName || 'Belum ditentukan') + '</span>';
+
+        var addStepRow = canUpdateStep
+          ? '<div class="flex gap-1.5 mt-2">' +
+              '<input type="text" id="m5-newstep-' + escapeHtml(sc.scopeId) + '" placeholder="Tambah langkah (mis: Cek BPN / Pemko)..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] outline-none" />' +
+              '<button type="button" onclick="addStepM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold shrink-0">+ Langkah</button>' +
+            '</div>'
+          : '';
+
+        return (
+          '<div class="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+              '<div class="font-bold text-slate-900 dark:text-white text-xs">' + escapeHtml(sc.name || '-') + ' <span class="text-[10px] font-semibold text-slate-500">(' + escapeHtml(sc.status || 'Proses') + ')</span></div>' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                picControl +
+                '<button type="button" onclick="openCommentModalM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-2.5 py-1 rounded-lg ' + ((sc.commentCount || 0) > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200') + ' text-[11px] font-bold">Komentar (' + (sc.commentCount || 0) + ')</button>' +
+              '</div>' +
+            '</div>' +
+            (stepsHtml ? '<div class="space-y-1.5 pt-1">' + stepsHtml + '</div>' : '') +
+            addStepRow +
+          '</div>'
+        );
+      }).join('');
+
+      return (
+        '<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold">' + escapeHtml(o.id) + '</span>' +
+              '<span class="font-extrabold text-sm text-slate-900 dark:text-white">' + escapeHtml(o.konsumen) + '</span>' +
+              '<span class="text-[11px] text-slate-500">• ' + escapeHtml(o.kategoriNama) + '</span>' +
+            '</div>' +
+            '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">' + escapeHtml(o.status || 'Proses') + '</span>' +
+          '</div>' +
+          '<div class="space-y-2.5">' + scopeHtml + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function changeScopePicM5(orderId, scopeId, selectEl) {
+    var picStaffId = selectEl ? selectEl.value : '';
+    var picName = selectEl && selectEl.selectedIndex > 0 ? selectEl.options[selectEl.selectedIndex].text : '';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showToast((res && res.message) || 'PIC diperbarui.', 'success');
+        loadMenu5Workspace();
+      })
+      .withFailureHandler(function(err) {
+        showAppAlert('Gagal Ubah PIC', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .updateScopePicMenu5GAS(window.DN_SESSION.token, orderId, scopeId, picStaffId, picName);
+  }
+
+  function addStepM5(orderId, scopeId) {
+    var inp = document.getElementById('m5-newstep-' + scopeId);
+    var label = inp ? inp.value.trim() : '';
+    if (!label) return showToast('Tulis uraian langkah terlebih dahulu.', 'error');
+    google.script.run
+      .withSuccessHandler(function() {
+        if (inp) inp.value = '';
+        showToast('Langkah kerja ditambahkan.', 'success');
+        loadMenu5Workspace();
+      })
+      .withFailureHandler(function(err) {
+        showAppAlert('Gagal Tambah Langkah', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .addScopeStepMenu5GAS(window.DN_SESSION.token, orderId, scopeId, label);
+  }
+
+  function toggleStepM5(orderId, stepId, done) {
+    google.script.run
+      .withFailureHandler(function(err) {
+        showAppAlert('Gagal Update Langkah', (err && err.message) || 'Terjadi kesalahan.', 'error');
+        loadMenu5Workspace();
+      })
+      .toggleScopeStepMenu5GAS(window.DN_SESSION.token, orderId, stepId, Boolean(done));
+  }
+
+  function openCommentModalM5(orderId, scopeId) {
+    var ord = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    var sc = ord ? (ord.scopes || []).find(function(s) { return s.scopeId === scopeId; }) : null;
+    if (!ord || !sc) return;
+    m5ActiveCommentTarget = { orderId: orderId, scopeId: scopeId };
+    document.getElementById('m5-comment-modal-title').textContent = 'Komentar — ' + (sc.name || scopeId);
+    document.getElementById('m5-comment-modal-subtitle').textContent = ord.id + ' • ' + ord.konsumen;
+    document.getElementById('m5-comment-input').value = '';
+    renderCommentListM5(sc.comments || []);
+    document.getElementById('m5-comment-modal').classList.remove('hidden');
+  }
+
+  function renderCommentListM5(comments) {
+    var box = document.getElementById('m5-comment-list');
+    if (!box) return;
+    if (!comments || !comments.length) {
+      box.innerHTML = '<div class="py-6 text-center text-slate-400 italic">Belum ada komentar atau catatan kendala.</div>';
+      return;
+    }
+    box.innerHTML = comments.map(function(c) {
+      return (
+        '<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1">' +
+          '<div class="flex items-center justify-between gap-2 text-[10px]"><strong class="text-indigo-700 dark:text-indigo-300">' + escapeHtml(c.actor) + '</strong><span class="text-slate-400">' + escapeHtml(c.createdAt) + '</span></div>' +
+          '<div class="text-slate-800 dark:text-slate-100 leading-relaxed">' + escapeHtml(c.message) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function submitScopeCommentM5() {
+    if (!m5ActiveCommentTarget) return;
+    var inp = document.getElementById('m5-comment-input');
+    var msg = inp ? inp.value.trim() : '';
+    if (!msg) return showToast('Tulis pesan komentar terlebih dahulu.', 'error');
+    var btn = document.getElementById('m5-btn-send-comment');
+    btn.disabled = true; btn.textContent = 'Mengirim...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false; btn.textContent = 'Kirim';
+        if (inp) inp.value = '';
+        var ord = (m5Data.orders || []).find(function(x) { return x.id === m5ActiveCommentTarget.orderId; });
+        var sc = ord ? (ord.scopes || []).find(function(s) { return s.scopeId === m5ActiveCommentTarget.scopeId; }) : null;
+        if (sc && res.comment) {
+          sc.comments = sc.comments || [];
+          sc.comments.push(res.comment);
+          sc.commentCount = res.commentCount || sc.comments.length;
+          renderCommentListM5(sc.comments);
+        }
+        renderMenu5();
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false; btn.textContent = 'Kirim';
+        showAppAlert('Gagal Kirim Komentar', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .addScopeCommentMenu5GAS(window.DN_SESSION.token, m5ActiveCommentTarget.orderId, m5ActiveCommentTarget.scopeId, msg);
+  }
+
+  window.loadMenu5Workspace = loadMenu5Workspace;
+  window.renderMenu5 = renderMenu5;
+  window.changeScopePicM5 = changeScopePicM5;
+  window.addStepM5 = addStepM5;
+  window.toggleStepM5 = toggleStepM5;
+  window.openCommentModalM5 = openCommentModalM5;
+  window.submitScopeCommentM5 = submitScopeCommentM5;
+</script>

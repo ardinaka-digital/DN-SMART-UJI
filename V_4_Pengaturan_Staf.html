@@ -99,6 +99,50 @@
 
     <div id="m4-staff-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
   </div>
+
+  <!-- BAGIAN 3: MAPPING DEFAULT PIC PER PEKERJAAN -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <i data-lucide="user-check" class="w-5 h-5 text-indigo-600"></i>
+        <span>Mapping Default PIC per Pekerjaan</span>
+      </h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Menentukan PIC otomatis untuk uraian pekerjaan tertentu (mis: SKMHT, APHT, WTO).</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+      <input type="text" id="m4-picdef-cat" placeholder="Kategori (opsional, mis: KPR)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <input type="text" id="m4-picdef-scope" list="m4-known-scopes-list" placeholder="Pilih / ketik Nama Pekerjaan *" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /><datalist id="m4-known-scopes-list"></datalist>
+      <select id="m4-picdef-staff" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
+      <button type="button" onclick="savePicDefaultM4()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">+ Simpan Mapping</button>
+    </div>
+    <div id="m4-picdef-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+  </div>
+
+  <!-- BAGIAN 4: ANGKA AWAL NOMOR REGISTER (PPAT & NOTARIS) -->
+  <div id="m4-reg-seed-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <i data-lucide="hash" class="w-5 h-5 text-amber-600"></i>
+        <span>Angka Awal Nomor Register (PPAT &amp; NOTARIS)</span>
+      </h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">PPAT otomatis reset per bulan (<code>YYYY-MM</code>), NOTARIS lanjut terus (<code>ALL</code>). Nomor batal dari order yang dihapus akan masuk antrean pakai ulang.</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+      <select id="m4-reg-type" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none">
+        <option value="PPAT">PPAT (Per Bulan)</option>
+        <option value="NOTARIS">NOTARIS (Abadi)</option>
+      </select>
+      <input type="text" id="m4-reg-akta" list="m4-known-scopes-list" placeholder="Jenis Akta (mis: AJB, SKMHT)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <input type="text" id="m4-reg-period" placeholder="Periode (YYYY-MM / kosong=bln ini)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <input type="number" id="m4-reg-last" min="0" placeholder="Angka terakhir (mis: 0)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <button type="button" onclick="saveRegisterSeedM4()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold">Simpan Counter</button>
+    </div>
+    <div id="m4-reg-config-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+    <div id="m4-reg-void-box" class="hidden p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs space-y-1">
+      <div class="font-extrabold text-amber-800 dark:text-amber-200">Antrean Nomor Batal Siap Dipakai Ulang:</div>
+      <div id="m4-reg-void-list" class="text-[11px] text-amber-900 dark:text-amber-100"></div>
+    </div>
+  </div>
 </section>
 
 <!-- MODAL TAMBAH / EDIT KARYAWAN & IZIN AKSES -->
@@ -159,6 +203,8 @@
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu1" class="accent-blue-700" /> Menu 1 (Input Order)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu2" class="accent-blue-700" /> Menu 2 (Pantau Progres)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu3" class="accent-blue-700" /> Menu 3 (Dokumen &amp; Box)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer sm:col-span-2 text-indigo-700 dark:text-indigo-300"><input type="checkbox" id="m4-perm-menu5" class="accent-indigo-600" /> Menu Pekerjaan &amp; Progres (Tampil #4 di Staf)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer text-emerald-700 dark:text-emerald-300"><input type="checkbox" id="m4-perm-pic-progress" class="accent-emerald-600" /> Peran PIC Progres</label>
         </div>
         <div class="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider pt-2 border-t border-slate-200 dark:border-slate-700">2. Hak Aksi &amp; Keamanan Dokumen</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -198,6 +244,10 @@
   let m4StaffCache = [];
   let m4MaxStaffLimit = 5;
   let m4OfficeLogoPayload = null;
+  let m4PicDefaultsCache = [];
+  let m4KnownScopesCache = [];
+  let m4RegConfigsCache = [];
+  let m4VoidQueueCache = [];
 
   function loadMenu4StaffDashboard() {
     if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return;
@@ -219,7 +269,13 @@
         m4StaffCache = res.staffList || [];
         m4MaxStaffLimit = Math.max(1, Number(res.maxStaffLimit || off.maxStaffLimit || 5));
         updateM4StaffQuotaUI();
+        m4PicDefaultsCache = res.picDefaults || [];
         renderM4StaffList();
+        m4KnownScopesCache = res.knownScopeNames || [];
+        m4RegConfigsCache = res.registerConfigs || [];
+        m4VoidQueueCache = res.voidQueue || [];
+        renderM4PicDefaults();
+        renderM4RegisterConfigs();
       })
       .withFailureHandler(err => showToast(err.message, 'error'))
       .getStaffAndOfficeMenu4GAS(window.DN_SESSION.token);
@@ -354,6 +410,8 @@
     document.getElementById('m4-perm-menu1').checked = Boolean(p.menus?.menu1);
     document.getElementById('m4-perm-menu2').checked = Boolean(p.menus?.menu2);
     document.getElementById('m4-perm-menu3').checked = Boolean(p.menus?.menu3);
+    document.getElementById('m4-perm-menu5').checked = Boolean(p.menus?.menu5);
+    document.getElementById('m4-perm-pic-progress').checked = Boolean(p.isPicProgress);
     document.getElementById('m4-perm-view').checked = Boolean(p.actions?.canView);
     document.getElementById('m4-perm-edit').checked = Boolean(p.actions?.canEdit);
     document.getElementById('m4-perm-finalize').checked = p.actions?.canFinalizePending !== undefined ? Boolean(p.actions.canFinalizePending) : Boolean(p.actions?.canEdit);
@@ -404,11 +462,13 @@
       permissions: {
         isOwner: false,
         rolePreset: document.getElementById('m4-stf-preset').value || 'Custom',
+        isPicProgress: document.getElementById('m4-perm-pic-progress').checked,
         menus: {
           menu1: document.getElementById('m4-perm-menu1').checked,
           menu2: document.getElementById('m4-perm-menu2').checked,
           menu3: document.getElementById('m4-perm-menu3').checked,
-          menu4: false
+          menu4: false,
+          menu5: document.getElementById('m4-perm-menu5').checked
         },
         actions: {
           canView: document.getElementById('m4-perm-view').checked,
@@ -499,5 +559,106 @@
       })
       .withFailureHandler(err => { body.innerHTML = '<div class="text-rose-600 text-center py-4">' + escapeHtml(err.message) + '</div>'; })
       .getStaffLast10LogsGAS(window.DN_SESSION.token, username, nama);
+  }
+
+  function renderM4PicDefaults() {
+    const sel = document.getElementById('m4-picdef-staff');
+    if (sel) {
+      sel.innerHTML = '<option value="">-- Pilih PIC Staf --</option>' + (m4StaffCache || []).map(st =>
+        '<option value="' + escapeHtml(st.staffId) + '">' + escapeHtml(st.nama) + '</option>'
+      ).join('');
+    }
+    const box = document.getElementById('m4-picdef-list');
+    if (!box) return;
+    if (!m4PicDefaultsCache.length) {
+      box.innerHTML = '<div class="col-span-full py-4 text-center text-slate-400 italic">Belum ada mapping default PIC.</div>';
+      return;
+    }
+    box.innerHTML = m4PicDefaultsCache.map(item =>
+      '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">' +
+        '<div class="min-w-0">' +
+          '<div class="font-bold text-slate-900 dark:text-white truncate">' + escapeHtml(item.scopeName) + '</div>' +
+          '<div class="text-[10px] text-slate-500 truncate">' + escapeHtml(item.category || 'Semua') + ' • PIC: <strong>' + escapeHtml(item.picName) + '</strong></div>' +
+        '</div>' +
+        '<button type="button" onclick="deletePicDefaultM4(\'' + escapeHtml(item.defaultId) + '\')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold shrink-0">Hapus</button>' +
+      '</div>'
+    ).join('');
+  }
+
+  function savePicDefaultM4() {
+    const cat = (document.getElementById('m4-picdef-cat').value || '').trim();
+    const scopeName = (document.getElementById('m4-picdef-scope').value || '').trim();
+    const sel = document.getElementById('m4-picdef-staff');
+    const picStaffId = sel ? sel.value : '';
+    const picName = sel && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text : '';
+    if (!scopeName || !picStaffId) return showToast('Isi nama pekerjaan dan pilih PIC.', 'error');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        document.getElementById('m4-picdef-cat').value = '';
+        document.getElementById('m4-picdef-scope').value = '';
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .savePicDefaultMenu4GAS(window.DN_SESSION.token, { category: cat, scopeName: scopeName, picStaffId: picStaffId, picName: picName });
+  }
+
+  function deletePicDefaultM4(defaultId) {
+    showAppConfirm('Hapus Mapping PIC?', 'Mapping default PIC ini akan dihapus.', function() {
+      google.script.run
+        .withSuccessHandler(function(res) { showToast(res.message, 'success'); loadMenu4StaffDashboard(); })
+        .withFailureHandler(err => showToast(err.message, 'error'))
+        .deletePicDefaultMenu4GAS(window.DN_SESSION.token, defaultId);
+    }, { danger: true });
+  }
+
+  function renderM4RegisterConfigs() {
+    const dl = document.getElementById('m4-known-scopes-list');
+    if (dl) {
+      dl.innerHTML = (m4KnownScopesCache || []).map(n => '<option value="' + escapeHtml(n) + '"></option>').join('');
+    }
+    const box = document.getElementById('m4-reg-config-list');
+    if (box) {
+      if (!m4RegConfigsCache.length) {
+        box.innerHTML = '<div class="col-span-full py-3 text-center text-slate-400 italic">Belum ada counter register. Mulai dengan menyimpan angka awal di atas atau alokasi dari order.</div>';
+      } else {
+        box.innerHTML = m4RegConfigsCache.map(c =>
+          '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="font-extrabold text-slate-900 dark:text-white">' + escapeHtml(c.regType) + ' — ' + escapeHtml(c.aktaType) + '</div>' +
+              '<div class="text-[10px] text-slate-500">Periode: ' + escapeHtml(c.regPeriod) + '</div>' +
+            '</div>' +
+            '<span class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-extrabold text-xs">#' + escapeHtml(c.lastNumber) + '</span>' +
+          '</div>'
+        ).join('');
+      }
+    }
+    const vbox = document.getElementById('m4-reg-void-box');
+    const vlist = document.getElementById('m4-reg-void-list');
+    if (vbox && vlist) {
+      vbox.classList.toggle('hidden', !m4VoidQueueCache.length);
+      if (m4VoidQueueCache.length) {
+        vlist.innerHTML = m4VoidQueueCache.map(v =>
+          escapeHtml(v.regType + ' ' + v.aktaType + ' #' + v.regNumber + ' (' + v.regPeriod + ', dari ' + v.deletedOrderId + ')')
+        ).join(' • ');
+      }
+    }
+  }
+
+  function saveRegisterSeedM4() {
+    const regType = document.getElementById('m4-reg-type').value;
+    const aktaType = (document.getElementById('m4-reg-akta').value || '').trim();
+    const regPeriod = (document.getElementById('m4-reg-period').value || '').trim();
+    const lastNumber = Number(document.getElementById('m4-reg-last').value || 0);
+    if (!aktaType) return showToast('Isi jenis akta terlebih dahulu.', 'error');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        document.getElementById('m4-reg-akta').value = '';
+        document.getElementById('m4-reg-last').value = '';
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .saveRegisterSeedMenu4GAS(window.DN_SESSION.token, { regType: regType, aktaType: aktaType, regPeriod: regPeriod, lastNumber: lastNumber });
   }
 </script>

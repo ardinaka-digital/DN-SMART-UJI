@@ -15,7 +15,8 @@ function getDefaultOwnerPermissions() {
   return {
     isOwner: true,
     rolePreset: 'Owner',
-    menus: { menu1: true, menu2: true, menu3: true, menu4: true },
+    isPicProgress: true,
+    menus: { menu1: true, menu2: true, menu3: true, menu4: true, menu5: true },
     actions: {
       canView: true,
       canEdit: true,
@@ -33,7 +34,8 @@ function getDefaultStaffPermissions() {
   return {
     isOwner: false,
     rolePreset: 'Custom',
-    menus: { menu1: true, menu2: true, menu3: true, menu4: false },
+    isPicProgress: false,
+    menus: { menu1: true, menu2: true, menu3: true, menu4: false, menu5: false },
     actions: {
       canView: true,
       canEdit: true,
@@ -55,14 +57,17 @@ function normalizePermissions(rawPerms, isOwner) {
   const a = p.actions || {};
   const canView = a.canView !== undefined ? Boolean(a.canView) : base.actions.canView;
   const canEdit = a.canEdit !== undefined ? Boolean(a.canEdit) : base.actions.canEdit;
+  const isPicProg = Boolean(p.isPicProgress);
   return {
     isOwner: false,
     rolePreset: String(p.rolePreset || 'Custom'),
+    isPicProgress: isPicProg,
     menus: {
       menu1: m.menu1 !== undefined ? Boolean(m.menu1) : base.menus.menu1,
       menu2: m.menu2 !== undefined ? Boolean(m.menu2) : base.menus.menu2,
       menu3: m.menu3 !== undefined ? Boolean(m.menu3) : base.menus.menu3,
-      menu4: false
+      menu4: false,
+      menu5: m.menu5 !== undefined ? Boolean(m.menu5) : isPicProg
     },
     actions: {
       canView: canView,
