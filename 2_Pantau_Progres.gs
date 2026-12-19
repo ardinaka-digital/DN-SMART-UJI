@@ -111,20 +111,45 @@ function updateOrderDetailMenu2GAS(token, payload) {
     sScopes.clearContents();
     if (keptScopes.length > 0) sScopes.getRange(1, 1, keptScopes.length, 9).setValues(keptScopes);
 
-    const sDocs = detailSS.getSheetByName('Order_Docs_Notary');
-    const docRows = sDocs.getDataRange().getValues();
-    const keptDocs = [docRows[0]];
-    for (let i = 1; i < docRows.length; i++) {
-      if (String(docRows[i][1]) !== orderId) keptDocs.push(docRows[i]);
+    // Sinkronisasi Menu 2 <-> Menu 3: simpan langsung ke 1 sumber utama Order_Akad_Docs
+    if (Array.isArray(payload.akadBroughtDocs)) {
+      let sAkad = detailSS.getSheetByName('Order_Akad_Docs');
+      if (!sAkad) {
+        sAkad = detailSS.insertSheet('Order_Akad_Docs');
+        sAkad.getRange(1, 1, 1, 9).setValues([['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number']]);
+        sAkad.setFrozenRows(1);
+      } else if (sAkad.getLastColumn() < 9) {
+        sAkad.getRange(1, 7, 1, 3).setValues([['fisik_status', 'doc_type', 'ref_number']]);
+      }
+      const akadRows = sAkad.getDataRange().getValues();
+      const akadHeader = ['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number'];
+      const keptAkad = [akadHeader];
+      for (let i = 1; i < akadRows.length; i++) {
+        if (String(akadRows[i][1] || '').trim() !== orderId) {
+          const oldR = akadRows[i];
+          keptAkad.push([
+            oldR[0] || '', oldR[1] || '', oldR[2] || '', oldR[3] || 'di_mitra',
+            oldR[4] || '', oldR[5] || '', oldR[6] || 'belum', oldR[7] || 'awal', oldR[8] || ''
+          ]);
+        }
+      }
+      const nowDateOnly = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      payload.akadBroughtDocs.forEach((d, idx) => {
+        keptAkad.push([
+          d.id || ('AD-' + Date.now() + '-' + idx),
+          orderId,
+          d.name || '',
+          d.status || 'di_mitra',
+          d.updatedAt || nowDateOnly,
+          d.note || '',
+          d.fisikStatus || 'belum',
+          d.docType || 'awal',
+          d.refNumber || ''
+        ]);
+      });
+      sAkad.clearContents();
+      if (keptAkad.length > 0) sAkad.getRange(1, 1, keptAkad.length, 9).setValues(keptAkad);
     }
-    (payload.submittedDocsToNotary || []).forEach((d, idx) => {
-      keptDocs.push([
-        d.id || ('DN-' + Date.now() + '-' + idx), orderId, d.name || '',
-        d.type || 'Umum', d.otherText || '', d.asliStatus || 'belum'
-      ]);
-    });
-    sDocs.clearContents();
-    if (keptDocs.length > 0) sDocs.getRange(1, 1, keptDocs.length, 6).setValues(keptDocs);
 
     const sLogs = logsSS.getSheetByName('Activity_Logs');
     sLogs.appendRow([
@@ -202,3 +227,4 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
     return { success: true, message: 'Order ' + orderId + ' (' + targetKonsumen + ') berhasil dihapus permanen & dicatat di Log Owner.' };
   });
 }
+

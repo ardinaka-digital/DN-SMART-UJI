@@ -8,10 +8,12 @@ function setupSheetMenu3(detailSS) {
   let sAkad = detailSS.getSheetByName('Order_Akad_Docs');
   if (!sAkad) sAkad = detailSS.insertSheet('Order_Akad_Docs');
   if (sAkad.getLastRow() === 0) {
-    sAkad.getRange(1, 1, 1, 6).setValues([[
-      'akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note'
+    sAkad.getRange(1, 1, 1, 9).setValues([[
+      'akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number'
     ]]);
     sAkad.setFrozenRows(1);
+  } else if (sAkad.getLastColumn() < 9) {
+    sAkad.getRange(1, 7, 1, 3).setValues([['fisik_status', 'doc_type', 'ref_number']]);
   }
 
   let sSteps = detailSS.getSheetByName('Notary_Steps');
@@ -26,10 +28,12 @@ function setupSheetMenu3(detailSS) {
   let sFiles = detailSS.getSheetByName('Order_Files');
   if (!sFiles) sFiles = detailSS.insertSheet('Order_Files');
   if (sFiles.getLastRow() === 0) {
-    sFiles.getRange(1, 1, 1, 6).setValues([[
-      'file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at'
+    sFiles.getRange(1, 1, 1, 7).setValues([[
+      'file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at', 'custom_title'
     ]]);
     sFiles.setFrozenRows(1);
+  } else if (sFiles.getLastColumn() < 7) {
+    sFiles.getRange(1, 7).setValue('custom_title');
   }
 }
 
@@ -78,13 +82,15 @@ function findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, orderId, f
  */
 function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
   const cleanOrderId = String(orderId || '').trim();
-  const uploads = { konsumen: [], perusahaan: [], agunan: [] };
+  const uploads = { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] };
   const seenIds = {};
   let sFiles = detailSS.getSheetByName('Order_Files');
   if (!sFiles) {
     sFiles = detailSS.insertSheet('Order_Files');
-    sFiles.getRange(1, 1, 1, 6).setValues([['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at']]);
+    sFiles.getRange(1, 1, 1, 7).setValues([['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at', 'custom_title']]);
     sFiles.setFrozenRows(1);
+  } else if (sFiles.getLastColumn() < 7) {
+    sFiles.getRange(1, 7).setValue('custom_title');
   }
 
   const fileRows = sFiles.getDataRange().getValues();
@@ -94,14 +100,15 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
     const fId = String(r[0] || '').trim();
     if (!fId || seenIds[fId]) continue;
     let bucket = String(r[2] || 'konsumen').trim().toLowerCase();
-    if (['konsumen', 'perusahaan', 'agunan'].indexOf(bucket) === -1) bucket = 'konsumen';
+    if (['konsumen', 'perusahaan', 'agunan', 'lainnya', 'tanda_terima'].indexOf(bucket) === -1) bucket = 'konsumen';
     seenIds[fId] = true;
     uploads[bucket].push({
       fileId: fId,
       bucket: bucket,
       name: String(r[3] || 'Dokumen'),
       url: String(r[4] || ('https://drive.google.com/file/d/' + fId + '/view')),
-      uploadedAt: String(r[5] || '')
+      uploadedAt: String(r[5] || ''),
+      customTitle: String(r[6] || '')
     });
   }
 
@@ -110,7 +117,9 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
     const subBucketMap = {
       '01_Konsumen_SPPK': 'konsumen',
       '02_Perusahaan_Mitra': 'perusahaan',
-      '03_Sertifikat_Objek': 'agunan'
+      '03_Sertifikat_Objek': 'agunan',
+      '04_Lampiran_Lainnya': 'lainnya',
+      '05_Tanda_Terima_Balik': 'tanda_terima'
     };
 
     const pushDriveFile = function(fileObj, bucketName) {
@@ -130,9 +139,10 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
         bucket: bucketName,
         name: fName,
         url: fUrl,
-        uploadedAt: fDate
+        uploadedAt: fDate,
+        customTitle: ''
       });
-      sFiles.appendRow([fId, cleanOrderId, bucketName, fName, fUrl, fDate]);
+      sFiles.appendRow([fId, cleanOrderId, bucketName, fName, fUrl, fDate, '']);
       syncedCount++;
     };
 
@@ -146,6 +156,8 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
       const sf = subFolders.next();
       const sfName = sf.getName();
       const bucketName = subBucketMap[sfName] || (
+        sfName.toLowerCase().indexOf('tanda') > -1 || sfName.toLowerCase().indexOf('terima') > -1 ? 'tanda_terima' :
+        sfName.toLowerCase().indexOf('lain') > -1 ? 'lainnya' :
         sfName.toLowerCase().indexOf('perusahaan') > -1 || sfName.toLowerCase().indexOf('mitra') > -1 ? 'perusahaan' :
         sfName.toLowerCase().indexOf('sertifikat') > -1 || sfName.toLowerCase().indexOf('agunan') > -1 || sfName.toLowerCase().indexOf('objek') > -1 ? 'agunan' :
         'konsumen'
@@ -157,7 +169,7 @@ function collectOrderFilesFromDriveAndSheet_(orderFolder, orderId, detailSS) {
     }
   }
 
-  const totalFiles = uploads.konsumen.length + uploads.perusahaan.length + uploads.agunan.length;
+  const totalFiles = uploads.konsumen.length + uploads.perusahaan.length + uploads.agunan.length + uploads.lainnya.length + uploads.tanda_terima.length;
   return { uploads: uploads, totalFiles: totalFiles, syncedCount: syncedCount };
 }
 
@@ -242,19 +254,26 @@ function saveDokumenBoxMenu3GAS(token, payload) {
     if (canEdit) {
       const sAkad = detailSS.getSheetByName('Order_Akad_Docs');
       const akadRows = sAkad.getDataRange().getValues();
-      const akadHeader = akadRows.length ? akadRows[0] : ['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note'];
+      const akadHeader = ['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number'];
       const keptAkad = [akadHeader];
       for (let i = 1; i < akadRows.length; i++) {
-        if (String(akadRows[i][1] || '').trim() !== orderId) keptAkad.push(akadRows[i]);
+        if (String(akadRows[i][1] || '').trim() !== orderId) {
+          const oldR = akadRows[i];
+          keptAkad.push([
+            oldR[0] || '', oldR[1] || '', oldR[2] || '', oldR[3] || 'di_mitra',
+            oldR[4] || '', oldR[5] || '', oldR[6] || 'belum', oldR[7] || 'awal', oldR[8] || ''
+          ]);
+        }
       }
       (payload.akadBroughtDocs || []).forEach((d, idx) => {
         keptAkad.push([
           d.id || ('AD-' + Date.now() + '-' + idx), orderId, d.name || '',
-          d.status || 'di_mitra', d.updatedAt || nowDate, d.note || ''
+          d.status || 'di_mitra', d.updatedAt || nowDate, d.note || '',
+          d.fisikStatus || 'belum', d.docType || 'awal', d.refNumber || ''
         ]);
       });
       sAkad.clearContents();
-      if (keptAkad.length > 0) sAkad.getRange(1, 1, keptAkad.length, 6).setValues(keptAkad);
+      if (keptAkad.length > 0) sAkad.getRange(1, 1, keptAkad.length, 9).setValues(keptAkad);
 
       const sSteps = detailSS.getSheetByName('Notary_Steps');
       const stepRows = sSteps.getDataRange().getValues();
@@ -322,7 +341,8 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
       name: f.name,
       mimeType: f.mimeType,
       size: f.size,
-      base64: f.base64
+      base64: f.base64,
+      customTitle: String(f.customTitle || '').trim()
     }));
     uploadFilesToOrderFolderGAS(session, orderFolder, cleanOrderId, detailSS, normalized);
 

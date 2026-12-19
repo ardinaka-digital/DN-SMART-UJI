@@ -140,7 +140,7 @@
         </div>
         <div id="m1-akad-docs-grid" class="flex flex-wrap gap-2"></div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-2">
           <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
             <label class="block font-bold mb-1">1. Berkas Konsumen &amp; SPPK</label>
             <input type="file" multiple onchange="handleM1FileSelect(event, 'konsumen')" class="w-full text-[11px]" />
@@ -152,6 +152,11 @@
           <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
             <label class="block font-bold mb-1">3. Sertifikat &amp; Objek</label>
             <input type="file" multiple onchange="handleM1FileSelect(event, 'agunan')" class="w-full text-[11px]" />
+          </div>
+          <div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/30 space-y-1.5">
+            <label class="block font-bold text-blue-800 dark:text-blue-300">4. Lampiran Lainnya (Custom)</label>
+            <input type="text" id="m1-custom-file-title" placeholder="Judul file (mis: File SPA, PBN)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
+            <input type="file" multiple onchange="handleM1FileSelect(event, 'lainnya')" class="w-full text-[11px]" />
           </div>
         </div>
         <div id="m1-files-queued" class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold"></div>
@@ -463,7 +468,8 @@
     files.forEach(file => {
       const reader = new FileReader();
       reader.onload = ev => {
-        m1PendingFiles.push({ bucket: bucket, name: file.name, mimeType: file.type, size: file.size, base64: ev.target.result.split(',')[1] });
+        const customTitle = bucket === 'lainnya' ? (document.getElementById('m1-custom-file-title')?.value || '').trim() : '';
+        m1PendingFiles.push({ bucket: bucket, name: file.name, mimeType: file.type, size: file.size, customTitle: customTitle, base64: ev.target.result.split(',')[1] });
         document.getElementById('m1-files-queued').textContent = m1PendingFiles.length + ' file siap diupload ke Drive.';
       };
       reader.readAsDataURL(file);

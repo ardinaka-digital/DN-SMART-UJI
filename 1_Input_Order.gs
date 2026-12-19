@@ -52,10 +52,12 @@ function setupSheetMenu1(masterSS, detailSS) {
   let sFiles = detailSS.getSheetByName('Order_Files');
   if (!sFiles) sFiles = detailSS.insertSheet('Order_Files');
   if (sFiles.getLastRow() === 0) {
-    sFiles.getRange(1, 1, 1, 6).setValues([[
-      'file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at'
+    sFiles.getRange(1, 1, 1, 7).setValues([[
+      'file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at', 'custom_title'
     ]]);
     sFiles.setFrozenRows(1);
+  } else if (sFiles.getLastColumn() < 7) {
+    sFiles.getRange(1, 7).setValue('custom_title');
   }
 }
 
@@ -105,7 +107,7 @@ function getInitialWorkspaceData(token) {
       scopes: [],
       submittedDocsToNotary: [],
       akadBroughtDocs: [],
-      uploads: { konsumen: [], perusahaan: [], agunan: [] },
+      uploads: { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] },
       activityLogs: []
     };
     ordersMap[obj.id] = obj;
@@ -134,7 +136,16 @@ function getInitialWorkspaceData(token) {
   for (let i = 1; i < akadDocRows.length; i++) {
     const r = akadDocRows[i];
     const ord = ordersMap[String(r[1] || '').trim()];
-    if (ord) ord.akadBroughtDocs.push({ id: String(r[0] || ''), name: String(r[2] || ''), status: String(r[3] || ''), updatedAt: formatCellStringMenu1_(r[4], tz, 'yyyy-MM-dd'), note: String(r[5] || '') });
+    if (ord) ord.akadBroughtDocs.push({
+      id: String(r[0] || ''),
+      name: String(r[2] || ''),
+      status: String(r[3] || 'di_mitra'),
+      updatedAt: formatCellStringMenu1_(r[4], tz, 'yyyy-MM-dd'),
+      note: String(r[5] || ''),
+      fisikStatus: String(r[6] || 'belum'),
+      docType: String(r[7] || 'awal'),
+      refNumber: String(r[8] || '')
+    });
   }
 
   for (let i = 1; i < stepRows.length; i++) {
@@ -156,19 +167,20 @@ function getInitialWorkspaceData(token) {
     seenFileIdsByOrder[targetId][fileId] = true;
 
     let bucket = String(r[2] || 'konsumen').trim().toLowerCase();
-    if (['konsumen', 'perusahaan', 'agunan'].indexOf(bucket) === -1) bucket = 'konsumen';
+    if (['konsumen', 'perusahaan', 'agunan', 'lainnya', 'tanda_terima'].indexOf(bucket) === -1) bucket = 'konsumen';
     const fileObj = {
       fileId: fileId,
       bucket: bucket,
       name: String(r[3] || 'Dokumen'),
       url: String(r[4] || ('https://drive.google.com/file/d/' + fileId + '/view')),
-      uploadedAt: formatCellStringMenu1_(r[5], tz, 'yyyy-MM-dd HH:mm')
+      uploadedAt: formatCellStringMenu1_(r[5], tz, 'yyyy-MM-dd HH:mm'),
+      customTitle: String(r[6] || '')
     };
     const ord = ordersMap[targetId];
     if (ord && ord.uploads[bucket]) {
       ord.uploads[bucket].push(fileObj);
     } else if (targetId.indexOf('PND-') === 0) {
-      if (!pendingUploadsMap[targetId]) pendingUploadsMap[targetId] = { konsumen: [], perusahaan: [], agunan: [] };
+      if (!pendingUploadsMap[targetId]) pendingUploadsMap[targetId] = { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] };
       if (pendingUploadsMap[targetId][bucket]) pendingUploadsMap[targetId][bucket].push(fileObj);
     }
   }
@@ -183,7 +195,7 @@ function getInitialWorkspaceData(token) {
       parsed.id = pId;
       parsed.driveFolderId = String(r[4] || '').trim();
       parsed.savedAt = formatCellStringMenu1_(r[5], tz, 'dd MMM yyyy, HH:mm');
-      parsed.uploads = pendingUploadsMap[parsed.id] || { konsumen: [], perusahaan: [], agunan: [] };
+      parsed.uploads = pendingUploadsMap[parsed.id] || { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] };
       pendingList.push(parsed);
     } catch (e) {}
   }
@@ -219,7 +231,9 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
   const subNames = {
     konsumen: '01_Konsumen_SPPK',
     perusahaan: '02_Perusahaan_Mitra',
-    agunan: '03_Sertifikat_Objek'
+    agunan: '03_Sertifikat_Objek',
+    lainnya: '04_Lampiran_Lainnya',
+    tanda_terima: '05_Tanda_Terima_Balik'
   };
 
   const subFolders = {};
@@ -231,17 +245,21 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
   let sFiles = detailSS.getSheetByName('Order_Files');
   if (!sFiles) {
     sFiles = detailSS.insertSheet('Order_Files');
-    sFiles.getRange(1, 1, 1, 6).setValues([['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at']]);
+    sFiles.getRange(1, 1, 1, 7).setValues([['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at', 'custom_title']]);
     sFiles.setFrozenRows(1);
+  } else if (sFiles.getLastColumn() < 7) {
+    sFiles.getRange(1, 7).setValue('custom_title');
   }
   const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
 
   filesList.forEach(f => {
     const decoded = Utilities.base64Decode(f.base64);
-    const blob = Utilities.newBlob(decoded, f.mimeType || 'application/octet-stream', f.name);
+    const customTitle = String(f.customTitle || '').trim();
+    const saveName = f.name;
+    const blob = Utilities.newBlob(decoded, f.mimeType || 'application/octet-stream', saveName);
     const folderDest = subFolders[f.bucket] || subFolders.konsumen;
     const savedFile = folderDest.createFile(blob);
-    sFiles.appendRow([savedFile.getId(), String(orderId).trim(), f.bucket, f.name, savedFile.getUrl(), nowStr]);
+    sFiles.appendRow([savedFile.getId(), String(orderId).trim(), f.bucket, saveName, savedFile.getUrl(), nowStr, customTitle]);
   });
 }
 
@@ -330,9 +348,14 @@ function submitFinalOrderGAS(token, payload, filesList) {
     });
 
     let sAkad = detailSS.getSheetByName('Order_Akad_Docs') || detailSS.insertSheet('Order_Akad_Docs');
-    if (sAkad.getLastRow() === 0) sAkad.appendRow(['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note']);
+    if (sAkad.getLastRow() === 0) {
+      sAkad.appendRow(['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number']);
+      sAkad.setFrozenRows(1);
+    } else if (sAkad.getLastColumn() < 9) {
+      sAkad.getRange(1, 7, 1, 3).setValues([['fisik_status', 'doc_type', 'ref_number']]);
+    }
     (payload.akadBroughtDocs || []).forEach((docName, idx) => {
-      sAkad.appendRow(['AD-' + Date.now() + '-' + idx, orderId, docName, 'di_mitra', nowDate, 'Dibawa saat akad.']);
+      sAkad.appendRow(['AD-' + Date.now() + '-' + idx, orderId, docName, 'di_mitra', nowDate, 'Dibawa saat akad.', 'belum', 'awal', '']);
     });
 
     let sLogs = logsSS.getSheetByName('Activity_Logs') || logsSS.getSheets()[0].setName('Activity_Logs');

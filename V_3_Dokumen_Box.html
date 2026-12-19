@@ -82,8 +82,14 @@
           <span class="text-[11px] text-slate-400">Lacak posisi dokumen asli/salinan</span>
         </div>
         <div class="flex flex-wrap gap-2">
-          <input type="text" id="m3-new-akad-doc" placeholder="Tambah dokumen (misal: Sertifikat Asli, Cover Note)..." class="flex-1 min-w-[200px] px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
-          <button type="button" onclick="addAkadDocInM3()" class="px-4 py-2 bg-blue-700 text-white text-xs font-bold rounded-xl">+ Tambah Dokumen</button>
+          <input type="text" id="m3-new-akad-doc" placeholder="Tambah dokumen (misal: SKMHT Pembaruan, Cover Note)..." class="flex-1 min-w-[180px] px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+          <select id="m3-new-akad-type" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold outline-none">
+            <option value="awal">Tipe: Awal</option>
+            <option value="pembaruan">Tipe: Pembaruan</option>
+            <option value="tambahan">Tipe: Tambahan</option>
+          </select>
+          <input type="text" id="m3-new-akad-ref" placeholder="No. Akta/Minuta (opsional)" class="w-44 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs outline-none" />
+          <button type="button" onclick="addAkadDocInM3()" class="px-4 py-2 bg-blue-700 text-white text-xs font-bold rounded-xl">+ Tambah</button>
         </div>
         <div id="m3-akad-docs-editor" class="space-y-2"></div>
       </div>
@@ -133,7 +139,10 @@
             <option value="konsumen">Berkas Konsumen &amp; SPPK</option>
             <option value="perusahaan">Berkas Perusahaan / Mitra</option>
             <option value="agunan">Sertifikat &amp; Objek</option>
+            <option value="lainnya">Lampiran Lainnya (Custom)</option>
+            <option value="tanda_terima">Tanda Terima Balik</option>
           </select>
+          <input type="text" id="m3-upload-title" placeholder="Judul file (mis: File SPA, TT Bank)" class="w-44 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs outline-none" />
           <input type="file" id="m3-upload-file" multiple class="flex-1 min-w-[180px] text-[11px] bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-300 dark:border-slate-700" />
           <button type="button" id="m3-btn-upload" onclick="uploadFilesInM3()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold">Upload ke Drive</button>
         </div>
@@ -194,7 +203,7 @@
 
   function getOrderFilesCountM3(o) {
     var up = (o && o.uploads) ? o.uploads : {};
-    return (up.konsumen ? up.konsumen.length : 0) + (up.perusahaan ? up.perusahaan.length : 0) + (up.agunan ? up.agunan.length : 0);
+    return (up.konsumen ? up.konsumen.length : 0) + (up.perusahaan ? up.perusahaan.length : 0) + (up.agunan ? up.agunan.length : 0) + (up.lainnya ? up.lainnya.length : 0) + (up.tanda_terima ? up.tanda_terima.length : 0);
   }
 
   function getFilteredOrdersM3() {
@@ -243,7 +252,8 @@
       var fileCount = getOrderFilesCountM3(o);
       var docBadges = docs.length ? docs.map(function(d) {
         var cls = d.status === 'di_mitra' ? 'bg-amber-100 text-amber-800' : (d.status === 'selesai' || d.status === 'diserahkan_konsumen') ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
-        return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ' + cls + '">' + escapeHtml(d.name) + '</span>';
+        var tag = d.docType === 'pembaruan' ? ' [Pembaruan]' : (d.docType === 'tambahan' ? ' [Tambahan]' : '');
+        return '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ' + cls + '">' + escapeHtml(d.name + tag) + '</span>';
       }).join(' ') : '<span class="text-[11px] text-slate-400 italic">Belum ada dokumen akad tercatat.</span>';
 
       return (
@@ -279,7 +289,7 @@
     m3ActiveOrder = JSON.parse(JSON.stringify(src));
     if (!m3ActiveOrder.notaryProgress) m3ActiveOrder.notaryProgress = { inBox: false, boxNumber: '', steps: [] };
     if (!m3ActiveOrder.akadBroughtDocs) m3ActiveOrder.akadBroughtDocs = [];
-    if (!m3ActiveOrder.uploads) m3ActiveOrder.uploads = { konsumen: [], perusahaan: [], agunan: [] };
+    if (!m3ActiveOrder.uploads) m3ActiveOrder.uploads = { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] };
 
     document.getElementById('m3-modal-order-id').textContent = m3ActiveOrder.id;
     document.getElementById('m3-modal-konsumen').textContent = m3ActiveOrder.konsumen;
@@ -329,7 +339,7 @@
       .withSuccessHandler(function(res) {
         if (btn) btn.disabled = false;
         if (!m3ActiveOrder || m3ActiveOrder.id !== targetOrderId) return;
-        m3ActiveOrder.uploads = res.uploads || { konsumen: [], perusahaan: [], agunan: [] };
+        m3ActiveOrder.uploads = res.uploads || { konsumen: [], perusahaan: [], agunan: [], lainnya: [], tanda_terima: [] };
         if (res.driveFolderId) m3ActiveOrder.driveFolderId = res.driveFolderId;
 
         var orig = (window.DN_ORDERS || []).find(function(x) { return x.id === targetOrderId; });
@@ -370,19 +380,42 @@
       return;
     }
     box.innerHTML = docs.map(function(d, idx) {
+      var typeBadge = d.docType === 'pembaruan'
+        ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold">Pembaruan</span>'
+        : d.docType === 'tambahan'
+          ? ' <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">Tambahan</span>'
+          : '';
       return (
-        '<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">' +
-          '<div class="sm:col-span-4 font-bold">' + escapeHtml(d.name) + '</div>' +
-          '<div class="sm:col-span-3">' +
-            '<select onchange="m3ActiveOrder.akadBroughtDocs[' + idx + '].status=this.value; m3ActiveOrder.akadBroughtDocs[' + idx + '].updatedAt=new Date().toISOString().slice(0,10);" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">' +
-              '<option value="di_mitra"' + (d.status === 'di_mitra' ? ' selected' : '') + '>Di Mitra / Bank</option>' +
-              '<option value="di_kantor"' + (d.status === 'di_kantor' ? ' selected' : '') + '>Di Kantor Notaris</option>' +
-              '<option value="diserahkan_konsumen"' + (d.status === 'diserahkan_konsumen' ? ' selected' : '') + '>Diserahkan ke Konsumen</option>' +
-              '<option value="selesai"' + (d.status === 'selesai' ? ' selected' : '') + '>Selesai / Arsip</option>' +
-            '</select>' +
+        '<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="font-bold">' + escapeHtml(d.name) + typeBadge + (d.refNumber ? ' <span class="text-[10px] text-slate-500">(' + escapeHtml(d.refNumber) + ')</span>' : '') + '</div>' +
+            '<button type="button" onclick="removeAkadDocM3(' + idx + ');" class="text-rose-600 font-bold">Hapus</button>' +
           '</div>' +
-          '<div class="sm:col-span-4"><input type="text" value="' + escapeHtml(d.note || '') + '" oninput="m3ActiveOrder.akadBroughtDocs[' + idx + '].note=this.value" placeholder="Catatan posisi / penerima..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 outline-none" /></div>' +
-          '<div class="sm:col-span-1 text-right"><button type="button" onclick="removeAkadDocM3(' + idx + ');" class="text-rose-600 font-bold">Hapus</button></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+            '<div class="sm:col-span-3">' +
+              '<select title="Bentuk Fisik (Sinkron Menu 2)" onchange="m3ActiveOrder.akadBroughtDocs[' + idx + '].fisikStatus=this.value;" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">' +
+                '<option value="asli"' + (d.fisikStatus === 'asli' ? ' selected' : '') + '>Fisik: Asli</option>' +
+                '<option value="fotokopi"' + (d.fisikStatus === 'fotokopi' ? ' selected' : '') + '>Fisik: Fotokopi</option>' +
+                '<option value="belum"' + (!d.fisikStatus || d.fisikStatus === 'belum' ? ' selected' : '') + '>Fisik: Belum Ada</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-3">' +
+              '<select title="Posisi Sirkulasi" onchange="m3ActiveOrder.akadBroughtDocs[' + idx + '].status=this.value; m3ActiveOrder.akadBroughtDocs[' + idx + '].updatedAt=new Date().toISOString().slice(0,10);" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">' +
+                '<option value="di_mitra"' + (d.status === 'di_mitra' ? ' selected' : '') + '>Di Mitra / Bank</option>' +
+                '<option value="di_kantor"' + (d.status === 'di_kantor' ? ' selected' : '') + '>Di Kantor Notaris</option>' +
+                '<option value="diserahkan_konsumen"' + (d.status === 'diserahkan_konsumen' ? ' selected' : '') + '>Diserahkan ke Konsumen</option>' +
+                '<option value="selesai"' + (d.status === 'selesai' ? ' selected' : '') + '>Selesai / Arsip</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-2">' +
+              '<select title="Tipe Dokumen" onchange="m3ActiveOrder.akadBroughtDocs[' + idx + '].docType=this.value; renderM3AkadDocsEditor();" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">' +
+                '<option value="awal"' + (!d.docType || d.docType === 'awal' ? ' selected' : '') + '>Awal</option>' +
+                '<option value="pembaruan"' + (d.docType === 'pembaruan' ? ' selected' : '') + '>Pembaruan</option>' +
+                '<option value="tambahan"' + (d.docType === 'tambahan' ? ' selected' : '') + '>Tambahan</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-4"><input type="text" value="' + escapeHtml(d.note || '') + '" oninput="m3ActiveOrder.akadBroughtDocs[' + idx + '].note=this.value" placeholder="Catatan (mis: Pinca ganti)..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 outline-none" /></div>' +
+          '</div>' +
         '</div>'
       );
     }).join('');
@@ -421,9 +454,22 @@
   function addAkadDocInM3() {
     if (!m3ActiveOrder) return;
     var inp = document.getElementById('m3-new-akad-doc');
+    var typeEl = document.getElementById('m3-new-akad-type');
+    var refEl = document.getElementById('m3-new-akad-ref');
     if (!inp || !inp.value.trim()) return;
-    m3ActiveOrder.akadBroughtDocs.push({ id: 'AD-' + Date.now(), name: inp.value.trim(), status: 'di_mitra', updatedAt: new Date().toISOString().slice(0, 10), note: '' });
+    m3ActiveOrder.akadBroughtDocs.push({
+      id: 'AD-' + Date.now(),
+      name: inp.value.trim(),
+      status: 'di_mitra',
+      updatedAt: new Date().toISOString().slice(0, 10),
+      note: '',
+      fisikStatus: 'belum',
+      docType: typeEl ? typeEl.value : 'awal',
+      refNumber: refEl ? refEl.value.trim() : ''
+    });
     inp.value = '';
+    if (refEl) refEl.value = '';
+    if (typeEl) typeEl.value = 'awal';
     renderM3AkadDocsEditor();
   }
 
@@ -501,11 +547,13 @@
       btn.disabled = true; btn.textContent = 'Mengupload...';
       var bucketEl = document.getElementById('m3-upload-bucket');
       var bucket = bucketEl ? bucketEl.value : 'konsumen';
+      var titleEl = document.getElementById('m3-upload-title');
+      var customTitle = titleEl ? titleEl.value.trim() : '';
       Promise.all(queuedFiles.map(function(file) {
         return new Promise(function(resolve, reject) {
           var reader = new FileReader();
           reader.onload = function(ev) {
-            resolve({ bucket: bucket, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, base64: ev.target.result.split(',')[1] });
+            resolve({ bucket: bucket, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, customTitle: customTitle, base64: ev.target.result.split(',')[1] });
           };
           reader.onerror = function() { reject(new Error('Gagal membaca file ' + file.name)); };
           reader.readAsDataURL(file);
@@ -621,12 +669,12 @@
     var box = document.getElementById('m3-attached-files-list');
     if (!box || !m3ActiveOrder) return;
     var up = m3ActiveOrder.uploads || {};
-    var labels = { konsumen: 'Konsumen & SPPK', perusahaan: 'Perusahaan / Mitra', agunan: 'Sertifikat & Objek' };
+    var labels = { konsumen: 'Konsumen & SPPK', perusahaan: 'Perusahaan / Mitra', agunan: 'Sertifikat & Objek', lainnya: 'Lampiran Lainnya', tanda_terima: 'Tanda Terima Balik' };
     var rows = [];
-    ['konsumen', 'perusahaan', 'agunan'].forEach(function(b) {
+    ['konsumen', 'perusahaan', 'agunan', 'lainnya', 'tanda_terima'].forEach(function(b) {
       (up[b] || []).forEach(function(item) {
-        var f = typeof item === 'string' ? { fileId: '', name: item, url: '', uploadedAt: '' } : item;
-        rows.push({ bucket: b, bucketLabel: labels[b], fileId: f.fileId || '', name: f.name || 'Dokumen', url: f.url || '', uploadedAt: f.uploadedAt || '' });
+        var f = typeof item === 'string' ? { fileId: '', name: item, url: '', uploadedAt: '', customTitle: '' } : item;
+        rows.push({ bucket: b, bucketLabel: labels[b], fileId: f.fileId || '', name: f.name || 'Dokumen', customTitle: f.customTitle || '', url: f.url || '', uploadedAt: f.uploadedAt || '' });
       });
     });
     m3CurrentFiles = rows;
@@ -642,7 +690,7 @@
       return (
         '<div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
           '<div class="min-w-0">' +
-            '<div class="font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.name) + '</div>' +
+            '<div class="font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.customTitle ? (r.customTitle + ' — ' + r.name) : r.name) + '</div>' +
             '<div class="text-[10px] text-slate-500">' + escapeHtml(r.bucketLabel) + (r.uploadedAt ? ' • ' + escapeHtml(r.uploadedAt) : '') + '</div>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
@@ -662,6 +710,8 @@
     if (!files.length) return showToast('Pilih file terlebih dahulu.', 'error');
     var bucketEl = document.getElementById('m3-upload-bucket');
     var bucket = bucketEl ? bucketEl.value : 'konsumen';
+    var titleEl = document.getElementById('m3-upload-title');
+    var customTitle = titleEl ? titleEl.value.trim() : '';
     var btn = document.getElementById('m3-btn-upload');
     btn.disabled = true; btn.textContent = 'Mengupload...';
 
@@ -669,7 +719,7 @@
       return new Promise(function(resolve, reject) {
         var reader = new FileReader();
         reader.onload = function(ev) {
-          resolve({ bucket: bucket, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, base64: ev.target.result.split(',')[1] });
+          resolve({ bucket: bucket, name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, customTitle: customTitle, base64: ev.target.result.split(',')[1] });
         };
         reader.onerror = function() { reject(new Error('Gagal membaca file ' + file.name)); };
         reader.readAsDataURL(file);

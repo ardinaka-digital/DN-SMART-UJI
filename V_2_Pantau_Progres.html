@@ -376,11 +376,13 @@
     document.getElementById('m2-edit-no-akta').value = m2ActiveOrder.noAkta || '';
 
     const up = m2ActiveOrder.uploads || {};
-    const fmtFiles = (arr) => (arr || []).map(x => typeof x === 'string' ? x : (x.name || '')).filter(Boolean);
+    const fmtFiles = (arr) => (arr || []).map(x => typeof x === 'string' ? x : (x.customTitle ? (x.customTitle + ' (' + (x.name || '') + ')') : (x.name || ''))).filter(Boolean);
     document.getElementById('m2-drive-files-summary').innerHTML = `
       <div>• <strong>Konsumen &amp; SPPK:</strong> ${fmtFiles(up.konsumen).length ? escapeHtml(fmtFiles(up.konsumen).join(', ')) : 'Belum ada file'}</div>
       <div>• <strong>Perusahaan / Mitra:</strong> ${fmtFiles(up.perusahaan).length ? escapeHtml(fmtFiles(up.perusahaan).join(', ')) : 'Belum ada file'}</div>
       <div>• <strong>Sertifikat &amp; Objek:</strong> ${fmtFiles(up.agunan).length ? escapeHtml(fmtFiles(up.agunan).join(', ')) : 'Belum ada file'}</div>
+      <div>• <strong>Lampiran Lainnya:</strong> ${fmtFiles(up.lainnya).length ? escapeHtml(fmtFiles(up.lainnya).join(', ')) : 'Belum ada file'}</div>
+      <div>• <strong>Tanda Terima Balik:</strong> ${fmtFiles(up.tanda_terima).length ? escapeHtml(fmtFiles(up.tanda_terima).join(', ')) : 'Belum ada file'}</div>
     `;
 
     // Terapkan RBAC di Modal Detail
@@ -476,16 +478,16 @@
   }
 
   function removeNotaryDocM2(idx) {
-    const item = (m2ActiveOrder && m2ActiveOrder.submittedDocsToNotary) ? m2ActiveOrder.submittedDocsToNotary[idx] : null;
+    const item = (m2ActiveOrder && m2ActiveOrder.akadBroughtDocs) ? m2ActiveOrder.akadBroughtDocs[idx] : null;
     if (!item) return;
-    const msg = `Apakah Anda yakin menghapus berkas "${item.name || 'Berkas ini'}" dari daftar?`;
+    const msg = `Apakah Anda yakin menghapus berkas "${item.name || 'Berkas ini'}" dari daftar dokumen terintegrasi (Menu 2 & Menu 3)?`;
     const runDelete = () => {
-      m2ActiveOrder.submittedDocsToNotary.splice(idx, 1);
+      m2ActiveOrder.akadBroughtDocs.splice(idx, 1);
       markM2Dirty();
       renderM2NotaryDocs();
     };
     if (typeof showAppConfirm === 'function') {
-      showAppConfirm('Hapus Berkas Masuk Notaris', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
+      showAppConfirm('Hapus Dokumen Order', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
     } else if (confirm(msg)) {
       runDelete();
     }
@@ -605,28 +607,57 @@
 
   function renderM2NotaryDocs() {
     const box = document.getElementById('m2-notary-docs-list');
-    const docs = m2ActiveOrder.submittedDocsToNotary || [];
-    if (!docs.length) { box.innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Belum ada berkas masuk Notaris yang dicatat.</div>'; return; }
-    box.innerHTML = docs.map((d, idx) => `
+    if (!m2ActiveOrder.akadBroughtDocs) m2ActiveOrder.akadBroughtDocs = [];
+    const docs = m2ActiveOrder.akadBroughtDocs;
+    if (!docs.length) { box.innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Belum ada dokumen order (sinkron dengan Menu 3).</div>'; return; }
+    box.innerHTML = docs.map((d, idx) => {
+      const typeBadge = d.docType === 'pembaruan'
+        ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold">Pembaruan</span>'
+        : d.docType === 'tambahan'
+          ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">Tambahan</span>'
+          : '';
+      return `
       <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="font-bold">${escapeHtml(d.name)}</span>
-        <div class="flex items-center gap-2">
-          <select onchange="m2ActiveOrder.submittedDocsToNotary[${idx}].asliStatus=this.value; markM2Dirty();" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">
-            <option value="asli_notaris" ${d.asliStatus === 'asli_notaris' ? 'selected' : ''}>Asli di Notaris</option>
-            <option value="diterima" ${d.asliStatus === 'diterima' ? 'selected' : ''}>Fotokopi Diterima</option>
-            <option value="belum" ${d.asliStatus === 'belum' ? 'selected' : ''}>Belum Diserahkan</option>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold">${escapeHtml(d.name)}</span>
+          ${typeBadge}
+          ${d.refNumber ? `<span class="text-[10px] text-slate-500">(${escapeHtml(d.refNumber)})</span>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select title="Bentuk Fisik" onchange="m2ActiveOrder.akadBroughtDocs[${idx}].fisikStatus=this.value; markM2Dirty();" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold">
+            <option value="asli" ${d.fisikStatus === 'asli' ? 'selected' : ''}>Asli di Notaris</option>
+            <option value="fotokopi" ${d.fisikStatus === 'fotokopi' ? 'selected' : ''}>Fotokopi Diterima</option>
+            <option value="belum" ${!d.fisikStatus || d.fisikStatus === 'belum' ? 'selected' : ''}>Belum Diserahkan</option>
+          </select>
+          <select title="Posisi Sirkulasi (Sinkron Menu 3)" onchange="m2ActiveOrder.akadBroughtDocs[${idx}].status=this.value; m2ActiveOrder.akadBroughtDocs[${idx}].updatedAt=new Date().toISOString().slice(0,10); markM2Dirty();" class="px-2.5 py-1 rounded-lg border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 font-semibold">
+            <option value="di_mitra" ${!d.status || d.status === 'di_mitra' ? 'selected' : ''}>Di Mitra / Bank</option>
+            <option value="di_kantor" ${d.status === 'di_kantor' ? 'selected' : ''}>Di Kantor Notaris</option>
+            <option value="diserahkan_konsumen" ${d.status === 'diserahkan_konsumen' ? 'selected' : ''}>Diserahkan ke Konsumen</option>
+            <option value="selesai" ${d.status === 'selesai' ? 'selected' : ''}>Selesai / Arsip</option>
           </select>
           <button type="button" onclick="removeNotaryDocM2(${idx});" class="px-2 py-1 text-rose-600 font-bold">Hapus</button>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   function addNotaryDocInM2() {
     const inp = document.getElementById('m2-new-doc-name');
     const st = document.getElementById('m2-new-doc-status').value;
     if (!inp.value.trim()) return;
-    m2ActiveOrder.submittedDocsToNotary.push({ id: 'DN-' + Date.now(), name: inp.value.trim(), type: 'Berkas Fisik', otherText: '', asliStatus: st });
+    if (!m2ActiveOrder.akadBroughtDocs) m2ActiveOrder.akadBroughtDocs = [];
+    const fisikMap = { asli_notaris: 'asli', diterima: 'fotokopi', belum: 'belum' };
+    const posMap = { asli_notaris: 'di_kantor', diterima: 'di_kantor', belum: 'di_mitra' };
+    m2ActiveOrder.akadBroughtDocs.push({
+      id: 'AD-' + Date.now(),
+      name: inp.value.trim(),
+      status: posMap[st] || 'di_mitra',
+      updatedAt: new Date().toISOString().slice(0, 10),
+      note: '',
+      fisikStatus: fisikMap[st] || 'belum',
+      docType: 'awal',
+      refNumber: ''
+    });
     inp.value = ''; markM2Dirty(); renderM2NotaryDocs();
   }
 
@@ -678,7 +709,7 @@
       tglAkta: document.getElementById('m2-edit-tgl-akta').value,
       noAkta: document.getElementById('m2-edit-no-akta').value.trim(),
       scopes: m2ActiveOrder.scopes || [],
-      submittedDocsToNotary: m2ActiveOrder.submittedDocsToNotary || [],
+      akadBroughtDocs: m2ActiveOrder.akadBroughtDocs || [],
       logAction: 'Update Progres & Biaya (Menu 2)',
       logNote: 'Data diperbarui melalui Pantau Progres.'
     };
