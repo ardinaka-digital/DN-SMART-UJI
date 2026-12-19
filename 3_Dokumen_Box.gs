@@ -357,3 +357,199 @@ function uploadOrderFilesMenu3GAS(token, orderId, bucket, filesList) {
     };
   });
 }
+
+
+/**
+ * Helper hapus file Drive permanen (bypass Trash) menggunakan Advanced Drive Service (v2/v3)
+ */
+function permanentlyDeleteDriveFile_(fileId) {
+  const cleanId = String(fileId || '').trim();
+  if (!cleanId) return;
+  if (typeof Drive === 'undefined' || !Drive || !Drive.Files) {
+    throw new Error('Layanan Drive API belum diaktifkan di Apps Script (menu Services -> + -> Drive API).');
+  }
+  try {
+    if (typeof Drive.Files.remove === 'function') {
+      Drive.Files.remove(cleanId);
+    } else if (typeof Drive.Files.delete === 'function') {
+      Drive.Files.delete(cleanId);
+    } else {
+      throw new Error('Metode hapus permanen Drive API tidak tersedia.');
+    }
+  } catch (e) {
+    const msg = String((e && e.message) || e || '');
+    if (msg.toLowerCase().indexOf('file not found') > -1 || msg.toLowerCase().indexOf('404') > -1) {
+      return; // File sudah tidak ada di Drive
+    }
+    throw e;
+  }
+}
+
+function clearStorageCacheMenu3_(session) {
+  try {
+    if (session && session.rootFolderId) {
+      CacheService.getScriptCache().remove('DN_STORAGE_' + String(session.rootFolderId));
+    }
+  } catch (e) {}
+}
+
+/**
+ * Hapus permanen satu atau banyak lampiran file Drive sekaligus di Menu 3
+ */
+function deleteOrderFilesPermanentMenu3GAS(token, orderId, fileIds) {
+  const session = getSessionFromToken(token);
+  assertStaffPermissionGAS(session, 'menu3', 'canDeletePermanent');
+  const cleanOrderId = String(orderId || '').trim();
+  const ids = Array.isArray(fileIds) ? fileIds.map(x => String(x || '').trim()).filter(Boolean) : [];
+  if (!cleanOrderId || !ids.length) throw new Error('Pilih minimal 1 file untuk dihapus.');
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    setupSheetMenu3(detailSS);
+
+    const idSet = {};
+    ids.forEach(id => { idSet[id] = true; });
+
+    ids.forEach(fId => {
+      permanentlyDeleteDriveFile_(fId);
+    });
+
+    const sFiles = detailSS.getSheetByName('Order_Files');
+    if (sFiles && sFiles.getLastRow() > 1) {
+      const rows = sFiles.getDataRange().getValues();
+      const header = ['file_id', 'order_id', 'bucket', 'file_name', 'file_url', 'uploaded_at', 'custom_title'];
+      const kept = [header];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const rFileId = String(r[0] || '').trim();
+        const rOrderId = String(r[1] || '').trim();
+        if (rOrderId === cleanOrderId && idSet[rFileId]) continue;
+        kept.push([r[0] || '', r[1] || '', r[2] || 'konsumen', r[3] || '', r[4] || '', r[5] || '', r[6] || '']);
+      }
+      sFiles.clearContents();
+      if (kept.length > 0) sFiles.getRange(1, 1, kept.length, 7).setValues(kept);
+    }
+
+    clearStorageCacheMenu3_(session);
+
+    const sOrders = masterSS.getSheetByName('Orders');
+    const orderRows = sOrders.getDataRange().getValues();
+    let foundRow = -1, folderId = '';
+    for (let i = 1; i < orderRows.length; i++) {
+      if (String(orderRows[i][0] || '').trim() === cleanOrderId) {
+        foundRow = i + 1;
+        folderId = String(orderRows[i][16] || '').trim();
+        break;
+      }
+    }
+    const orderFolder = foundRow > -1 ? findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, cleanOrderId, folderId) : null;
+    const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
+
+    return {
+      success: true,
+      message: ids.length + ' file berhasil dihapus permanen.',
+      uploads: synced.uploads,
+      totalFiles: synced.totalFiles
+    };
+  });
+}
+
+/**
+ * Timpa satu lampiran file Drive lama dengan file baru di Menu 3
+ */
+function replaceOrderFileMenu3GAS(token, orderId, oldFileId, filePayload) {
+  const session = getSessionFromToken(token);
+  assertStaffPermissionGAS(session, 'menu3', 'canUploadFile');
+  assertStaffPermissionGAS(session, 'menu3', 'canEdit');
+
+  const cleanOrderId = String(orderId || '').trim();
+  const cleanOldId = String(oldFileId || '').trim();
+  if (!cleanOrderId || !cleanOldId || !filePayload || !filePayload.base64) {
+    throw new Error('Data penggantian file tidak lengkap.');
+  }
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    setupSheetMenu3(detailSS);
+
+    const newBytes = Number(filePayload.size) || 0;
+    if (typeof cekKuotaNotarisAman === 'function') cekKuotaNotarisAman(session, newBytes);
+
+    const sOrders = masterSS.getSheetByName('Orders');
+    const orderRows = sOrders.getDataRange().getValues();
+    let foundRow = -1, folderId = '', konsumenName = 'Konsumen';
+    for (let i = 1; i < orderRows.length; i++) {
+      if (String(orderRows[i][0] || '').trim() === cleanOrderId) {
+        foundRow = i + 1;
+        konsumenName = String(orderRows[i][1] || 'Konsumen');
+        folderId = String(orderRows[i][16] || '').trim();
+        break;
+      }
+    }
+    if (foundRow === -1) throw new Error('Order ' + cleanOrderId + ' tidak ditemukan.');
+
+    let orderFolder = findOrderFolderMenu3_(session, sOrders, orderRows, foundRow, cleanOrderId, folderId);
+    if (!orderFolder) {
+      const berkasRoot = DriveApp.getFolderById(session.berkasFolderId);
+      const tahun = String(new Date().getFullYear());
+      const yearIt = berkasRoot.getFoldersByName(tahun);
+      const yearFolder = yearIt.hasNext() ? yearIt.next() : berkasRoot.createFolder(tahun);
+      const safeName = konsumenName.replace(/[\/:*?"<>|]/g, '_');
+      orderFolder = yearFolder.createFolder(cleanOrderId + ' - ' + safeName);
+      sOrders.getRange(foundRow, 17).setValue(orderFolder.getId());
+    }
+
+    const sFiles = detailSS.getSheetByName('Order_Files');
+    const rows = sFiles.getDataRange().getValues();
+    let targetRow = -1;
+    let bucket = String(filePayload.bucket || 'konsumen').trim().toLowerCase();
+    let customTitle = String(filePayload.customTitle || '').trim();
+
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === cleanOldId && String(rows[i][1] || '').trim() === cleanOrderId) {
+        targetRow = i + 1;
+        bucket = String(rows[i][2] || bucket).trim().toLowerCase();
+        if (!customTitle) customTitle = String(rows[i][6] || '').trim();
+        break;
+      }
+    }
+
+    const subNames = {
+      konsumen: '01_Konsumen_SPPK',
+      perusahaan: '02_Perusahaan_Mitra',
+      agunan: '03_Sertifikat_Objek',
+      lainnya: '04_Lampiran_Lainnya',
+      tanda_terima: '05_Tanda_Terima_Balik'
+    };
+    const subName = subNames[bucket] || subNames.konsumen;
+    const it = orderFolder.getFoldersByName(subName);
+    const destFolder = it.hasNext() ? it.next() : orderFolder.createFolder(subName);
+
+    // Upload file baru dulu agar jika gagal file lama tidak hilang
+    const decoded = Utilities.base64Decode(filePayload.base64);
+    const blob = Utilities.newBlob(decoded, filePayload.mimeType || 'application/octet-stream', filePayload.name);
+    const newFile = destFolder.createFile(blob);
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+
+    if (targetRow > 0) {
+      sFiles.getRange(targetRow, 1, 1, 7).setValues([[
+        newFile.getId(), cleanOrderId, bucket, filePayload.name, newFile.getUrl(), nowStr, customTitle
+      ]]);
+    } else {
+      sFiles.appendRow([newFile.getId(), cleanOrderId, bucket, filePayload.name, newFile.getUrl(), nowStr, customTitle]);
+    }
+
+    permanentlyDeleteDriveFile_(cleanOldId);
+    clearStorageCacheMenu3_(session);
+
+    const synced = collectOrderFilesFromDriveAndSheet_(orderFolder, cleanOrderId, detailSS);
+    return {
+      success: true,
+      message: 'Dokumen berhasil diperbarui (ditimpa).',
+      uploads: synced.uploads,
+      totalFiles: synced.totalFiles
+    };
+  });
+}

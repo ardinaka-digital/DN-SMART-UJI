@@ -125,6 +125,11 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             <span id="m3-drive-sync-status" class="text-[10px] font-bold text-slate-500"></span>
+            <button type="button" id="m3-btn-toggle-edit-files" onclick="toggleEditFilesModeM3()"
+              class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 text-rose-700 dark:text-rose-300 text-[11px] font-bold flex items-center gap-1">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+              <span>Edit Lampiran</span>
+            </button>
             <button type="button" id="m3-btn-sync-drive" onclick="syncOrderFilesFromDriveM3(false)"
               class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-[11px] font-bold flex items-center gap-1">
               <i data-lucide="refresh-cw" class="w-3 h-3"></i>
@@ -153,12 +158,25 @@
           <input type="file" id="m3-upload-file" multiple class="flex-1 min-w-[180px] text-[11px] bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-300 dark:border-slate-700" />
           <button type="button" id="m3-btn-upload" onclick="uploadFilesInM3()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold">Upload ke Drive</button>
         </div>
+        <div id="m3-edit-files-bar" class="hidden flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-200 cursor-pointer">
+              <input type="checkbox" id="m3-select-all-files" onchange="toggleSelectAllFilesM3(this.checked)" class="w-3.5 h-3.5 accent-rose-600" />
+              <span>Pilih Semua</span>
+            </label>
+            <span id="m3-selected-files-count" class="text-[11px] font-bold text-rose-700 dark:text-rose-300">0 dipilih</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleEditFilesModeM3(false)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">Selesai</button>
+            <button type="button" id="m3-btn-delete-selected" onclick="confirmDeleteSelectedFilesM3()" disabled class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[11px] font-extrabold">Hapus Permanen</button>
+          </div>
+        </div>
         <div id="m3-attached-files-list" class="space-y-2 text-xs"></div>
       </div>
     </div>
 
     <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-      <button type="button" id="m3-btn-pdf-tt" onclick="if(m3ActiveOrder) openMenu3PdfModal('serah_terima', m3ActiveOrder.id)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">PDF Tanda Terima</button>
+      <button type="button" id="m3-btn-pdf-tt" onclick="if(m3ActiveOrder) openTandaTerimaModalM3(m3ActiveOrder.id)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Buat Tanda Terima</button>
       <div class="flex items-center gap-2">
         <button type="button" onclick="closeModal('m3-dokumen-box-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
         <button type="button" id="m3-btn-save" onclick="saveDokumenBoxM3()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold shadow-md">Simpan Dokumen &amp; Box</button>
@@ -185,9 +203,103 @@
   </div>
 </div>
 
+<!-- MODAL CHECKLIST TANDA TERIMA (EXPORT WORD .DOC & PDF) -->
+<div id="m3-tt-checklist-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <div class="px-5 py-4 bg-amber-600 text-white flex items-center justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <h4 class="text-sm sm:text-base font-extrabold truncate">Checklist Tanda Terima Dokumen</h4>
+        <p id="m3-tt-modal-subtitle" class="text-[11px] text-amber-100 truncate">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m3-tt-checklist-modal')" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">✕</button>
+    </div>
+
+    <div class="p-5 overflow-y-auto flex-1 min-h-0 space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Yang Menyerahkan (Opsional)</label>
+          <input type="text" id="m3-tt-sender" placeholder="Kosongkan untuk titik-titik tulis tangan"
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Yang Menerima (Opsional)</label>
+          <input type="text" id="m3-tt-receiver" placeholder="Kosongkan untuk titik-titik tulis tangan"
+            class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Catatan Penyerahan (Opsional)</label>
+        <input type="text" id="m3-tt-note" placeholder="Contoh: Penyerahan dokumen asli untuk proses akad / arsip bank"
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1.5">
+          <span class="font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 text-[11px]">Pilih Dokumen yang Masuk Tanda Terima</span>
+          <label class="flex items-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 cursor-pointer">
+            <input type="checkbox" id="m3-tt-check-all" checked onchange="toggleAllTtDocsM3(this.checked)" class="w-3.5 h-3.5 accent-amber-600" />
+            <span>Centang Semua</span>
+          </label>
+        </div>
+        <div id="m3-tt-docs-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1"></div>
+        <div class="flex gap-2 pt-1">
+          <input type="text" id="m3-tt-manual-name" placeholder="Tambah baris dokumen manual (mis: Surat Kuasa Asli)"
+            class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+          <input type="text" id="m3-tt-manual-ket" placeholder="Ket."
+            class="w-28 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+          <button type="button" onclick="addManualTtDocRowM3()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold shrink-0">+ Tambah</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <button type="button" onclick="closeModal('m3-tt-checklist-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Tutup</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="exportTandaTerimaDocM3()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Download Word (.doc)</button>
+        <button type="button" onclick="exportTandaTerimaPdfM3()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Download PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TIMPA DOKUMEN LAMPIRAN DRIVE -->
+<div id="m3-replace-file-modal" class="hidden fixed inset-0 z-[88] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h4 class="text-sm font-extrabold truncate">Timpa Dokumen</h4>
+        <p id="m3-replace-old-name" class="text-[11px] text-slate-300 truncate">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m3-replace-file-modal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
+    </div>
+    <div class="p-5 space-y-3 text-xs">
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Judul Dokumen (Opsional)</label>
+        <input type="text" id="m3-replace-title" placeholder="Biarkan sesuai judul lama atau ubah..."
+          class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Pilih File Pengganti</label>
+        <input type="file" id="m3-replace-file-input"
+          class="w-full text-[11px] bg-slate-50 dark:bg-slate-800 p-2 rounded-xl border border-slate-300 dark:border-slate-700" />
+      </div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+      <button type="button" onclick="closeModal('m3-replace-file-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">Batal</button>
+      <button type="button" id="m3-btn-confirm-replace" onclick="submitReplaceFileM3()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">Simpan &amp; Timpa</button>
+    </div>
+  </div>
+</div>
+
 <script>
   var m3ActiveOrder = null;
   var m3CurrentFiles = [];
+  var m3EditFilesMode = false;
+  var m3SelectedFileIds = {};
+  var m3ReplaceTarget = null;
+  var m3TtTargetOrder = null;
+  var m3TtItems = [];
 
   function renderKpiDocsM3() {
     var panel = document.getElementById('kpi-tab-panel-docs');
@@ -726,22 +838,44 @@
     }
     var canView = hasPermAction('canView');
     var canDl = hasPermAction('canDownloadFile');
+    var canReplace = hasPermAction('canUploadFile') && hasPermAction('canEdit');
+    var canDelPerm = hasPermAction('canDeletePermanent');
+
+    var toggleBtn = document.getElementById('m3-btn-toggle-edit-files');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('hidden', !(canReplace || canDelPerm));
+    }
+    var editBar = document.getElementById('m3-edit-files-bar');
+    if (editBar) {
+      editBar.classList.toggle('hidden', !m3EditFilesMode);
+    }
+
     box.innerHTML = rows.map(function(r, idx) {
       var dlUrl = r.fileId ? ('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(r.fileId)) : (r.url || '#');
+      var checked = r.fileId && Boolean(m3SelectedFileIds[r.fileId]);
       return (
         '<div class="p-2.5 rounded-xl ' + (r.bucket === 'tanda_terima' ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700') + ' border flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-          '<div class="min-w-0">' +
-            '<div class="font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.customTitle ? (r.customTitle + ' — ' + r.name) : r.name) + '</div>' +
-            '<div class="text-[10px] text-slate-500">' + escapeHtml(r.bucketLabel) + (r.uploadedAt ? ' • ' + escapeHtml(r.uploadedAt) : '') + '</div>' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            (m3EditFilesMode && canDelPerm && r.fileId
+              ? '<input type="checkbox" ' + (checked ? 'checked ' : '') + 'onchange="toggleSelectFileM3(\'' + escapeHtml(r.fileId) + '\', this.checked)" class="w-4 h-4 accent-rose-600 shrink-0" />'
+              : '') +
+            '<div class="min-w-0">' +
+              '<div class="font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.customTitle ? (r.customTitle + ' — ' + r.name) : r.name) + '</div>' +
+              '<div class="text-[10px] text-slate-500">' + escapeHtml(r.bucketLabel) + (r.uploadedAt ? ' • ' + escapeHtml(r.uploadedAt) : '') + '</div>' +
+            '</div>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
-            (r.fileId && canView ? '<button type="button" onclick="openFilePreviewM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>' : '') +
-            (canDl && (r.fileId || r.url) ? '<a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download</a>' : '') +
-            (r.url ? '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Buka Drive</a>' : '') +
+            (m3EditFilesMode && canReplace && r.fileId
+              ? '<button type="button" onclick="openReplaceFileModalM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">Timpa Dokumen</button>'
+              : '') +
+            (!m3EditFilesMode && r.fileId && canView ? '<button type="button" onclick="openFilePreviewM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>' : '') +
+            (!m3EditFilesMode && canDl && (r.fileId || r.url) ? '<a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download</a>' : '') +
+            (!m3EditFilesMode && r.url ? '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Buka Drive</a>' : '') +
           '</div>' +
         '</div>'
       );
     }).join('');
+    updateSelectedFilesUiM3();
   }
 
   function uploadFilesInM3() {
@@ -832,6 +966,340 @@
     document.getElementById('m3-file-preview-modal').classList.remove('hidden');
   }
 
+  function toggleEditFilesModeM3(forceState) {
+    var next = typeof forceState === 'boolean' ? forceState : !m3EditFilesMode;
+    m3EditFilesMode = next;
+    if (!m3EditFilesMode) m3SelectedFileIds = {};
+    var selAll = document.getElementById('m3-select-all-files');
+    if (selAll) selAll.checked = false;
+    renderM3AttachedFiles();
+  }
+
+  function toggleSelectFileM3(fileId, isChecked) {
+    if (!fileId) return;
+    if (isChecked) m3SelectedFileIds[fileId] = true;
+    else delete m3SelectedFileIds[fileId];
+    updateSelectedFilesUiM3();
+  }
+
+  function toggleSelectAllFilesM3(isChecked) {
+    m3SelectedFileIds = {};
+    if (isChecked) {
+      (m3CurrentFiles || []).forEach(function(r) {
+        if (r.fileId) m3SelectedFileIds[r.fileId] = true;
+      });
+    }
+    renderM3AttachedFiles();
+  }
+
+  function updateSelectedFilesUiM3() {
+    var count = Object.keys(m3SelectedFileIds || {}).length;
+    var countEl = document.getElementById('m3-selected-files-count');
+    if (countEl) countEl.textContent = count + ' dipilih';
+    var delBtn = document.getElementById('m3-btn-delete-selected');
+    if (delBtn) delBtn.disabled = count === 0;
+  }
+
+  function confirmDeleteSelectedFilesM3() {
+    if (!m3ActiveOrder || !hasPermAction('canDeletePermanent')) {
+      return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin menghapus file.', 'error');
+    }
+    var ids = Object.keys(m3SelectedFileIds || {});
+    if (!ids.length) return showToast('Pilih minimal 1 file.', 'error');
+
+    showAppConfirm(
+      'Hapus Permanen ' + ids.length + ' File?',
+      ids.length + ' lampiran yang dipilih akan dihapus permanen dan tidak dapat dikembalikan.',
+      function() {
+        var delBtn = document.getElementById('m3-btn-delete-selected');
+        if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Menghapus...'; }
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (delBtn) delBtn.textContent = 'Hapus Permanen';
+            m3SelectedFileIds = {};
+            if (res.uploads && m3ActiveOrder) {
+              m3ActiveOrder.uploads = res.uploads;
+              var orig = (window.DN_ORDERS || []).find(function(x) { return x.id === m3ActiveOrder.id; });
+              if (orig) orig.uploads = JSON.parse(JSON.stringify(res.uploads));
+            }
+            showToast(res.message || 'File berhasil dihapus.', 'success');
+            renderM3AttachedFiles();
+            renderMenu3();
+          })
+          .withFailureHandler(function(err) {
+            if (delBtn) { delBtn.disabled = false; delBtn.textContent = 'Hapus Permanen'; }
+            showAppAlert('Gagal Hapus File', (err && err.message) || 'Terjadi kesalahan saat menghapus file.', 'error');
+          })
+          .deleteOrderFilesPermanentMenu3GAS(window.DN_SESSION.token, m3ActiveOrder.id, ids);
+      }
+    );
+  }
+
+  function openReplaceFileModalM3(idx) {
+    var item = m3CurrentFiles[idx];
+    if (!item || !item.fileId) return;
+    if (!hasPermAction('canUploadFile') || !hasPermAction('canEdit')) {
+      return showAppAlert('Akses Ditolak', 'Anda tidak memiliki izin menimpa dokumen.', 'error');
+    }
+    m3ReplaceTarget = item;
+    var oldEl = document.getElementById('m3-replace-old-name');
+    if (oldEl) oldEl.textContent = (item.customTitle ? item.customTitle + ' — ' : '') + item.name;
+    var titleEl = document.getElementById('m3-replace-title');
+    if (titleEl) titleEl.value = item.customTitle || '';
+    var fileEl = document.getElementById('m3-replace-file-input');
+    if (fileEl) fileEl.value = '';
+    document.getElementById('m3-replace-file-modal').classList.remove('hidden');
+  }
+
+  function submitReplaceFileM3() {
+    if (!m3ActiveOrder || !m3ReplaceTarget || !m3ReplaceTarget.fileId) return;
+    var fileEl = document.getElementById('m3-replace-file-input');
+    var file = fileEl && fileEl.files ? fileEl.files[0] : null;
+    if (!file) return showToast('Pilih file pengganti terlebih dahulu.', 'error');
+
+    var titleEl = document.getElementById('m3-replace-title');
+    var customTitle = titleEl ? titleEl.value.trim() : '';
+    var btn = document.getElementById('m3-btn-confirm-replace');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var payload = {
+        bucket: m3ReplaceTarget.bucket || 'konsumen',
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        customTitle: customTitle,
+        base64: ev.target.result.split(',')[1]
+      };
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false; btn.textContent = 'Simpan & Timpa';
+          closeModal('m3-replace-file-modal');
+          if (res.uploads && m3ActiveOrder) {
+            m3ActiveOrder.uploads = res.uploads;
+            var orig = (window.DN_ORDERS || []).find(function(x) { return x.id === m3ActiveOrder.id; });
+            if (orig) orig.uploads = JSON.parse(JSON.stringify(res.uploads));
+          }
+          showToast(res.message || 'Dokumen berhasil diperbarui.', 'success');
+          renderM3AttachedFiles();
+          renderMenu3();
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.textContent = 'Simpan & Timpa';
+          showAppAlert('Gagal Timpa Dokumen', (err && err.message) || 'Terjadi kesalahan saat menimpa dokumen.', 'error');
+        })
+        .replaceOrderFileMenu3GAS(window.DN_SESSION.token, m3ActiveOrder.id, m3ReplaceTarget.fileId, payload);
+    };
+    reader.onerror = function() {
+      btn.disabled = false; btn.textContent = 'Simpan & Timpa';
+      showAppAlert('Gagal Membaca File', 'Tidak dapat membaca file pengganti.', 'error');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openTandaTerimaModalM3(targetOrderId) {
+    var o = (m3ActiveOrder && String(m3ActiveOrder.id) === String(targetOrderId))
+      ? m3ActiveOrder
+      : (window.DN_ORDERS || []).find(function(x) { return String(x.id).trim() === String(targetOrderId).trim(); });
+    if (!o) return showAppAlert('Order Tidak Ditemukan', 'Data order tidak ditemukan.', 'error');
+    m3TtTargetOrder = o;
+
+    document.getElementById('m3-tt-modal-subtitle').textContent = o.id + ' • ' + (o.konsumen || '-') + ' (' + (o.kategoriNama || '-') + ')';
+    document.getElementById('m3-tt-sender').value = '';
+    document.getElementById('m3-tt-receiver').value = '';
+    document.getElementById('m3-tt-note').value = '';
+    var manualName = document.getElementById('m3-tt-manual-name');
+    var manualKet = document.getElementById('m3-tt-manual-ket');
+    if (manualName) manualName.value = '';
+    if (manualKet) manualKet.value = '';
+
+    m3TtItems = (o.akadBroughtDocs || []).map(function(d) {
+      var ref = d.refNumber ? (' (Ref: ' + d.refNumber + ')') : '';
+      return {
+        checked: true,
+        name: String(d.name || '-') + ref,
+        status: String(d.status || '-'),
+        note: String(d.note || '')
+      };
+    });
+    var checkAll = document.getElementById('m3-tt-check-all');
+    if (checkAll) checkAll.checked = m3TtItems.length > 0;
+    renderTtDocsListM3();
+    document.getElementById('m3-tt-checklist-modal').classList.remove('hidden');
+  }
+
+  function renderTtDocsListM3() {
+    var box = document.getElementById('m3-tt-docs-list');
+    if (!box) return;
+    if (!m3TtItems.length) {
+      box.innerHTML = '<div class="text-center py-3 text-slate-400 italic bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">Belum ada dokumen. Tambahkan baris manual di bawah.</div>';
+      return;
+    }
+    box.innerHTML = m3TtItems.map(function(item, i) {
+      return (
+        '<label class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">' +
+          '<input type="checkbox" ' + (item.checked ? 'checked ' : '') + 'onchange="m3TtItems[' + i + '].checked = this.checked" class="w-4 h-4 accent-amber-600 shrink-0" />' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(item.name) + '</div>' +
+            '<div class="text-[10px] text-slate-500">' + escapeHtml(item.status) + (item.note ? ' • ' + escapeHtml(item.note) : '') + '</div>' +
+          '</div>' +
+        '</label>'
+      );
+    }).join('');
+  }
+
+  function toggleAllTtDocsM3(isChecked) {
+    m3TtItems.forEach(function(it) { it.checked = Boolean(isChecked); });
+    renderTtDocsListM3();
+  }
+
+  function addManualTtDocRowM3() {
+    var nameEl = document.getElementById('m3-tt-manual-name');
+    var ketEl = document.getElementById('m3-tt-manual-ket');
+    var nm = nameEl ? nameEl.value.trim() : '';
+    if (!nm) return showToast('Isi nama dokumen manual terlebih dahulu.', 'error');
+    m3TtItems.push({
+      checked: true,
+      name: nm,
+      status: 'diserahkan',
+      note: ketEl ? ketEl.value.trim() : ''
+    });
+    if (nameEl) nameEl.value = '';
+    if (ketEl) ketEl.value = '';
+    renderTtDocsListM3();
+  }
+
+  function getSelectedTtPayloadM3() {
+    var o = m3TtTargetOrder;
+    var selected = (m3TtItems || []).filter(function(it) { return it.checked; });
+    var sender = (document.getElementById('m3-tt-sender').value || '').trim() || '..........................';
+    var receiver = (document.getElementById('m3-tt-receiver').value || '').trim() || '..........................';
+    var note = (document.getElementById('m3-tt-note').value || '').trim();
+    var today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    return { order: o, items: selected, sender: sender, receiver: receiver, note: note, dateStr: today };
+  }
+
+  function exportTandaTerimaPdfM3() {
+    if (!hasPermAction('canPrintPdf')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin cetak PDF.', 'error');
+    var p = getSelectedTtPayloadM3();
+    if (!p.order) return;
+    if (!p.items.length) return showToast('Pilih minimal 1 dokumen untuk tanda terima.', 'error');
+
+    try {
+      var jsPDF = window.jspdf.jsPDF;
+      var format = (window.DN_PDF_CFG && window.DN_PDF_CFG.paperSize === 'F4') ? [215, 330] : 'a4';
+      var orient = (window.DN_PDF_CFG && window.DN_PDF_CFG.orientation) || 'portrait';
+      var doc = new jsPDF({ orientation: orient, unit: 'mm', format: format });
+      var startY = drawNotarisPdfHeader(doc, 'TANDA TERIMA DOKUMEN — ' + p.order.id);
+      doc.setFontSize(9.5);
+      doc.text('Tanggal: ' + p.dateStr, 14, startY + 2);
+      doc.text('Konsumen: ' + String(p.order.konsumen || '-') + '  |  Mitra: ' + String(p.order.kategoriNama || '-'), 14, startY + 7);
+      doc.text('No. SHGB/Sertifikat: ' + String(p.order.noShgb || '-'), 14, startY + 12);
+      var tableY = startY + 17;
+      if (p.note) {
+        doc.text('Catatan: ' + p.note, 14, tableY);
+        tableY += 6;
+      }
+
+      var rows = p.items.map(function(it, idx) {
+        return [String(idx + 1), String(it.name || '-'), String(it.status || '-'), String(it.note || '-')];
+      });
+      doc.autoTable({
+        startY: tableY,
+        head: [['No', 'Nama Dokumen', 'Status', 'Keterangan']],
+        body: rows,
+        styles: { fontSize: 9, cellPadding: 2.5 },
+        columnStyles: { 0: { cellWidth: 10, halign: 'center' } }
+      });
+
+      var endY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : tableY + 20) + 14;
+      var pageW = doc.internal.pageSize.getWidth();
+      if (endY > doc.internal.pageSize.getHeight() - 35) {
+        doc.addPage();
+        endY = 25;
+      }
+      doc.setFontSize(9.5);
+      doc.text('Yang Menyerahkan,', pageW * 0.25, endY, { align: 'center' });
+      doc.text('Yang Menerima,', pageW * 0.75, endY, { align: 'center' });
+      doc.text('( ' + p.sender + ' )', pageW * 0.25, endY + 22, { align: 'center' });
+      doc.text('( ' + p.receiver + ' )', pageW * 0.75, endY + 22, { align: 'center' });
+
+      doc.save('Tanda_Terima_' + String(p.order.id || 'Order') + '.pdf');
+    } catch (err) {
+      showAppAlert('Gagal Cetak PDF', (err && err.message) || 'Terjadi kesalahan saat membuat PDF.', 'error');
+    }
+  }
+
+  function exportTandaTerimaDocM3() {
+    var p = getSelectedTtPayloadM3();
+    if (!p.order) return;
+    if (!p.items.length) return showToast('Pilih minimal 1 dokumen untuk tanda terima.', 'error');
+
+    var rowsHtml = p.items.map(function(it, idx) {
+      return '<tr>' +
+        '<td style="border:1px solid #333;padding:6px;text-align:center;">' + (idx + 1) + '</td>' +
+        '<td style="border:1px solid #333;padding:6px;">' + escapeHtml(it.name || '-') + '</td>' +
+        '<td style="border:1px solid #333;padding:6px;">' + escapeHtml(it.status || '-') + '</td>' +
+        '<td style="border:1px solid #333;padding:6px;">' + escapeHtml(it.note || '-') + '</td>' +
+      '</tr>';
+    }).join('');
+
+    var docHeader = typeof getNotarisPdfHeaderHtml === 'function'
+      ? getNotarisPdfHeaderHtml('TANDA TERIMA DOKUMEN — ' + p.order.id)
+      : '<h2 style="text-align:center;margin:0 0 12px 0;">TANDA TERIMA DOKUMEN — ' + escapeHtml(p.order.id) + '</h2>';
+
+    var wordHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+      '<head><meta charset="utf-8"><title>Tanda Terima ' + escapeHtml(p.order.id) + '</title></head>' +
+      '<body style="font-family:Arial,sans-serif;font-size:11pt;color:#111;">' +
+        docHeader +
+        '<table style="width:100%;border-collapse:collapse;margin:10px 0 14px 0;font-size:10pt;">' +
+          '<tr><td style="width:150px;padding:3px 0;"><strong>No. Order</strong></td><td>: ' + escapeHtml(p.order.id || '-') + '</td></tr>' +
+          '<tr><td style="padding:3px 0;"><strong>Tanggal</strong></td><td>: ' + escapeHtml(p.dateStr) + '</td></tr>' +
+          '<tr><td style="padding:3px 0;"><strong>Konsumen</strong></td><td>: ' + escapeHtml(p.order.konsumen || '-') + '</td></tr>' +
+          '<tr><td style="padding:3px 0;"><strong>Mitra / Bank</strong></td><td>: ' + escapeHtml(p.order.kategoriNama || '-') + '</td></tr>' +
+          '<tr><td style="padding:3px 0;"><strong>No. SHGB</strong></td><td>: ' + escapeHtml(p.order.noShgb || '-') + '</td></tr>' +
+          (p.note ? '<tr><td style="padding:3px 0;"><strong>Catatan</strong></td><td>: ' + escapeHtml(p.note) + '</td></tr>' : '') +
+        '</table>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:10pt;">' +
+          '<thead><tr style="background:#f1f5f9;">' +
+            '<th style="border:1px solid #333;padding:6px;width:40px;">No</th>' +
+            '<th style="border:1px solid #333;padding:6px;text-align:left;">Nama Dokumen</th>' +
+            '<th style="border:1px solid #333;padding:6px;text-align:left;width:110px;">Status</th>' +
+            '<th style="border:1px solid #333;padding:6px;text-align:left;width:150px;">Keterangan</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+        '<table style="width:100%;border-collapse:collapse;margin-top:36px;font-size:10pt;">' +
+          '<tr>' +
+            '<td style="width:50%;text-align:center;">Yang Menyerahkan,<br/><br/><br/><br/>( ' + escapeHtml(p.sender) + ' )</td>' +
+            '<td style="width:50%;text-align:center;">Yang Menerima,<br/><br/><br/><br/>( ' + escapeHtml(p.receiver) + ' )</td>' +
+          '</tr>' +
+        '</table>' +
+      '</body></html>';
+
+    var blob = new Blob(['\ufeff' + wordHtml], { type: 'application/msword;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'Tanda_Terima_' + String(p.order.id || 'Order') + '.doc';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  window.toggleEditFilesModeM3 = toggleEditFilesModeM3;
+  window.toggleSelectFileM3 = toggleSelectFileM3;
+  window.toggleSelectAllFilesM3 = toggleSelectAllFilesM3;
+  window.confirmDeleteSelectedFilesM3 = confirmDeleteSelectedFilesM3;
+  window.openReplaceFileModalM3 = openReplaceFileModalM3;
+  window.submitReplaceFileM3 = submitReplaceFileM3;
+  window.openTandaTerimaModalM3 = openTandaTerimaModalM3;
+  window.toggleAllTtDocsM3 = toggleAllTtDocsM3;
+  window.addManualTtDocRowM3 = addManualTtDocRowM3;
+  window.exportTandaTerimaPdfM3 = exportTandaTerimaPdfM3;
+  window.exportTandaTerimaDocM3 = exportTandaTerimaDocM3;
   window.renderKpiDocsM3 = renderKpiDocsM3;
   window.renderMenu3 = renderMenu3;
   window.openModalMenu3 = openModalMenu3;
