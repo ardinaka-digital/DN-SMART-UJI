@@ -716,3 +716,87 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
     };
   });
 }
+
+
+function resetAllRegistersMenu4GAS(token, payload) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+  const password = String((payload && payload.password) || '');
+  if (!password) throw new Error('Password login Owner wajib diisi untuk konfirmasi Reset Semua Register.');
+
+  // Verifikasi password Owner
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  const uSheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  const uRows = uSheet.getDataRange().getValues();
+  const passHash = hashPassword(password);
+  let verified = false;
+  for (let i = 1; i < uRows.length; i++) {
+    if (String(uRows[i][0] || '') === String(session.notarisId || '') ||
+        String(uRows[i][2] || '').toLowerCase() === String(session.username || '').toLowerCase()) {
+      if (String(uRows[i][3] || '') === passHash) {
+        verified = true;
+        break;
+      }
+    }
+  }
+  if (!verified) throw new Error('Password salah. Reset Semua Register dibatalkan.');
+
+  const clearOrderScopesNums = Boolean(payload && payload.clearOrderNumbers);
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const { sCfg, sVoid } = ensureRegisterSheets_(masterSS);
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const curYear = Utilities.formatDate(new Date(), tz, 'yyyy');
+    const curMonth = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+    const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+
+    // Bersihkan Register_Config lama lalu isi ulang tepat 4 buku paten mulai dari 0
+    sCfg.clearContents();
+    sCfg.getRange(1, 1, 5, 5).setValues([
+      ['reg_type', 'akta_type', 'reg_period', 'last_number', 'updated_at'],
+      ['PPAT', 'ALL', curYear, 0, nowStr],
+      ['NOTARIS', 'ALL', curMonth, 0, nowStr],
+      ['REPERTORIUM_PPAT', 'ALL', 'ALL', 0, nowStr],
+      ['REPERTORIUM_NOTARIS', 'ALL', 'ALL', 0, nowStr]
+    ]);
+    sCfg.setFrozenRows(1);
+
+    // Bersihkan antrean nomor batal lama
+    sVoid.clearContents();
+    sVoid.getRange(1, 1, 1, 8).setValues([[
+      'void_id', 'reg_type', 'akta_type', 'reg_period', 'reg_number', 'deleted_order_id', 'status', 'created_at'
+    ]]);
+    sVoid.setFrozenRows(1);
+
+    let clearedScopes = 0;
+    if (clearOrderScopesNums) {
+      const sScopes = detailSS.getSheetByName('Order_Scopes');
+      if (sScopes && sScopes.getLastRow() > 1 && sScopes.getLastColumn() >= 16) {
+        const lastRow = sScopes.getLastRow();
+        const colsToClear = sScopes.getLastColumn() >= 18 ? 3 : 2;
+        const blanks = [];
+        for (let r = 0; r < lastRow - 1; r++) blanks.push(new Array(colsToClear).fill(''));
+        sScopes.getRange(2, 16, lastRow - 1, colsToClear).setValues(blanks);
+        clearedScopes = lastRow - 1;
+      }
+    }
+
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(
+        session,
+        'REGISTER',
+        'RESET SEMUA REGISTER',
+        'Seluruh counter register lama dihapus dan di-reset ke 4 buku paten (mulai 0)' +
+        (clearOrderScopesNums ? (' • ' + clearedScopes + ' baris nomor pada Order_Scopes ikut dikosongkan.') : '.')
+      );
+    }
+
+    return {
+      success: true,
+      message: 'Semua register lama berhasil di-reset ke 4 buku paten (mulai dari 0).' +
+        (clearOrderScopesNums ? (' Nomor register lama pada ' + clearedScopes + ' item order ikut dibersihkan.') : '')
+    };
+  });
+}

@@ -109,47 +109,46 @@
       </h3>
       <p class="text-xs text-slate-500 dark:text-slate-400">Menentukan PIC otomatis untuk uraian pekerjaan tertentu (mis: SKMHT, APHT, WTO).</p>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-      <input type="text" id="m4-picdef-cat" placeholder="Kategori (opsional, mis: KPR)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
-      <div class="space-y-1">
-        <select id="m4-picdef-scope" onchange="const c=document.getElementById('m4-picdef-scope-custom'); if(c) c.classList.toggle('hidden', this.value !== '__CUSTOM__');" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
-        <input type="text" id="m4-picdef-scope-custom" placeholder="Ketik pekerjaan / akta baru..." class="hidden w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-blue-400 rounded-xl outline-none" />
-        <datalist id="m4-known-scopes-list"></datalist>
-      </div>
-      <select id="m4-picdef-staff" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
-      <button type="button" onclick="savePicDefaultM4()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">+ Simpan Mapping</button>
-    </div>
-    <div id="m4-picdef-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
-  </div>
-
-  <!-- BAGIAN 4: ANGKA AWAL NOMOR REGISTER (PPAT & NOTARIS) -->
-  <div id="m4-reg-seed-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
-    <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
-      <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-        <i data-lucide="hash" class="w-5 h-5 text-amber-600"></i>
-        <span>Angka Awal Nomor Register (PPAT &amp; NOTARIS)</span>
-      </h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400"><strong>3 Buku Register Resmi:</strong> <strong>PPAT</strong> reset per tahun (<code>01/2026</code>), <strong>NOTARIL</strong> reset per bulan (<code>01</code>), dan <strong>REPERTORIUM PPAT</strong> &amp; <strong>REPERTORIUM NOTARIL</strong> terpisah masing-masing (seumur hidup).</p>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-      <select id="m4-reg-type" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none">
-        <option value="PPAT">Buku PPAT (Per Tahun)</option>
-        <option value="NOTARIS">Buku NOTARIL (Per Bulan)</option>
-        <option value="REPERTORIUM_PPAT">Repertorium PPAT (Seumur Hidup)</option>
-        <option value="REPERTORIUM_NOTARIS">Repertorium NOTARIL (Seumur Hidup)</option>
-      </select>
-      <input type="hidden" id="m4-reg-akta" value="ALL" />
-      <input type="text" id="m4-reg-period" placeholder="Periode (PPAT: 2026 / Notaril: 2026-12 / Rep: ALL)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
-      <input type="number" id="m4-reg-last" min="0" placeholder="Angka terakhir (mis: 0)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
-      <button type="button" onclick="saveRegisterSeedM4()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold">Simpan Counter</button>
-    </div>
-    <div id="m4-reg-config-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+    <div id="m4-reg-config-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
     <div id="m4-reg-void-box" class="hidden p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs space-y-1">
       <div class="font-extrabold text-amber-800 dark:text-amber-200">Antrean Nomor Batal Siap Dipakai Ulang:</div>
       <div id="m4-reg-void-list" class="text-[11px] text-amber-900 dark:text-amber-100"></div>
     </div>
   </div>
 </section>
+
+<!-- MODAL RESET SEMUA REGISTER (HAPUS DATA REGISTER LAMA) -->
+<div id="m4-reg-reset-modal" class="hidden fixed inset-0 z-[89] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-rose-300 dark:border-rose-800 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-rose-700 text-white flex items-center justify-between">
+      <div>
+        <h4 class="text-sm font-extrabold">Reset Semua Buku Register</h4>
+        <p class="text-[11px] text-rose-100">Hapus catatan register lama &amp; mulai bersih dengan 4 buku paten</p>
+      </div>
+      <button type="button" onclick="closeModal('m4-reg-reset-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-5 space-y-3.5 text-xs">
+      <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-100 space-y-1">
+        <div class="font-bold">Yang akan dilakukan:</div>
+        <div>• Menghapus semua counter register lama di <code>Register_Config</code> &amp; antrean batal di <code>Register_Void_Queue</code>.</div>
+        <div>• Membuat ulang tepat 4 buku paten mulai dari angka <strong>0</strong>.</div>
+      </div>
+      <label class="flex items-start gap-2 cursor-pointer p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <input type="checkbox" id="m4-reg-reset-clear-orders" class="mt-0.5 accent-rose-600" />
+        <span>Ikut kosongkan nomor register &amp; repertorium lama yang sudah menempel pada <strong>Order_Scopes</strong></span>
+      </label>
+      <div>
+        <label class="block font-bold mb-1">Password Login Owner (Wajib Konfirmasi):</label>
+        <input type="password" id="m4-reg-reset-pass" placeholder="Masukkan password login Owner Anda..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-rose-300 dark:border-rose-700 outline-none" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('m4-reg-reset-modal')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
+        <button type="button" id="m4-btn-confirm-reset-reg" onclick="submitResetAllRegistersM4()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold">Ya, Reset Semua</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 
 <!-- MODAL EDIT REGISTER & GANTI SEMUA URUTAN (VERIFIKASI PASSWORD) -->
 <div id="m4-reg-edit-modal" class="hidden fixed inset-0 z-[88] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -671,22 +670,36 @@
     }
     const box = document.getElementById('m4-reg-config-list');
     if (box) {
-      if (!m4RegConfigsCache.length) {
-        box.innerHTML = '<div class="col-span-full py-3 text-center text-slate-400 italic">Belum ada counter register. Mulai dengan menyimpan angka awal di atas atau alokasi dari order.</div>';
-      } else {
-        box.innerHTML = m4RegConfigsCache.map((c, idx) =>
-          '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">' +
-            '<div class="min-w-0">' +
-              '<div class="font-extrabold text-slate-900 dark:text-white">' + escapeHtml(c.regType) + ' — ' + escapeHtml(c.aktaType) + '</div>' +
-              '<div class="text-[10px] text-slate-500">Periode: ' + escapeHtml(c.regPeriod) + '</div>' +
+      const now = new Date();
+      const curYear = String(now.getFullYear());
+      const curMonth = curYear + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const fixedBooks = [
+        { regType: 'PPAT', aktaType: 'ALL', regPeriod: curYear, title: 'Buku PPAT', rule: 'Reset per Tahun (' + curYear + ')', badgeCls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200', fmt: (n) => (n < 10 ? '0' + n : n) + '/' + curYear },
+        { regType: 'NOTARIS', aktaType: 'ALL', regPeriod: curMonth, title: 'Buku NOTARIL (Notaris)', rule: 'Reset per Bulan (' + curMonth + ')', badgeCls: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200', fmt: (n) => (n < 10 ? '0' + n : String(n)) },
+        { regType: 'REPERTORIUM_PPAT', aktaType: 'ALL', regPeriod: 'ALL', title: 'Repertorium PPAT', rule: 'Seumur Hidup (Tidak Reset)', badgeCls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', fmt: (n) => '#' + n },
+        { regType: 'REPERTORIUM_NOTARIS', aktaType: 'ALL', regPeriod: 'ALL', title: 'Repertorium NOTARIL', rule: 'Seumur Hidup (Tidak Reset)', badgeCls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200', fmt: (n) => '#' + n }
+      ];
+      window.m4FixedRegisterBooks = fixedBooks.map(fb => {
+        const found = (m4RegConfigsCache || []).find(c =>
+          String(c.regType || '').toUpperCase() === fb.regType &&
+          (fb.regPeriod === 'ALL' ? true : String(c.regPeriod || '') === fb.regPeriod)
+        );
+        const lastNum = found ? Number(found.lastNumber || 0) : 0;
+        const updatedAt = found ? String(found.updatedAt || '') : '';
+        return Object.assign({}, fb, { lastNumber: lastNum, updatedAt: updatedAt, nextDisplay: fb.fmt(lastNum + 1) });
+      });
+      box.innerHTML = window.m4FixedRegisterBooks.map((b, idx) =>
+        '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">' +
+          '<div class="min-w-0 space-y-1">' +
+            '<div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">' +
+              '<span>' + escapeHtml(b.title) + '</span>' +
+              '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ' + b.badgeCls + '">' + escapeHtml(b.rule) + '</span>' +
             '</div>' +
-            '<div class="flex items-center gap-1.5 shrink-0">' +
-              '<span class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-extrabold text-xs">#' + escapeHtml(c.lastNumber) + '</span>' +
-              '<button type="button" onclick="openEditRegisterModalM4(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold">Edit</button>' +
-            '</div>' +
-          '</div>'
-        ).join('');
-      }
+            '<div class="text-[11px] text-slate-500 dark:text-slate-400">Nomor terakhir: <strong class="text-slate-800 dark:text-slate-100">' + b.lastNumber + '</strong> • Berikutnya: <strong class="text-amber-700 dark:text-amber-300">' + escapeHtml(b.nextDisplay) + '</strong></div>' +
+          '</div>' +
+          '<button type="button" onclick="openEditFixedRegisterM4(' + idx + ')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-amber-600 text-white text-[11px] font-extrabold shrink-0 transition">Atur / Edit</button>' +
+        '</div>'
+      ).join('');
     }
     const vbox = document.getElementById('m4-reg-void-box');
     const vlist = document.getElementById('m4-reg-void-list');
@@ -718,6 +731,17 @@
   }
 
   var m4ActiveRegEdit = null;
+
+  function openEditFixedRegisterM4(idx) {
+    const b = (window.m4FixedRegisterBooks || [])[idx];
+    if (!b) return;
+    m4ActiveRegEdit = { regType: b.regType, aktaType: 'ALL', regPeriod: b.regPeriod, lastNumber: b.lastNumber };
+    document.getElementById('m4-reg-edit-subtitle').textContent = b.title + ' — ' + b.rule;
+    document.getElementById('m4-reg-edit-last').value = Number(b.lastNumber || 0);
+    document.getElementById('m4-reg-edit-start').value = Math.max(1, Number(b.lastNumber || 0));
+    document.getElementById('m4-reg-edit-pass').value = '';
+    document.getElementById('m4-reg-edit-modal').classList.remove('hidden');
+  }
 
   function openEditRegisterModalM4(idx) {
     const c = m4RegConfigsCache[idx];
@@ -773,6 +797,33 @@
         startNumber: startNumber,
         password: password
       });
+  }
+
+
+  function openResetAllRegistersModalM4() {
+    document.getElementById('m4-reg-reset-pass').value = '';
+    document.getElementById('m4-reg-reset-clear-orders').checked = false;
+    document.getElementById('m4-reg-reset-modal').classList.remove('hidden');
+  }
+
+  function submitResetAllRegistersM4() {
+    const password = String(document.getElementById('m4-reg-reset-pass').value || '');
+    const clearOrderNumbers = Boolean(document.getElementById('m4-reg-reset-clear-orders').checked);
+    if (!password) return showToast('Masukkan password login Owner untuk konfirmasi reset.', 'error');
+    const btn = document.getElementById('m4-btn-confirm-reset-reg');
+    if (btn) btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) btn.disabled = false;
+        closeModal('m4-reg-reset-modal');
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) btn.disabled = false;
+        showToast(err.message, 'error');
+      })
+      .resetAllRegistersMenu4GAS(window.DN_SESSION.token, { password: password, clearOrderNumbers: clearOrderNumbers });
   }
 
 </script>
