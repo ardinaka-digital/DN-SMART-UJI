@@ -576,10 +576,11 @@ function saveRegisterSeedMenu4GAS(token, payload) {
   const session = getSessionFromToken(token);
   assertOwnerSession(session);
   const rType = String((payload && payload.regType) || 'PPAT').trim().toUpperCase();
-  const aType = String((payload && payload.aktaType) || 'AJB').trim().toUpperCase();
+  const aType = 'ALL';
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
-  const rPeriod = rType === 'PPAT' ? (String((payload && payload.regPeriod) || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const rPeriod = (typeof resolveRegisterPeriod_ === 'function')
+    ? resolveRegisterPeriod_(rType, payload && payload.regPeriod, tz)
+    : (rType === 'PPAT' ? Utilities.formatDate(new Date(), tz, 'yyyy') : (rType === 'NOTARIS' ? Utilities.formatDate(new Date(), tz, 'yyyy-MM') : 'ALL'));
   const lastNum = Math.max(0, Math.floor(Number((payload && payload.lastNumber) || 0)));
 
   return runWithLock(function() {
@@ -633,11 +634,11 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
   if (!verified) throw new Error('Password salah. Ganti Semua Urutan dibatalkan.');
 
   const rType = String((payload && payload.regType) || 'PPAT').trim().toUpperCase();
-  const aType = String((payload && payload.aktaType) || '').trim().toUpperCase();
-  if (!aType) throw new Error('Jenis akta tidak valid.');
+  const aType = 'ALL';
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
-  const rPeriod = rType === 'PPAT' ? (String((payload && payload.regPeriod) || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const rPeriod = (typeof resolveRegisterPeriod_ === 'function')
+    ? resolveRegisterPeriod_(rType, payload && payload.regPeriod, tz)
+    : (rType === 'PPAT' ? Utilities.formatDate(new Date(), tz, 'yyyy') : (rType === 'NOTARIS' ? Utilities.formatDate(new Date(), tz, 'yyyy-MM') : 'ALL'));
   const startNum = Math.max(1, Math.floor(Number((payload && payload.startNumber) || 1)));
 
   return runWithLock(function() {
@@ -654,13 +655,27 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
       const scRows = sScopes.getRange(1, 1, sScopes.getLastRow(), Math.max(17, sScopes.getLastColumn())).getValues();
       for (let i = 1; i < scRows.length; i++) {
         const rowType = String(scRows[i][12] || '').trim().toUpperCase();
-        const rowAkta = String(scRows[i][13] || '').trim().toUpperCase();
         const rowPeriod = String(scRows[i][16] || '').trim();
-        const periodMatch = rType === 'PPAT' ? (rowPeriod === rPeriod) : true;
-        if (rowType === rType && rowAkta === aType && periodMatch && String(scRows[i][15] || '') !== '') {
-          sScopes.getRange(i + 1, 16).setValue(nextNum);
-          nextNum++;
-          updatedCount++;
+        if (rType === 'REPERTORIUM_PPAT' || rType === 'REPERTORIUM_NOTARIS') {
+          const wantType = rType === 'REPERTORIUM_PPAT' ? 'PPAT' : 'NOTARIS';
+          if (rowType === wantType && String(scRows[i][17] || '') !== '') {
+            sScopes.getRange(i + 1, 18).setValue(nextNum);
+            nextNum++;
+            updatedCount++;
+          }
+        } else if (rType === 'REPERTORIUM') {
+          if (rowType !== 'PERIZINAN' && rowType !== '' && String(scRows[i][17] || '') !== '') {
+            sScopes.getRange(i + 1, 18).setValue(nextNum);
+            nextNum++;
+            updatedCount++;
+          }
+        } else {
+          const periodMatch = rType === 'PPAT' ? (rowPeriod.slice(0, 4) === rPeriod) : (rowPeriod === rPeriod);
+          if (rowType === rType && periodMatch && String(scRows[i][15] || '') !== '') {
+            sScopes.getRange(i + 1, 16).setValue(nextNum);
+            nextNum++;
+            updatedCount++;
+          }
         }
       }
     }

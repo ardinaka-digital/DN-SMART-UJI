@@ -398,7 +398,10 @@
     if (katEl && m1AktaRows[0]) katEl.value = m1AktaRows[0].regType === 'NOTARIS' ? 'Notaris' : m1AktaRows[0].regType;
 
     // Sinkronkan tiap baris jenis akta menjadi KATEGORI tersendiri di m1Categories + rincian awalnya
-    m1AktaRows.forEach(r => {
+    // UPDATE IN PLACE berdasarkan _rowKey agar mengetik keterangan / edit draft pending TIDAK menduplikasi pekerjaan
+    const claimedScopeIndices = new Set();
+    m1AktaRows.forEach((r, rIdx) => {
+      if (!r._rowKey) r._rowKey = 'AKTA-' + rIdx + '-' + Date.now().toString(36).slice(-4);
       const nm = (r.jenis === 'LAINNYA' ? (r.customName || '').trim() : r.jenis).trim();
       if (!nm) return;
       const obj = (r.objekNote || '').trim();
@@ -406,22 +409,39 @@
       if (!m1Categories.includes(nm)) {
         m1Categories.push(nm);
       }
-      const exists = m1Scopes.find(s => s._aktaLink && s.category === nm && (s.objekNote || '') === obj);
-      if (!exists) {
+      // Cari dulu berdasarkan _aktaRowKey; jika belum terhubung (mis. draft lama), cocokkan dengan nama/kategori yang belum diklaim
+      let matchIdx = m1Scopes.findIndex((s, i) => !claimedScopeIndices.has(i) && s._aktaRowKey === r._rowKey);
+      if (matchIdx === -1) {
+        matchIdx = m1Scopes.findIndex((s, i) => !claimedScopeIndices.has(i) && (s.category === nm || s.name === nm));
+      }
+      if (matchIdx !== -1) {
+        const exists = m1Scopes[matchIdx];
+        claimedScopeIndices.add(matchIdx);
+        exists._aktaLink = true;
+        exists._aktaRowKey = r._rowKey;
+        exists.category = nm;
+        exists.name = exists.name || nm;
+        exists.aktaType = nm;
+        exists.regType = rt;
+        exists.objekNote = obj;
+        exists.selected = true;
+      } else {
         const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
+        const newIdx = m1Scopes.length;
         m1Scopes.push({
           category: nm,
           name: nm,
+          aktaType: nm,
           cost: 0,
           selected: true,
           regType: rt,
           objekNote: obj,
           picStaffId: defPic ? defPic.picStaffId : '',
           picName: defPic ? defPic.picName : '',
-          _aktaLink: true
+          _aktaLink: true,
+          _aktaRowKey: r._rowKey
         });
-      } else {
-        exists.regType = rt;
+        claimedScopeIndices.add(newIdx);
       }
     });
     if (typeof renderM1Scopes === 'function') renderM1Scopes();
@@ -712,6 +732,8 @@
       tglSelesai: document.getElementById('inp-tgl-selesai').value,
       tglAkta: document.getElementById('inp-tgl-akta').value,
       noAkta: document.getElementById('inp-no-akta').value.trim(),
+      tglOrder: (document.getElementById('inp-tgl-order')?.value || ''),
+      aktaRows: m1AktaRows.map(r => Object.assign({}, r)),
       selectedScopes: m1Scopes.filter(s => s.selected),
       akadBroughtDocs: m1AkadDocs.filter(d => d.selected).map(d => d.name)
     };
@@ -954,36 +976,63 @@
     document.getElementById('inp-no-akta').value = p.noAkta || '';
     handleCustomerCategoryChange();
 
-    const selScopes = p.selectedScopes || [];
-    m1Scopes.forEach(s => { s.selected = false; });
-    selScopes.forEach(ss => {
-      const cat = (ss.category || 'Tambahan').trim() || 'Tambahan';
-      if (typeof m1Categories !== 'undefined' && Array.isArray(m1Categories) && !m1Categories.includes(cat)) {
-        m1Categories.push(cat);
-      }
-      const match = m1Scopes.find(m => m.name === ss.name && (m.category || 'Umum') === cat);
-      if (match) {
-        match.selected = true;
-        match.cost = Number(ss.cost) || 0;
-        if (ss.picStaffId) match.picStaffId = ss.picStaffId;
-        if (ss.picName) match.picName = ss.picName;
-        if (ss.regType) match.regType = ss.regType;
-        if (ss.aktaType) match.aktaType = ss.aktaType;
-        if (ss.objekNote) match.objekNote = ss.objekNote;
-      } else {
-        m1Scopes.push({
-          category: cat,
-          name: ss.name,
-          cost: Number(ss.cost) || 0,
-          selected: true,
-          picStaffId: ss.picStaffId || '',
-          picName: ss.picName || '',
-          regType: ss.regType || (typeof guessRegType7C_ === 'function' ? guessRegType7C_(ss.name) : ''),
-          aktaType: ss.aktaType || ss.name || '',
-          objekNote: ss.objekNote || ''
-        });
-      }
+    // Pulihkan daftar scopes & kategori dari draft TANPA menghilangkan pekerjaan yang sudah disimpan
+    const selScopes = Array.isArray(p.selectedScopes) ? p.selectedScopes : [];
+    m1Categories = [];
+    m1Scopes = [];
+    selScopes.forEach((ss, idx) => {
+      const cat = (ss.category || ss.aktaType || ss.name || 'Tambahan').trim() || 'Tambahan';
+      if (!m1Categories.includes(cat)) m1Categories.push(cat);
+      const rKey = ss._aktaRowKey || ('AKTA-LOAD-' + idx);
+      m1Scopes.push({
+        id: ss.id || '',
+        category: cat,
+        name: ss.name || cat,
+        cost: Number(ss.cost) || 0,
+        selected: true,
+        picStaffId: ss.picStaffId || '',
+        picName: ss.picName || '',
+        regType: ss.regType || (typeof guessRegType7C_ === 'function' ? guessRegType7C_(ss.name || cat) : 'PPAT'),
+        aktaType: ss.aktaType || ss.name || cat,
+        objekNote: ss.objekNote || '',
+        _aktaLink: Boolean(ss._aktaLink !== false),
+        _aktaRowKey: rKey
+      });
     });
+
+    // Pulihkan baris Jenis Akta di bagian atas agar sinkron 1-to-1 dengan pekerjaan yang disimpan
+    if (Array.isArray(p.aktaRows) && p.aktaRows.length) {
+      m1AktaRows = p.aktaRows.map((r, rIdx) => {
+        const rk = r._rowKey || ('AKTA-LOAD-' + rIdx);
+        return {
+          jenis: r.jenis || 'AJB (Akta Jual Beli)',
+          customName: r.customName || '',
+          regType: r.regType || 'PPAT',
+          objekNote: r.objekNote || '',
+          _rowKey: rk
+        };
+      });
+    } else if (m1Scopes.length) {
+      const seenCat = new Set();
+      m1AktaRows = [];
+      m1Scopes.forEach((ss, idx) => {
+        const nm = ss.aktaType || ss.category || ss.name || '';
+        if (!nm || seenCat.has(nm + '|' + (ss.objekNote || ''))) return;
+        seenCat.add(nm + '|' + (ss.objekNote || ''));
+        const isKnown = (typeof M1_AKTA_OPTIONS !== 'undefined') && M1_AKTA_OPTIONS.includes(nm);
+        m1AktaRows.push({
+          jenis: isKnown ? nm : 'LAINNYA',
+          customName: isKnown ? '' : nm,
+          regType: ss.regType || (typeof guessRegType7C_ === 'function' ? guessRegType7C_(nm) : 'PPAT'),
+          objekNote: ss.objekNote || '',
+          _rowKey: ss._aktaRowKey || ('AKTA-LOAD-' + idx)
+        });
+      });
+    }
+    if (p.tglOrder && document.getElementById('inp-tgl-order')) {
+      document.getElementById('inp-tgl-order').value = p.tglOrder;
+    }
+    if (typeof renderAktaRowsM1 === 'function') renderAktaRowsM1();
     renderM1Scopes();
 
     const selDocs = p.akadBroughtDocs || [];

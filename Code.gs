@@ -148,13 +148,45 @@ function ensureRegisterSheets_(masterSS) {
  * Prioritas 1: mendaur ulang nomor batal (status OPEN) di Register_Void_Queue.
  * Prioritas 2: menaikkan counter di Register_Config.
  */
+
+function resolveRegisterPeriod_(regType, periodStr, tz) {
+  const rt = String(regType || 'NOTARIS').trim().toUpperCase();
+  const zone = tz || Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const raw = String(periodStr || '').trim();
+  if (rt === 'PPAT') {
+    if (/^\d{4}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}/.test(raw)) return raw.slice(0, 4);
+    return Utilities.formatDate(new Date(), zone, 'yyyy');
+  }
+  if (rt === 'NOTARIS') {
+    if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+    return Utilities.formatDate(new Date(), zone, 'yyyy-MM');
+  }
+  if (rt === 'REPERTORIUM' || rt === 'REPERTORIUM_PPAT' || rt === 'REPERTORIUM_NOTARIS') return 'ALL';
+  return 'NONE';
+}
+
+function formatRegisterNumber_(regType, regNumber, regPeriod) {
+  if (regNumber === '' || regNumber === null || regNumber === undefined) return '';
+  const n = Math.max(0, Math.floor(Number(regNumber) || 0));
+  if (!n) return '';
+  const pad2 = n < 10 ? ('0' + n) : String(n);
+  const rt = String(regType || '').trim().toUpperCase();
+  if (rt === 'PPAT') {
+    const yr = String(regPeriod || '').slice(0, 4) || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy');
+    return pad2 + '/' + yr;
+  }
+  if (rt === 'NOTARIS') return pad2;
+  return String(n);
+}
+
 function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
   const { sCfg, sVoid } = ensureRegisterSheets_(masterSS);
   const rType = String(regType || 'NOTARIS').trim().toUpperCase();
-  const aType = String(aktaType || 'UMUM').trim().toUpperCase();
+  // Aturan resmi Deby (Notaris Bu Ponny): 1 buku bersama per kewenangan (akta_type = 'ALL')
+  const aType = 'ALL';
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
-  const rPeriod = rType === 'PPAT' ? (String(periodStr || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const rPeriod = resolveRegisterPeriod_(rType, periodStr, tz);
   const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
 
   // 1) Cek antrean nomor batal (recycle)
@@ -244,10 +276,9 @@ function peekNextRegisterNumber_(masterSS, regType, aktaType, periodStr, simStat
   if (rType === 'PERIZINAN') {
     return { number: null, regType: rType, aktaType: String(aktaType || 'UMUM').trim().toUpperCase(), period: 'NONE', recycled: false, skip: true };
   }
-  const aType = String(aktaType || 'UMUM').trim().toUpperCase();
+  const aType = 'ALL';
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
-  const rPeriod = rType === 'PPAT' ? (String(periodStr || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const rPeriod = resolveRegisterPeriod_(rType, periodStr, tz);
   const key = rType + '||' + aType + '||' + rPeriod;
 
   if (!simState[key]) {
@@ -298,14 +329,29 @@ function previewNextRegisterNumbersGAS(token, scopeItems) {
   const session = getSessionFromToken(token);
   const masterSS = SpreadsheetApp.openById(session.dbMasterId);
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const curPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
   const simState = {};
   const list = Array.isArray(scopeItems) ? scopeItems : [];
   const results = list.map(function(sc, idx) {
     const rType = String((sc && sc.regType) || 'NOTARIS').trim().toUpperCase();
-    const aType = String((sc && (sc.aktaType || sc.name)) || 'UMUM').trim().toUpperCase();
-    const est = peekNextRegisterNumber_(masterSS, rType, aType, rType === 'PPAT' ? curPeriod : 'ALL', simState);
-    return { index: idx, regType: est.regType, aktaType: est.aktaType, period: est.period, number: est.number, recycled: est.recycled, skip: est.skip };
+    const rPer = resolveRegisterPeriod_(rType, '', tz);
+    const est = peekNextRegisterNumber_(masterSS, rType, 'ALL', rPer, simState);
+    let repNum = null;
+    if (rType !== 'PERIZINAN') {
+      const repTypeKey = rType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+      const repEst = peekNextRegisterNumber_(masterSS, repTypeKey, 'ALL', 'ALL', simState);
+      repNum = repEst.number;
+    }
+    return {
+      index: idx,
+      regType: est.regType,
+      aktaType: String((sc && (sc.aktaType || sc.name)) || 'UMUM').trim().toUpperCase(),
+      period: est.period,
+      number: est.number,
+      display: est.skip ? '' : formatRegisterNumber_(est.regType, est.number, est.period),
+      repertoriumNo: repNum,
+      recycled: est.recycled,
+      skip: est.skip
+    };
   });
   return { success: true, estimates: results };
 }

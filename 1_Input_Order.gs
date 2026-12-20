@@ -130,7 +130,8 @@ function getInitialWorkspaceData(token) {
         aktaType: String(r[13] || ''),
         objekNote: String(r[14] || ''),
         regNumber: (r[15] !== '' && r[15] !== null && r[15] !== undefined) ? String(r[15]) : '',
-        regPeriod: String(r[16] || '')
+        regPeriod: String(r[16] || ''),
+        repertoriumNo: (r[17] !== '' && r[17] !== null && r[17] !== undefined) ? String(r[17]) : ''
       });
     }
   }
@@ -387,14 +388,22 @@ function submitFinalOrderGAS(token, payload, filesList) {
       const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
       const aType = String(sc.aktaType || sc.name || 'UMUM').trim().toUpperCase();
       const objNote = String(sc.objekNote || '').trim();
-      const period = rType === 'PPAT' ? curPeriod : (rType === 'PERIZINAN' ? 'NONE' : 'ALL');
+      const tzAlloc = Session.getScriptTimeZone() || 'Asia/Jakarta';
+      const period = (typeof resolveRegisterPeriod_ === 'function')
+        ? resolveRegisterPeriod_(rType, '', tzAlloc)
+        : (rType === 'PPAT' ? curPeriod.slice(0, 4) : (rType === 'NOTARIS' ? curPeriod : 'NONE'));
       let regNum = '';
       let regPer = period;
+      let repNum = '';
       if (rType !== 'PERIZINAN' && typeof getNextRegisterNumber_ === 'function') {
-        const regRes = getNextRegisterNumber_(masterSS, rType, aType, period);
+        const regRes = getNextRegisterNumber_(masterSS, rType, 'ALL', period);
         regNum = regRes.number;
         regPer = regRes.period;
-        allocatedRegs.push(aType + ' [' + rType + ' #' + regNum + (regRes.recycled ? '♻' : '') + ']');
+        const repTypeKey = rType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+        const repRes = getNextRegisterNumber_(masterSS, repTypeKey, 'ALL', 'ALL');
+        repNum = repRes.number;
+        const fmtNo = (typeof formatRegisterNumber_ === 'function') ? formatRegisterNumber_(rType, regNum, regPer) : String(regNum);
+        allocatedRegs.push(aType + ' [' + rType + ' ' + fmtNo + ' | Rep ' + (rType === 'PPAT' ? 'PPAT' : 'Notaril') + ' #' + repNum + (regRes.recycled ? '♻' : '') + ']');
       }
       if (picNm) picAssigned.push(sc.name + ' → ' + picNm);
       return [
@@ -489,9 +498,9 @@ function ensureOrderScopesRegisterCols_(detailSS) {
     sScopes.setFrozenRows(1);
     return sScopes;
   }
-  const extra17 = ['pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'];
-  if (sScopes.getLastColumn() < 17) {
-    for (let c = Math.max(9, sScopes.getLastColumn()); c < 17; c++) {
+  const extra17 = ['pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period', 'repertorium_no'];
+  if (sScopes.getLastColumn() < 18) {
+    for (let c = Math.max(9, sScopes.getLastColumn()); c < 18; c++) {
       sScopes.getRange(1, c + 1).setValue(extra17[c - 9]);
     }
   }

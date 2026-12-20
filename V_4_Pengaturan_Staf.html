@@ -129,15 +129,17 @@
         <i data-lucide="hash" class="w-5 h-5 text-amber-600"></i>
         <span>Angka Awal Nomor Register (PPAT &amp; NOTARIS)</span>
       </h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400">PPAT otomatis reset per bulan (<code>YYYY-MM</code>), NOTARIS lanjut terus (<code>ALL</code>). Nomor batal dari order yang dihapus akan masuk antrean pakai ulang.</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400"><strong>3 Buku Register Resmi:</strong> <strong>PPAT</strong> reset per tahun (<code>01/2026</code>), <strong>NOTARIL</strong> reset per bulan (<code>01</code>), dan <strong>REPERTORIUM PPAT</strong> &amp; <strong>REPERTORIUM NOTARIL</strong> terpisah masing-masing (seumur hidup).</p>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
       <select id="m4-reg-type" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none">
-        <option value="PPAT">PPAT (Per Bulan)</option>
-        <option value="NOTARIS">NOTARIS (Abadi)</option>
+        <option value="PPAT">Buku PPAT (Per Tahun)</option>
+        <option value="NOTARIS">Buku NOTARIL (Per Bulan)</option>
+        <option value="REPERTORIUM_PPAT">Repertorium PPAT (Seumur Hidup)</option>
+        <option value="REPERTORIUM_NOTARIS">Repertorium NOTARIL (Seumur Hidup)</option>
       </select>
-      <input type="text" id="m4-reg-akta" list="m4-known-scopes-list" placeholder="Jenis Akta (mis: AJB, SKMHT)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
-      <input type="text" id="m4-reg-period" placeholder="Periode (YYYY-MM / kosong=bln ini)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <input type="hidden" id="m4-reg-akta" value="ALL" />
+      <input type="text" id="m4-reg-period" placeholder="Periode (PPAT: 2026 / Notaril: 2026-12 / Rep: ALL)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
       <input type="number" id="m4-reg-last" min="0" placeholder="Angka terakhir (mis: 0)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
       <button type="button" onclick="saveRegisterSeedM4()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold">Simpan Counter</button>
     </div>
@@ -700,13 +702,13 @@
 
   function saveRegisterSeedM4() {
     const regType = document.getElementById('m4-reg-type').value;
-    const aktaType = (document.getElementById('m4-reg-akta').value || '').trim();
+    const aktaType = 'ALL';
     const regPeriod = (document.getElementById('m4-reg-period').value || '').trim();
     const lastNumber = Number(document.getElementById('m4-reg-last').value || 0);
-    if (!aktaType) return showToast('Isi jenis akta terlebih dahulu.', 'error');
+    // Buku register bersama: aktaType = 'ALL'
     google.script.run
       .withSuccessHandler(function(res) {
-        document.getElementById('m4-reg-akta').value = '';
+        
         document.getElementById('m4-reg-last').value = '';
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
