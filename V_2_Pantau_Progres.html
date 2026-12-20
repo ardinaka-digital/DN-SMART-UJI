@@ -302,6 +302,11 @@
       <button type="button" onclick="openKpiDetailModal('scopes', 'lunas')" class="text-left p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:shadow-md transition cursor-pointer"><div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Total Lunas</div><div class="text-sm font-extrabold">${formatRupiah(lunas)}</div></button>
       <button type="button" onclick="openKpiDetailModal('scopes', 'piutang')" class="text-left p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 hover:shadow-md transition cursor-pointer"><div class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Total Piutang</div><div class="text-sm font-extrabold">${formatRupiah(piutang)}</div></button>
     `;
+    const zeroOrdersCount = (window.DN_ORDERS || []).filter(o => (o.scopes || []).some(s => (Number(s.cost) || 0) <= 0 && !s.isPaid)).length;
+    if (zeroOrdersCount > 0) {
+      box.innerHTML += `<div class="col-span-full px-3.5 py-2 rounded-xl bg-amber-100/90 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 text-[11px] font-bold flex flex-wrap items-center justify-between gap-2"><span>⚠ Peringatan: Ada ${zeroOrdersCount} order dengan pekerjaan belum memiliki biaya (Rp0). Silakan klik lonceng di kanan atas atau lengkapi pada tab Pekerjaan &amp; Biaya.</span><button type="button" onclick="if(typeof toggleNotifPanel==='function'){setNotifFilter('warning');toggleNotifPanel(true);}" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10px] font-black">Lihat di Lonceng</button></div>`;
+    }
+    if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
   }
 
   function renderMenu2() {
@@ -323,6 +328,7 @@
       const scopes = o.scopes || [];
       const doneCount = scopes.filter(s => s.status === 'selesai').length;
       const issueCount = scopes.filter(s => s.status === 'kendala').length;
+      const zeroCostCount = scopes.filter(s => (Number(s.cost) || 0) <= 0 && !s.isPaid).length;
       const pct = scopes.length ? Math.round((doneCount / scopes.length) * 100) : 0;
       const totalCost = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
       const paidCost = scopes.filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
@@ -344,7 +350,7 @@
           <td class="py-3.5 px-4 align-top"><div class="font-bold text-slate-700 dark:text-slate-300">${escapeHtml(o.id)}</div><div class="text-[11px] text-slate-500 mt-0.5">Akad: ${escapeHtml(o.tglAkad || '-')}</div></td>
           <td class="py-3.5 px-4 align-top"><div class="font-semibold">${escapeHtml(o.jenisAkta)}</div><div class="text-[11px] text-slate-500 mt-0.5">SHGB: ${escapeHtml(o.noShgb || '-')}</div></td>
           <td class="py-3.5 px-4 align-top max-w-xs space-y-1.5">
-            <div class="flex items-center justify-between text-[11px] font-bold"><span>${doneCount}/${scopes.length} Selesai (${pct}%)</span>${issueCount ? `<span class="text-rose-600">${issueCount} Kendala</span>` : ''}</div>
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold"><span>${doneCount}/${scopes.length} Selesai (${pct}%)</span><span class="flex items-center gap-1">${zeroCostCount ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black">⚠ ${zeroCostCount} Biaya Rp0</span>` : ''}${issueCount ? `<span class="text-rose-600">${issueCount} Kendala</span>` : ''}</span></div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full ${issueCount ? 'bg-amber-500' : 'bg-emerald-600'}" style="width:${pct}%"></div></div>
             <div class="flex flex-wrap gap-1">${badges}</div>
           </td>
@@ -596,7 +602,7 @@
               const idx = it.idx;
               const paidDateVal = (s.paidAt && /^\d{4}-\d{2}-\d{2}$/.test(String(s.paidAt).slice(0, 10))) ? String(s.paidAt).slice(0, 10) : '';
               return `
-                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2 text-xs">
+                <div class="p-3 rounded-xl border ${((Number(s.cost) || 0) <= 0 && !s.isPaid) ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/25' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} space-y-2 text-xs">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                       <span>${escapeHtml(s.name)}</span>
@@ -618,7 +624,7 @@
                         <option value="selesai" ${s.status === 'selesai' ? 'selected' : ''}>Selesai</option>
                       </select>
                       <div class="flex items-center gap-1">
-                        <span class="text-[10px] font-bold text-slate-500">${formatRupiah(s.cost)}</span>
+                        ${((Number(s.cost) || 0) <= 0 && !s.isPaid) ? `<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 text-[9px] font-black">⚠ Belum ada biaya</span>` : `<span class="text-[10px] font-bold text-slate-500">${formatRupiah(s.cost)}</span>`}
                         <input type="number" value="${Number(s.cost) || 0}" onchange="updateM2ScopeField(${idx}, 'cost', Number(this.value)||0); renderM2ScopesEditor();" class="w-28 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold text-right" />
                       </div>
                       <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer ${s.isPaid ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600'} font-bold">

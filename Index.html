@@ -570,6 +570,13 @@
         class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
         <i id="floating-theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
       </button>
+      <div class="relative">
+        <button type="button" id="dn-notif-bell-btn" onclick="toggleNotifPanel()" title="Pusat Notifikasi (Kuning: Biaya 0, Hijau: Berhasil, Merah: Hapus)"
+          class="relative p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+          <span id="dn-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center shadow">0</span>
+        </button>
+      </div>
       <button type="button" onclick="toggleSidebarPinOrOpen()" title="Buka / Sembunyikan Menu Sidebar"
         class="hidden lg:flex px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-700 hover:text-white text-slate-700 dark:text-slate-200 text-[10px] font-bold transition items-center gap-1">
         <i data-lucide="menu" class="w-3 h-3"></i>
@@ -580,6 +587,28 @@
         <i data-lucide="log-out" class="w-3 h-3"></i>
         <span class="hidden sm:inline">Keluar</span>
       </button>
+    </div>
+
+
+    <!-- PANEL DROPDOWN NOTIFIKASI (LONCENG KANAN ATAS) -->
+    <div id="dn-notif-panel" class="hidden fixed top-14 lg:top-16 right-2.5 lg:right-5 z-[60] w-[320px] sm:w-[370px] max-h-[75vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden fade-in">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 text-xs font-extrabold">
+          <i data-lucide="bell" class="w-4 h-4 text-amber-300"></i>
+          <span>Notifikasi Sistem</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="clearSessionNotifs()" class="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-bold">Bersihkan Riwayat</button>
+          <button type="button" onclick="toggleNotifPanel(false)" class="px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-bold">✕</button>
+        </div>
+      </div>
+      <div class="px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-1.5 text-[10px] font-bold shrink-0">
+        <button type="button" onclick="setNotifFilter('ALL')" id="dn-nf-ALL" class="px-2 py-1 rounded-lg bg-slate-900 text-white">Semua</button>
+        <button type="button" onclick="setNotifFilter('warning')" id="dn-nf-warning" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900">Kuning (Biaya 0)</button>
+        <button type="button" onclick="setNotifFilter('success')" id="dn-nf-success" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900">Hijau (Berhasil)</button>
+        <button type="button" onclick="setNotifFilter('danger')" id="dn-nf-danger" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900">Merah (Hapus)</button>
+      </div>
+      <div id="dn-notif-list" class="p-3 overflow-y-auto flex-1 space-y-2 text-xs"></div>
     </div>
 
     <!-- MOBILE / TABLET HEADER -->
@@ -1119,10 +1148,146 @@
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
+    window.DN_NOTIF_HISTORY = window.DN_NOTIF_HISTORY || [];
+    window.DN_NOTIF_FILTER = 'ALL';
+
+    function pushAppNotification(level, title, msg, orderId) {
+      const norm = (level === 'error' || level === 'danger') ? 'danger' : (level === 'warning' ? 'warning' : 'success');
+      const now = new Date();
+      const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      window.DN_NOTIF_HISTORY.unshift({
+        id: 'N-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        level: norm,
+        title: title || (norm === 'danger' ? 'Dihapus / Error' : norm === 'warning' ? 'Peringatan' : 'Berhasil'),
+        msg: String(msg || ''),
+        orderId: orderId || '',
+        time: timeStr
+      });
+      if (window.DN_NOTIF_HISTORY.length > 40) window.DN_NOTIF_HISTORY.length = 40;
+      if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
+    }
+
+    function getZeroCostNotifs() {
+      const alerts = [];
+      (window.DN_ORDERS || []).forEach(o => {
+        const zeroScopes = (o.scopes || []).filter(s => (Number(s.cost) || 0) <= 0 && !s.isPaid);
+        if (zeroScopes.length > 0) {
+          alerts.push({
+            id: 'ZC-' + o.id,
+            level: 'warning',
+            title: 'Biaya Belum Diisi (' + zeroScopes.length + ' pekerjaan)',
+            msg: (o.konsumen || o.id) + ' — ' + zeroScopes.map(s => s.name || '-').slice(0, 3).join(', ') + (zeroScopes.length > 3 ? '...' : ''),
+            orderId: o.id,
+            time: 'Aktif'
+          });
+        }
+      });
+      return alerts;
+    }
+
+    function toggleNotifPanel(forceState) {
+      const panel = document.getElementById('dn-notif-panel');
+      if (!panel) return;
+      const show = (typeof forceState === 'boolean') ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !show);
+      if (show) refreshAppNotifBell();
+    }
+
+    function setNotifFilter(f) {
+      window.DN_NOTIF_FILTER = f || 'ALL';
+      ['ALL', 'warning', 'success', 'danger'].forEach(k => {
+        const btn = document.getElementById('dn-nf-' + k);
+        if (!btn) return;
+        const active = k === window.DN_NOTIF_FILTER;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-offset-1', active);
+        btn.classList.toggle('ring-slate-500', active);
+      });
+      refreshAppNotifBell();
+    }
+
+    function clearSessionNotifs() {
+      window.DN_NOTIF_HISTORY = [];
+      refreshAppNotifBell();
+    }
+
+    function openOrderFromNotif(orderId) {
+      toggleNotifPanel(false);
+      if (!orderId) return;
+      if (typeof switchMenu === 'function') switchMenu('menu2');
+      setTimeout(() => {
+        if (typeof openOrderDetailM2 === 'function') {
+          openOrderDetailM2(orderId);
+          if (typeof switchM2DetailTab === 'function') switchM2DetailTab('scopes');
+        }
+      }, 150);
+    }
+
+    function refreshAppNotifBell() {
+      const badge = document.getElementById('dn-notif-badge');
+      const listEl = document.getElementById('dn-notif-list');
+      const zeroAlerts = getZeroCostNotifs();
+      const hist = window.DN_NOTIF_HISTORY || [];
+      const all = zeroAlerts.concat(hist);
+      const countWarn = zeroAlerts.length + hist.filter(x => x.level === 'warning').length;
+      const countDanger = hist.filter(x => x.level === 'danger').length;
+      const countSuccess = hist.filter(x => x.level === 'success').length;
+      const total = all.length;
+
+      if (badge) {
+        if (total > 0) {
+          badge.classList.remove('hidden');
+          badge.textContent = total > 99 ? '99+' : String(total);
+          badge.className = 'absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center shadow ' +
+            (countWarn > 0 ? 'bg-amber-400 text-slate-950' : (countDanger > 0 ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'));
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (!listEl) return;
+      const flt = window.DN_NOTIF_FILTER || 'ALL';
+      const shown = flt === 'ALL' ? all : all.filter(x => x.level === flt);
+      if (!shown.length) {
+        listEl.innerHTML = '<div class="py-6 text-center text-slate-400 italic">Tidak ada notifikasi pada kategori ini.</div>';
+        return;
+      }
+      listEl.innerHTML = shown.map(n => {
+        const cls = n.level === 'warning'
+          ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100'
+          : n.level === 'danger'
+          ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-rose-950 dark:text-rose-100'
+          : 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100';
+        const dot = n.level === 'warning' ? 'bg-amber-500' : n.level === 'danger' ? 'bg-rose-600' : 'bg-emerald-600';
+        const clickAttr = n.orderId ? `onclick="openOrderFromNotif('${escapeHtml(n.orderId)}')" style="cursor:pointer"` : '';
+        return `<div ${clickAttr} class="p-2.5 rounded-xl border ${cls} space-y-0.5 hover:opacity-90 transition">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 font-extrabold text-[11px]"><span class="w-2 h-2 rounded-full ${dot} shrink-0"></span><span>${escapeHtml(n.title)}</span></div>
+            <span class="text-[9px] opacity-70 shrink-0">${escapeHtml(n.time)}</span>
+          </div>
+          <div class="text-[11px] opacity-90 pl-3.5">${escapeHtml(n.msg)}</div>
+          ${n.orderId ? `<div class="text-[9px] font-bold underline pl-3.5 pt-0.5">Klik untuk buka Order ${escapeHtml(n.orderId)} →</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+    window.refreshAppNotifBell = refreshAppNotifBell;
+    window.pushAppNotification = pushAppNotification;
+
     function showToast(msg, type = 'info') {
       const box = document.getElementById('toast-container');
       if (!box) return;
-      const cls = type === 'success' ? 'bg-emerald-700 border-emerald-500 text-white' : type === 'error' ? 'bg-rose-700 border-rose-500 text-white' : 'bg-slate-900 border-slate-700 text-white';
+      const cls = type === 'success'
+        ? 'bg-emerald-700 border-emerald-500 text-white'
+        : (type === 'error' || type === 'danger')
+        ? 'bg-rose-700 border-rose-500 text-white'
+        : type === 'warning'
+        ? 'bg-amber-400 border-amber-600 text-slate-950'
+        : 'bg-slate-900 border-slate-700 text-white';
+      if (type === 'success' || type === 'error' || type === 'danger' || type === 'warning') {
+        const isDel = /hapus|delete/i.test(String(msg || ''));
+        const lvl = (isDel && type === 'success') ? 'danger' : type;
+        const ttl = lvl === 'danger' ? (isDel ? 'Data Dihapus' : 'Peringatan / Error') : (lvl === 'warning' ? 'Biaya / Peringatan' : 'Berhasil');
+        pushAppNotification(lvl, ttl, msg, '');
+      }
       const el = document.createElement('div');
       el.className = 'pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-bold fade-in ' + cls;
       el.textContent = msg;
@@ -1640,6 +1805,7 @@
           updateSidebarAccountMeta(window.DN_STORAGE_INFO);
           if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
           renderAllWorkspace();
+          if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
           showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
           if (typeof onDoneCallback === 'function') onDoneCallback(true);
         })
