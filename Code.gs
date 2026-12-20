@@ -149,6 +149,19 @@ function ensureRegisterSheets_(masterSS) {
  * Prioritas 2: menaikkan counter di Register_Config.
  */
 
+
+function normalizePeriodCell_(val, regType, tz) {
+  const zone = tz || Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const rt = String(regType || '').trim().toUpperCase();
+  if (val instanceof Date) {
+    return rt === 'PPAT' ? Utilities.formatDate(val, zone, 'yyyy') : Utilities.formatDate(val, zone, 'yyyy-MM');
+  }
+  const s = String(val || '').trim();
+  if (rt === 'PPAT' && /^\d{4}-\d{2}/.test(s)) return s.slice(0, 4);
+  if (rt === 'NOTARIS' && /^\d{4}-\d{2}/.test(s)) return s.slice(0, 7);
+  return s;
+}
+
 function resolveRegisterPeriod_(regType, periodStr, tz) {
   const rt = String(regType || 'NOTARIS').trim().toUpperCase();
   const zone = tz || Session.getScriptTimeZone() || 'Asia/Jakarta';
@@ -197,7 +210,7 @@ function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
     for (let i = 1; i < vRows.length; i++) {
       const rvType = String(vRows[i][1] || '').trim().toUpperCase();
       const rvAkta = String(vRows[i][2] || '').trim().toUpperCase();
-      const rvPeriod = String(vRows[i][3] || '').trim();
+      const rvPeriod = normalizePeriodCell_(vRows[i][3], rvType, tz);
       const rvNum = Number(vRows[i][4] || 0);
       const rvStatus = String(vRows[i][6] || '').trim().toUpperCase();
       if (rvStatus === 'OPEN' && rvType === rType && rvAkta === aType && rvPeriod === rPeriod && rvNum > 0) {
@@ -221,7 +234,7 @@ function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
     for (let i = 1; i < cRows.length; i++) {
       const cType = String(cRows[i][0] || '').trim().toUpperCase();
       const cAkta = String(cRows[i][1] || '').trim().toUpperCase();
-      const cPeriod = String(cRows[i][2] || '').trim();
+      const cPeriod = normalizePeriodCell_(cRows[i][2], cType, tz);
       if (cType === rType && cAkta === aType && cPeriod === rPeriod) {
         cfgRow = i + 1;
         lastNum = Number(cRows[i][3] || 0);
@@ -233,7 +246,7 @@ function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
   if (cfgRow > 0) {
     sCfg.getRange(cfgRow, 4, 1, 2).setValues([[nextNum, nowStr]]);
   } else {
-    sCfg.appendRow([rType, aType, rPeriod, nextNum, nowStr]);
+    sCfg.appendRow([rType, aType, "'" + rPeriod, nextNum, nowStr]);
   }
   return { number: nextNum, regType: rType, aktaType: aType, period: rPeriod, recycled: false };
 }

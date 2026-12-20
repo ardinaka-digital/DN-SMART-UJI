@@ -134,7 +134,7 @@
         <div>• Membuat ulang tepat 4 buku paten mulai dari angka <strong>0</strong>.</div>
       </div>
       <label class="flex items-start gap-2 cursor-pointer p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-        <input type="checkbox" id="m4-reg-reset-clear-orders" class="mt-0.5 accent-rose-600" />
+        <input type="checkbox" id="m4-reg-reset-clear-orders" checked class="mt-0.5 accent-rose-600" />
         <span>Ikut kosongkan nomor register &amp; repertorium lama yang sudah menempel pada <strong>Order_Scopes</strong></span>
       </label>
       <div>
@@ -164,7 +164,8 @@
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold mb-1">Angka Terakhir (Counter)</label>
-          <input type="number" id="m4-reg-edit-last" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold outline-none" />
+          <input type="number" id="m4-reg-edit-last" min="0" oninput="onEditRegLastInputM4(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold outline-none" />
+          <div id="m4-reg-edit-next-preview" class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-1">Berikutnya otomatis: -</div>
         </div>
         <div>
           <label class="block font-bold mb-1">Mulai Dari (Ganti Semua)</label>
@@ -732,13 +733,34 @@
 
   var m4ActiveRegEdit = null;
 
+
+  function formatRegPreviewM4_(regType, regPeriod, num) {
+    const n = Math.max(1, Math.floor(Number(num) || 1));
+    const pad2 = n < 10 ? ('0' + n) : String(n);
+    const rt = String(regType || '').toUpperCase();
+    if (rt === 'PPAT') return pad2 + '/' + String(regPeriod || new Date().getFullYear()).slice(0, 4);
+    if (rt === 'NOTARIS') return pad2;
+    return '#' + n;
+  }
+
+  function onEditRegLastInputM4(val) {
+    const lastN = Math.max(0, Math.floor(Number(val) || 0));
+    const nextN = lastN + 1;
+    const prevEl = document.getElementById('m4-reg-edit-next-preview');
+    if (prevEl && m4ActiveRegEdit) {
+      prevEl.textContent = 'Nomor berikutnya otomatis: ' + formatRegPreviewM4_(m4ActiveRegEdit.regType, m4ActiveRegEdit.regPeriod, nextN);
+    }
+    const startEl = document.getElementById('m4-reg-edit-start');
+    if (startEl) startEl.value = nextN;
+  }
+
   function openEditFixedRegisterM4(idx) {
     const b = (window.m4FixedRegisterBooks || [])[idx];
     if (!b) return;
     m4ActiveRegEdit = { regType: b.regType, aktaType: 'ALL', regPeriod: b.regPeriod, lastNumber: b.lastNumber };
     document.getElementById('m4-reg-edit-subtitle').textContent = b.title + ' — ' + b.rule;
     document.getElementById('m4-reg-edit-last').value = Number(b.lastNumber || 0);
-    document.getElementById('m4-reg-edit-start').value = Math.max(1, Number(b.lastNumber || 0));
+    onEditRegLastInputM4(b.lastNumber || 0);
     document.getElementById('m4-reg-edit-pass').value = '';
     document.getElementById('m4-reg-edit-modal').classList.remove('hidden');
   }
@@ -785,6 +807,7 @@
         closeModal('m4-reg-edit-modal');
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
+        if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData();
       })
       .withFailureHandler(function(err) {
         if (btn) btn.disabled = false;
@@ -802,7 +825,7 @@
 
   function openResetAllRegistersModalM4() {
     document.getElementById('m4-reg-reset-pass').value = '';
-    document.getElementById('m4-reg-reset-clear-orders').checked = false;
+    document.getElementById('m4-reg-reset-clear-orders').checked = true;
     document.getElementById('m4-reg-reset-modal').classList.remove('hidden');
   }
 
@@ -818,6 +841,7 @@
         closeModal('m4-reg-reset-modal');
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
+        if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData();
       })
       .withFailureHandler(function(err) {
         if (btn) btn.disabled = false;

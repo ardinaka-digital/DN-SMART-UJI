@@ -130,7 +130,7 @@ function getInitialWorkspaceData(token) {
         aktaType: String(r[13] || ''),
         objekNote: String(r[14] || ''),
         regNumber: (r[15] !== '' && r[15] !== null && r[15] !== undefined) ? String(r[15]) : '',
-        regPeriod: String(r[16] || ''),
+        regPeriod: (typeof normalizePeriodCell_ === 'function' ? normalizePeriodCell_(r[16], String(r[12] || ''), tz) : String(r[16] || '')),
         repertoriumNo: (r[17] !== '' && r[17] !== null && r[17] !== undefined) ? String(r[17]) : ''
       });
     }

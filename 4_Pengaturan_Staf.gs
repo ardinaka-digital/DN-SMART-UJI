@@ -137,12 +137,17 @@ function getStaffAndOfficeMenu4GAS(token) {
   if (typeof ensureRegisterSheets_ === 'function') {
     const rs = ensureRegisterSheets_(masterSS);
     if (rs.sCfg.getLastRow() > 1) {
+      const tzCfg = Session.getScriptTimeZone() || 'Asia/Jakarta';
       const cRows = rs.sCfg.getDataRange().getValues();
       for (let i = 1; i < cRows.length; i++) {
+        const rtCfg = String(cRows[i][0] || '').trim().toUpperCase();
+        const rpCfg = (typeof normalizePeriodCell_ === 'function')
+          ? normalizePeriodCell_(cRows[i][2], rtCfg, tzCfg)
+          : (cRows[i][2] instanceof Date ? Utilities.formatDate(cRows[i][2], tzCfg, rtCfg === 'PPAT' ? 'yyyy' : 'yyyy-MM') : String(cRows[i][2] || ''));
         registerConfigs.push({
-          regType: String(cRows[i][0] || ''),
+          regType: rtCfg,
           aktaType: String(cRows[i][1] || ''),
-          regPeriod: String(cRows[i][2] || ''),
+          regPeriod: rpCfg,
           lastNumber: Number(cRows[i][3] || 0),
           updatedAt: String(cRows[i][4] || '')
         });
@@ -592,7 +597,7 @@ function saveRegisterSeedMenu4GAS(token, payload) {
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0] || '').trim().toUpperCase() === rType &&
           String(rows[i][1] || '').trim().toUpperCase() === aType &&
-          String(rows[i][2] || '').trim() === rPeriod) {
+          (typeof normalizePeriodCell_ === 'function' ? normalizePeriodCell_(rows[i][2], rType, tz) : String(rows[i][2] || '').trim()) === rPeriod) {
         found = i + 1;
         break;
       }
@@ -600,7 +605,7 @@ function saveRegisterSeedMenu4GAS(token, payload) {
     if (found > 0) {
       sCfg.getRange(found, 4, 1, 2).setValues([[lastNum, nowStr]]);
     } else {
-      sCfg.appendRow([rType, aType, rPeriod, lastNum, nowStr]);
+      sCfg.appendRow([rType, aType, "'" + rPeriod, lastNum, nowStr]);
     }
     if (typeof appendActivityLog_ === 'function') {
       appendActivityLog_(session, 'REGISTER', 'SET ANGKA AWAL REGISTER', rType + ' / ' + aType + ' (' + rPeriod + ') -> ' + lastNum);
@@ -655,7 +660,7 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
       const scRows = sScopes.getRange(1, 1, sScopes.getLastRow(), Math.max(17, sScopes.getLastColumn())).getValues();
       for (let i = 1; i < scRows.length; i++) {
         const rowType = String(scRows[i][12] || '').trim().toUpperCase();
-        const rowPeriod = String(scRows[i][16] || '').trim();
+        const rowPeriod = (typeof normalizePeriodCell_ === 'function' ? normalizePeriodCell_(scRows[i][16], rowType, tz) : String(scRows[i][16] || '').trim());
         if (rType === 'REPERTORIUM_PPAT' || rType === 'REPERTORIUM_NOTARIS') {
           const wantType = rType === 'REPERTORIUM_PPAT' ? 'PPAT' : 'NOTARIS';
           if (rowType === wantType && String(scRows[i][17] || '') !== '') {
@@ -687,7 +692,7 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
     for (let i = 1; i < cfgRows.length; i++) {
       if (String(cfgRows[i][0] || '').trim().toUpperCase() === rType &&
           String(cfgRows[i][1] || '').trim().toUpperCase() === aType &&
-          String(cfgRows[i][2] || '').trim() === rPeriod) {
+          (typeof normalizePeriodCell_ === 'function' ? normalizePeriodCell_(cfgRows[i][2], rType, tz) : String(cfgRows[i][2] || '').trim()) === rPeriod) {
         foundCfg = i + 1;
         oldLastNumber = Number(cfgRows[i][3] || 0);
         break;
@@ -696,7 +701,7 @@ function cascadeRenumberRegisterMenu4GAS(token, payload) {
     if (foundCfg > 0) {
       sCfg.getRange(foundCfg, 4, 1, 2).setValues([[newLastNumber, nowStr]]);
     } else {
-      sCfg.appendRow([rType, aType, rPeriod, newLastNumber, nowStr]);
+      sCfg.appendRow([rType, aType, "'" + rPeriod, newLastNumber, nowStr]);
     }
 
     if (typeof appendActivityLog_ === 'function') {
@@ -757,10 +762,11 @@ function resetAllRegistersMenu4GAS(token, payload) {
     sCfg.getRange(1, 1, 5, 5).setValues([
       ['reg_type', 'akta_type', 'reg_period', 'last_number', 'updated_at'],
       ['PPAT', 'ALL', curYear, 0, nowStr],
-      ['NOTARIS', 'ALL', curMonth, 0, nowStr],
+      ['NOTARIS', 'ALL', "'" + curMonth, 0, nowStr],
       ['REPERTORIUM_PPAT', 'ALL', 'ALL', 0, nowStr],
       ['REPERTORIUM_NOTARIS', 'ALL', 'ALL', 0, nowStr]
     ]);
+    sCfg.getRange(2, 3, Math.max(1, sCfg.getLastRow() - 1), 1).setNumberFormat('@');
     sCfg.setFrozenRows(1);
 
     // Bersihkan antrean nomor batal lama
