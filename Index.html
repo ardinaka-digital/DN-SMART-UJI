@@ -1633,6 +1633,8 @@
       google.script.run
         .withSuccessHandler(function(res) {
           window.DN_ORDERS = res.orders || [];
+          window.DN_PIC_DEFAULTS = res.picDefaults || [];
+          window.DN_STAFF_PICS = res.staffPics || [];
           window.DN_PENDING = res.pendingOrders || [];
           window.DN_STORAGE_INFO = res.storageInfo || window.DN_STORAGE_INFO || { usagePct: 0, quotaLimitMb: window.DN_SESSION.quotaLimitMb || 1024 };
           updateSidebarAccountMeta(window.DN_STORAGE_INFO);

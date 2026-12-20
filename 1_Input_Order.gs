@@ -215,7 +215,32 @@ function getInitialWorkspaceData(token) {
   const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
   const usagePct = quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0;
 
+  const m1PicDefaults = [];
+  const sPicDefInit = masterSS.getSheetByName('Pic_Defaults');
+  if (sPicDefInit && sPicDefInit.getLastRow() > 1) {
+    const pdRows = sPicDefInit.getDataRange().getValues();
+    for (let i = 1; i < pdRows.length; i++) {
+      m1PicDefaults.push({
+        category: String(pdRows[i][1] || ''),
+        scopeName: String(pdRows[i][2] || ''),
+        picStaffId: String(pdRows[i][3] || ''),
+        picName: String(pdRows[i][4] || '')
+      });
+    }
+  }
+  const m1StaffPics = [];
+  const sStaffInit = masterSS.getSheetByName('Staff_Users');
+  if (sStaffInit && sStaffInit.getLastRow() > 1) {
+    const stRows = sStaffInit.getDataRange().getValues();
+    for (let i = 1; i < stRows.length; i++) {
+      if (String(stRows[i][5] || 'AKTIF').toUpperCase() === 'AKTIF') {
+        m1StaffPics.push({ staffId: String(stRows[i][0] || ''), nama: String(stRows[i][1] || '') });
+      }
+    }
+  }
   return {
+    picDefaults: m1PicDefaults,
+    staffPics: m1StaffPics,
     orders: ordersList.reverse(),
     pendingOrders: pendingList.reverse(),
     storageInfo: { usedBytes: usedBytes, usedMb: usedMb, quotaLimitMb: quotaLimitMb, usagePct: usagePct }
@@ -341,11 +366,37 @@ function submitFinalOrderGAS(token, payload, filesList) {
       orderFolder.getId(), nowDate, nowTs
     ]);
 
-    let sScopes = detailSS.getSheetByName('Order_Scopes') || detailSS.insertSheet('Order_Scopes');
-    if (sScopes.getLastRow() === 0) sScopes.appendRow(['scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note']);
-    (payload.selectedScopes || []).forEach((sc, idx) => {
-      sScopes.appendRow(['SC-' + Date.now() + '-' + idx, orderId, sc.category, sc.name, Number(sc.cost) || 0, 'belum', false, '', '']);
+    const sScopes = ensureOrderScopesRegisterCols_(detailSS);
+    const curPeriod = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM');
+    const allocatedRegs = [];
+    const picAssigned = [];
+    const scopeRowsToWrite = (payload.selectedScopes || []).map((sc, idx) => {
+      const sid = 'SC-' + Date.now() + '-' + idx;
+      const picId = String(sc.picStaffId || '').trim();
+      const picNm = String(sc.picName || '').trim();
+      const rTypeRaw = String(sc.regType || '').trim().toUpperCase();
+      const autoPpat = /\b(ajb|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
+      const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
+      const aType = String(sc.aktaType || sc.name || 'UMUM').trim().toUpperCase();
+      const objNote = String(sc.objekNote || '').trim();
+      const period = rType === 'PPAT' ? curPeriod : 'ALL';
+      let regNum = '';
+      let regPer = period;
+      if (typeof getNextRegisterNumber_ === 'function') {
+        const regRes = getNextRegisterNumber_(masterSS, rType, aType, period);
+        regNum = regRes.number;
+        regPer = regRes.period;
+        allocatedRegs.push(aType + ' [' + rType + ' #' + regNum + (regRes.recycled ? '♻' : '') + ']');
+      }
+      if (picNm) picAssigned.push(sc.name + ' → ' + picNm);
+      return [
+        sid, orderId, sc.category || 'Umum', sc.name || '-', Number(sc.cost) || 0,
+        'belum', false, '', '', picId, picNm, 0, rType, aType, objNote, regNum, regPer
+      ];
     });
+    if (scopeRowsToWrite.length > 0) {
+      sScopes.getRange(sScopes.getLastRow() + 1, 1, scopeRowsToWrite.length, 17).setValues(scopeRowsToWrite);
+    }
 
     let sAkad = detailSS.getSheetByName('Order_Akad_Docs') || detailSS.insertSheet('Order_Akad_Docs');
     if (sAkad.getLastRow() === 0) {
@@ -379,7 +430,14 @@ function submitFinalOrderGAS(token, payload, filesList) {
       }
     }
 
-    return { success: true, orderId: orderId, message: 'Order ' + orderId + ' berhasil disimpan ke Drive & Sheets!' };
+    if (allocatedRegs.length && typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, orderId, 'ALOKASI NOMOR REGISTER', allocatedRegs.join(', '));
+    }
+    if (picAssigned.length && typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(session, orderId, 'PERUBAHAN PIC', picAssigned.join(' | '));
+    }
+    const regMsg = allocatedRegs.length ? (' Register: ' + allocatedRegs.join(', ') + '.') : '';
+    return { success: true, orderId: orderId, allocatedRegisters: allocatedRegs, message: 'Order ' + orderId + ' berhasil disimpan!' + regMsg };
   });
 }
 
@@ -406,17 +464,27 @@ function deletePendingOrderGAS(token, pendingId) {
  */
 function ensureOrderScopesRegisterCols_(detailSS) {
   let sScopes = detailSS.getSheetByName('Order_Scopes');
-  if (!sScopes) return null;
-  if (sScopes.getLastColumn() < 9) {
-    const extra9 = ['pic_staff_id', 'pic_name', 'comment_count'];
-    for (let c = sScopes.getLastColumn(); c < 9; c++) {
-      sScopes.getRange(1, c + 1).setValue(extra9[c - 6] || ('col_' + (c + 1)));
-    }
+  if (!sScopes) {
+    sScopes = detailSS.insertSheet('Order_Scopes');
+    sScopes.getRange(1, 1, 1, 17).setValues([[
+      'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'
+    ]]);
+    sScopes.setFrozenRows(1);
+    return sScopes;
   }
-  if (sScopes.getLastColumn() < 14) {
-    const extra14 = ['reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'];
-    for (let c = sScopes.getLastColumn(); c < 14; c++) {
-      sScopes.getRange(1, c + 1).setValue(extra14[c - 9] || ('col_' + (c + 1)));
+  if (sScopes.getLastRow() === 0) {
+    sScopes.getRange(1, 1, 1, 17).setValues([[
+      'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'
+    ]]);
+    sScopes.setFrozenRows(1);
+    return sScopes;
+  }
+  const extra17 = ['pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'];
+  if (sScopes.getLastColumn() < 17) {
+    for (let c = Math.max(9, sScopes.getLastColumn()); c < 17; c++) {
+      sScopes.getRange(1, c + 1).setValue(extra17[c - 9]);
     }
   }
   return sScopes;
@@ -444,32 +512,32 @@ function allocateRegisterNumbersForOrderGAS(token, orderId, scopeItems) {
       if (it && it.scopeId) overrideMap[String(it.scopeId).trim()] = it;
     });
 
-    const rows = sScopes.getRange(1, 1, sScopes.getLastRow(), 14).getValues();
+    const rows = sScopes.getRange(1, 1, sScopes.getLastRow(), 17).getValues();
     const allocated = [];
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][1] || '').trim() !== cleanOid) continue;
       const sid = String(rows[i][0] || '').trim();
       const ov = overrideMap[sid] || {};
-      const existingNum = Number(rows[i][12] || 0);
+      const existingNum = Number(rows[i][15] || 0);
       if (existingNum > 0) {
         allocated.push({
           scopeId: sid,
           name: String(rows[i][2] || ''),
-          regType: String(rows[i][9] || ''),
-          aktaType: String(rows[i][10] || ''),
-          objekNote: String(rows[i][11] || ''),
+          regType: String(rows[i][12] || ''),
+          aktaType: String(rows[i][16] || ''),
+          objekNote: String(rows[i][14] || ''),
           regNumber: existingNum,
-          regPeriod: String(rows[i][13] || '')
+          regPeriod: String(rows[i][16] || '')
         });
         continue;
       }
-      const rType = String(ov.regType || rows[i][9] || 'NOTARIS').trim().toUpperCase();
-      const aType = String(ov.aktaType || rows[i][10] || rows[i][2] || 'UMUM').trim().toUpperCase();
-      const objNote = String(ov.objekNote !== undefined ? ov.objekNote : (rows[i][11] || '')).trim();
+      const rType = String(ov.regType || rows[i][12] || 'NOTARIS').trim().toUpperCase();
+      const aType = String(ov.aktaType || rows[i][16] || rows[i][2] || 'UMUM').trim().toUpperCase();
+      const objNote = String(ov.objekNote !== undefined ? ov.objekNote : (rows[i][14] || '')).trim();
       const period = ov.regPeriod || (rType === 'PPAT' ? curPeriod : 'ALL');
 
       const res = getNextRegisterNumber_(masterSS, rType, aType, period);
-      sScopes.getRange(i + 1, 10, 1, 5).setValues([[res.regType, res.aktaType, objNote, res.number, res.period]]);
+      sScopes.getRange(i + 1, 13, 1, 5).setValues([[res.regType, res.aktaType, objNote, res.number, res.period]]);
       allocated.push({
         scopeId: sid,
         name: String(rows[i][2] || ''),

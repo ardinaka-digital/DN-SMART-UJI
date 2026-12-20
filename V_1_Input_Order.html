@@ -389,8 +389,52 @@
     }
   }
 
+
+  function guessRegTypeM1_(name) {
+    return /\b(ajb|apht|aphb|hibah|waris|tukar)\b/i.test(String(name || '')) ? 'PPAT' : 'NOTARIS';
+  }
+
+  function findDefaultPicM1_(category, name) {
+    const list = window.DN_PIC_DEFAULTS || [];
+    const nLow = String(name || '').trim().toLowerCase();
+    const cLow = String(category || '').trim().toLowerCase();
+    const exact = list.find(d => String(d.scopeName || '').trim().toLowerCase() === nLow && String(d.category || '').trim().toLowerCase() === cLow);
+    if (exact) return exact;
+    return list.find(d => String(d.scopeName || '').trim().toLowerCase() === nLow) || null;
+  }
+
+  function duplicateScopeItemM1(idx) {
+    const src = m1Scopes[idx];
+    if (!src) return;
+    const copy = {
+      category: src.category,
+      name: src.name,
+      cost: Number(src.cost) || 0,
+      selected: true,
+      regType: src.regType || guessRegTypeM1_(src.name),
+      objekNote: '',
+      picStaffId: src.picStaffId || '',
+      picName: src.picName || ''
+    };
+    m1Scopes.splice(idx + 1, 0, copy);
+    renderM1Scopes();
+  }
+
+  function setScopePicM1(idx, selEl) {
+    if (!m1Scopes[idx]) return;
+    m1Scopes[idx].picStaffId = selEl ? selEl.value : '';
+    m1Scopes[idx].picName = (selEl && selEl.selectedIndex > 0) ? selEl.options[selEl.selectedIndex].text : '';
+  }
+
   function renderM1Scopes() {
     syncM1CategoryDropdown();
+    m1Scopes.forEach(s => {
+      if (!s.regType) s.regType = guessRegTypeM1_(s.name);
+      if (!s.picStaffId && !s._picTouched) {
+        const def = findDefaultPicM1_(s.category, s.name);
+        if (def) { s.picStaffId = def.picStaffId; s.picName = def.picName; }
+      }
+    });
     const grid = document.getElementById('m1-scopes-grid');
     grid.innerHTML = m1Categories.map((cat, catIdx) => {
       const items = m1Scopes.map((s, idx) => ({ s: s, idx: idx })).filter(x => (x.s.category || 'Umum') === cat);
@@ -422,6 +466,23 @@
                   <span class="text-[10px] font-bold text-slate-500">${formatRupiah(it.s.cost)}</span>
                   <input type="number" value="${it.s.cost}" onchange="m1Scopes[${it.idx}].cost=Number(this.value)||0; renderM1Scopes();" class="w-28 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold text-right" />
                 </div>
+                ${it.s.selected ? `
+                <div class="pt-1.5 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <select onchange="m1Scopes[${it.idx}].regType=this.value;" class="px-1.5 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-amber-50 dark:bg-amber-950/40 text-[10px] font-extrabold text-amber-900 dark:text-amber-200">
+                      <option value="PPAT" ${(it.s.regType || guessRegTypeM1_(it.s.name)) === 'PPAT' ? 'selected' : ''}>PPAT</option>
+                      <option value="NOTARIS" ${(it.s.regType || guessRegTypeM1_(it.s.name)) === 'NOTARIS' ? 'selected' : ''}>NOTARIS</option>
+                    </select>
+                    <select onchange="setScopePicM1(${it.idx}, this)" class="flex-1 min-w-0 px-1.5 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-indigo-50/70 dark:bg-indigo-950/40 text-[10px] font-bold text-indigo-900 dark:text-indigo-200">
+                      <option value="">-- PIC --</option>
+                      ${(window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${(it.s.picStaffId === st.staffId) ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" value="${escapeHtml(it.s.objekNote || '')}" onchange="m1Scopes[${it.idx}].objekNote=this.value;" placeholder="Ket. Objek / SHGB (opsional)" class="flex-1 min-w-0 px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-[10px] outline-none" />
+                    <button type="button" onclick="duplicateScopeItemM1(${it.idx})" title="Gandakan untuk multi-unit/agunan" class="px-1.5 py-1 rounded-md bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-[10px] font-bold shrink-0">+1</button>
+                  </div>
+                </div>` : ''}
               </div>
             `).join('') : '<div class="col-span-full text-[11px] text-slate-400 italic py-2">Belum ada rincian di kategori ini. Tambahkan di atas.</div>'}
           </div>

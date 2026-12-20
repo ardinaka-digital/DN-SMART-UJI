@@ -187,12 +187,19 @@ function getMenu5WorkspaceGAS(token) {
       orderMap[oid].scopes.push({
         scopeId: scopeId,
         orderId: oid,
-        name: String(r[2] || ''),
-        status: String(r[4] || 'Proses'),
-        note: String(r[5] || ''),
-        picStaffId: String(r[6] || '').trim(),
-        picName: String(r[7] || '').trim(),
-        commentCount: Math.max(Number(r[8] || 0), comList.length),
+        category: String(r[2] || ''),
+        name: String(r[3] || ''),
+        cost: Number(r[4] || 0),
+        status: String(r[5] || 'Proses'),
+        note: String(r[8] || ''),
+        picStaffId: String(r[9] || '').trim(),
+        picName: String(r[10] || '').trim(),
+        commentCount: Math.max(Number(r[11] || 0), comList.length),
+        regType: String(r[12] || ''),
+        aktaType: String(r[13] || ''),
+        objekNote: String(r[14] || ''),
+        regNumber: r[15] || '',
+        regPeriod: String(r[16] || ''),
         comments: comList
       });
     }
@@ -235,8 +242,8 @@ function updateScopePicMenu5GAS(token, orderId, scopeId, picStaffId, picName) {
     let updatedName = '';
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0] || '').trim() === cleanSid && String(rows[i][1] || '').trim() === cleanOid) {
-        sScopes.getRange(i + 1, 7, 1, 2).setValues([[String(picStaffId || '').trim(), String(picName || '').trim()]]);
-        updatedName = String(rows[i][2] || cleanSid);
+        sScopes.getRange(i + 1, 10, 1, 2).setValues([[String(picStaffId || '').trim(), String(picName || '').trim()]]);
+        updatedName = String(rows[i][3] || cleanSid);
         break;
       }
     }
@@ -353,7 +360,7 @@ function addScopeCommentMenu5GAS(token, orderId, scopeId, message) {
       const scRows = sScopes.getDataRange().getValues();
       for (let i = 1; i < scRows.length; i++) {
         if (String(scRows[i][0] || '').trim() === cleanSid && String(scRows[i][1] || '').trim() === cleanOid) {
-          sScopes.getRange(i + 1, 9).setValue(totalCount);
+          sScopes.getRange(i + 1, 12).setValue(totalCount);
           break;
         }
       }

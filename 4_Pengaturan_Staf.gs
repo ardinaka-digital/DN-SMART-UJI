@@ -123,7 +123,7 @@ function getStaffAndOfficeMenu4GAS(token) {
     const detailSS = SpreadsheetApp.openById(session.dbDetailId);
     const sSc = detailSS.getSheetByName('Order_Scopes');
     if (sSc && sSc.getLastRow() > 1) {
-      const scVals = sSc.getRange(2, 3, sSc.getLastRow() - 1, 1).getValues();
+      const scVals = sSc.getRange(2, 4, sSc.getLastRow() - 1, 1).getValues();
       scVals.forEach(function(rv) {
         const nm = String(rv[0] || '').trim();
         if (nm) scopeSet[nm] = true;
