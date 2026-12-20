@@ -444,10 +444,45 @@ function saveScopeStepsBatchMenu5GAS(token, orderId, scopeId, stepsPayload) {
       sSteps.getRange(1, 1, kept.length, 6).setValues(kept);
     }
 
-    if (typeof appendActivityLog_ === 'function') {
-      const doneCnt = savedSteps.filter(x => x.done).length;
-      appendActivityLog_(session, cleanOid, 'SIMPAN LANGKAH PROGRES', 'Batch ' + savedSteps.length + ' langkah (' + doneCnt + ' selesai) pada scope ' + cleanSid);
+    // Sinkronisasi otomatis status pekerjaan di Order_Scopes (Menu 2 Pantau Progres)
+    const doneCnt = savedSteps.filter(x => x.done).length;
+    const totalCnt = savedSteps.length;
+    let updatedScopeStatus = '';
+    const sScopesSync = detailSS.getSheetByName('Order_Scopes');
+    if (sScopesSync && sScopesSync.getLastRow() > 1 && totalCnt > 0) {
+      const scVals = sScopesSync.getRange(1, 1, sScopesSync.getLastRow(), Math.max(6, sScopesSync.getLastColumn())).getValues();
+      for (let si = 1; si < scVals.length; si++) {
+        if (String(scVals[si][0] || '').trim() === cleanSid && String(scVals[si][1] || '').trim() === cleanOid) {
+          const curSt = String(scVals[si][5] || 'belum').toLowerCase();
+          if (doneCnt === totalCnt) {
+            updatedScopeStatus = 'selesai';
+          } else if (curSt !== 'kendala') {
+            updatedScopeStatus = 'proses';
+          } else {
+            updatedScopeStatus = curSt;
+          }
+          if (updatedScopeStatus && updatedScopeStatus !== curSt) {
+            sScopesSync.getRange(si + 1, 6).setValue(updatedScopeStatus);
+          }
+          break;
+        }
+      }
     }
-    return { success: true, steps: savedSteps, message: savedSteps.length + ' langkah kerja berhasil disimpan.' };
+
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(
+        session,
+        cleanOid,
+        'SIMPAN LANGKAH PROGRES',
+        'Batch ' + totalCnt + ' langkah (' + doneCnt + ' selesai) pada scope ' + cleanSid +
+        (updatedScopeStatus ? (' — Status otomatis: ' + updatedScopeStatus) : '')
+      );
+    }
+    return {
+      success: true,
+      steps: savedSteps,
+      scopeStatus: updatedScopeStatus,
+      message: totalCnt + ' langkah kerja disimpan (' + doneCnt + '/' + totalCnt + ' selesai)' + (updatedScopeStatus ? ' • Status: ' + updatedScopeStatus : '') + '.'
+    };
   });
 }

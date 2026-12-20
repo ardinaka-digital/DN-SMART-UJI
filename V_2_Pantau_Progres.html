@@ -309,6 +309,19 @@
     if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
   }
 
+  function formatRegNoDisplayM2(regType, regNumber, regPeriod) {
+    if (regNumber === '' || regNumber === null || regNumber === undefined) return '';
+    const rt = String(regType || '').toUpperCase();
+    const rp = String(regPeriod || '');
+    if (rt === 'PPAT' && /^\d{4}-\d{2}$/.test(rp)) {
+      const ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+      const parts = rp.split('-');
+      const mIdx = parseInt(parts[1], 10) - 1;
+      if (mIdx >= 0 && mIdx < 12) return String(regNumber) + '/' + ROM[mIdx] + '/' + parts[0];
+    }
+    return '#' + String(regNumber);
+  }
+
   function renderMenu2() {
     populateM2MitraFilter();
     renderKpiScopesM2();
@@ -329,7 +342,14 @@
       const doneCount = scopes.filter(s => s.status === 'selesai').length;
       const issueCount = scopes.filter(s => s.status === 'kendala').length;
       const zeroCostCount = scopes.filter(s => (Number(s.cost) || 0) <= 0 && !s.isPaid).length;
-      const pct = scopes.length ? Math.round((doneCount / scopes.length) * 100) : 0;
+      const orderSteps = (o.notaryProgress && Array.isArray(o.notaryProgress.steps)) ? o.notaryProgress.steps : [];
+      const sumProgress = scopes.reduce((acc, s) => {
+        if (s.status === 'selesai') return acc + 1;
+        const stList = orderSteps.filter(st => st.scopeId && String(st.scopeId) === String(s.id));
+        if (stList.length > 0) return acc + (stList.filter(st => st.done).length / stList.length);
+        return acc;
+      }, 0);
+      const pct = scopes.length ? Math.round((sumProgress / scopes.length) * 100) : 0;
       const totalCost = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
       const paidCost = scopes.filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
 
@@ -531,7 +551,7 @@
     }
     box.innerHTML = scopes.map((s, idx) => {
       const regBadge = s.regType
-        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800')}">${escapeHtml(s.regType)}${s.regNumber ? ' #' + escapeHtml(String(s.regNumber)) : ''}</span>`
+        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800')}">${escapeHtml(s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}</span>`
         : '';
       return `
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
@@ -601,12 +621,16 @@
               const s = it.s;
               const idx = it.idx;
               const paidDateVal = (s.paidAt && /^\d{4}-\d{2}-\d{2}$/.test(String(s.paidAt).slice(0, 10))) ? String(s.paidAt).slice(0, 10) : '';
+              const sLinkedSteps = ((m2ActiveOrder.notaryProgress && m2ActiveOrder.notaryProgress.steps) || []).filter(st => st.scopeId && String(st.scopeId) === String(s.id));
+              const sDoneSteps = sLinkedSteps.filter(st => st.done).length;
+              const sPctSteps = sLinkedSteps.length ? Math.round((sDoneSteps / sLinkedSteps.length) * 100) : (s.status === 'selesai' ? 100 : 0);
               return `
                 <div class="p-3 rounded-xl border ${((Number(s.cost) || 0) <= 0 && !s.isPaid) ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/25' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} space-y-2 text-xs">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                       <span>${escapeHtml(s.name)}</span>
-                      ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType)}${s.regNumber ? ' #' + escapeHtml(String(s.regNumber)) : ''}</span>` : ''}
+                      ${sLinkedSteps.length ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 text-[9px] font-bold">${sPctSteps}% (${sDoneSteps}/${sLinkedSteps.length} langkah)</span>` : ''}
+                      ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}</span>` : ''}
                       <select onchange="updateM2ScopePic(${idx}, this)" title="PIC Progres Pekerjaan" class="px-2 py-0.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 text-[10px] font-bold outline-none">
                         <option value="">-- PIC Belum Diatur --</option>
                         ${(window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${(String(s.picStaffId || '') === String(st.staffId) || (!s.picStaffId && s.picName && s.picName === st.nama)) ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('')}

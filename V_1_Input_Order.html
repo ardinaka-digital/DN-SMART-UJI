@@ -717,6 +717,19 @@
     };
   }
 
+  function formatRegNoDisplayM1(regType, regNumber, regPeriod) {
+    if (!regNumber && regNumber !== 0) return '';
+    const rt = String(regType || '').toUpperCase();
+    const rp = String(regPeriod || '');
+    if (rt === 'PPAT' && /^\d{4}-\d{2}$/.test(rp)) {
+      const ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+      const parts = rp.split('-');
+      const mIdx = parseInt(parts[1], 10) - 1;
+      if (mIdx >= 0 && mIdx < 12) return String(regNumber) + '/' + ROM[mIdx] + '/' + parts[0];
+    }
+    return '#' + String(regNumber) + (rp && rp !== 'ALL' ? ' (' + rp + ')' : '');
+  }
+
   function openReviewConfirmModal(actionType) {
     const p = collectFormPayload();
     if (actionType === 'submit' && p.editingPendingId) {
@@ -828,7 +841,7 @@
             const el = document.getElementById('rev-reg-est-' + est.index);
             if (!el) return;
             if (est.skip) el.textContent = 'Tanpa No. Akta (Perizinan)';
-            else el.textContent = 'Est. No. Register ' + est.regType + ': #' + est.number + (est.period !== 'ALL' ? ' (' + est.period + ')' : '') + (est.recycled ? ' ♻ (daur ulang)' : '');
+            else el.textContent = 'Est. No. Register ' + est.regType + ': ' + formatRegNoDisplayM1(est.regType, est.number, est.period) + (est.recycled ? ' ♻ (daur ulang)' : '');
           });
         })
         .withFailureHandler(function() {})

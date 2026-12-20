@@ -159,7 +159,7 @@ function getInitialWorkspaceData(token) {
   for (let i = 1; i < stepRows.length; i++) {
     const r = stepRows[i];
     const ord = ordersMap[String(r[1] || '').trim()];
-    if (ord) ord.notaryProgress.steps.push({ id: String(r[0] || ''), label: String(r[3] || ''), done: r[4] === true || r[4] === 'TRUE' });
+    if (ord) ord.notaryProgress.steps.push({ id: String(r[0] || ''), label: String(r[3] || ''), done: r[4] === true || r[4] === 'TRUE', scopeId: String(r[5] || '') });
   }
 
   const pendingUploadsMap = {};
