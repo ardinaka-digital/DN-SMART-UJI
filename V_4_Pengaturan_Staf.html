@@ -111,7 +111,11 @@
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
       <input type="text" id="m4-picdef-cat" placeholder="Kategori (opsional, mis: KPR)" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
-      <input type="text" id="m4-picdef-scope" list="m4-known-scopes-list" placeholder="Pilih / ketik Nama Pekerjaan *" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /><datalist id="m4-known-scopes-list"></datalist>
+      <div class="space-y-1">
+        <select id="m4-picdef-scope" onchange="const c=document.getElementById('m4-picdef-scope-custom'); if(c) c.classList.toggle('hidden', this.value !== '__CUSTOM__');" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
+        <input type="text" id="m4-picdef-scope-custom" placeholder="Ketik pekerjaan / akta baru..." class="hidden w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-blue-400 rounded-xl outline-none" />
+        <datalist id="m4-known-scopes-list"></datalist>
+      </div>
       <select id="m4-picdef-staff" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold outline-none"></select>
       <button type="button" onclick="savePicDefaultM4()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">+ Simpan Mapping</button>
     </div>
@@ -587,7 +591,8 @@
 
   function savePicDefaultM4() {
     const cat = (document.getElementById('m4-picdef-cat').value || '').trim();
-    const scopeName = (document.getElementById('m4-picdef-scope').value || '').trim();
+    const scRaw = (document.getElementById('m4-picdef-scope').value || '').trim();
+    const scopeName = scRaw === '__CUSTOM__' ? ((document.getElementById('m4-picdef-scope-custom') || {}).value || '').trim() : scRaw;
     const sel = document.getElementById('m4-picdef-staff');
     const picStaffId = sel ? sel.value : '';
     const picName = sel && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text : '';
@@ -596,6 +601,7 @@
       .withSuccessHandler(function(res) {
         document.getElementById('m4-picdef-cat').value = '';
         document.getElementById('m4-picdef-scope').value = '';
+        const scC=document.getElementById('m4-picdef-scope-custom'); if(scC){ scC.value=''; scC.classList.add('hidden'); }
         showToast(res.message, 'success');
         loadMenu4StaffDashboard();
       })
@@ -616,6 +622,14 @@
     const dl = document.getElementById('m4-known-scopes-list');
     if (dl) {
       dl.innerHTML = (m4KnownScopesCache || []).map(n => '<option value="' + escapeHtml(n) + '"></option>').join('');
+    const scSel = document.getElementById('m4-picdef-scope');
+    if (scSel) {
+      const prevSc = scSel.value;
+      scSel.innerHTML = '<option value="">-- Pilih Jenis Akta / Pekerjaan --</option>' +
+        (m4KnownScopesCache || []).map(n => '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>').join('') +
+        '<option value="__CUSTOM__">+ Lainnya (Ketik Manual)...</option>';
+      if (prevSc) scSel.value = prevSc;
+    }
     }
     const box = document.getElementById('m4-reg-config-list');
     if (box) {

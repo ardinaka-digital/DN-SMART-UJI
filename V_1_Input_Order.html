@@ -21,7 +21,14 @@
       </button>
     </div>
 
-    <form id="order-input-form" class="p-5 sm:p-6 space-y-6" onsubmit="return false;">
+    <div id="m1-draft-restore-banner" class="hidden mx-5 mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="font-bold text-amber-900 dark:text-amber-200">Ada draft isian form yang belum tersimpan (tersimpan otomatis di browser).</div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="restoreLocalDraftM1()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold">Pulihkan Draft</button>
+        <button type="button" onclick="discardLocalDraftM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">Buang</button>
+      </div>
+    </div>
+    <form id="order-input-form" class="p-5 sm:p-6 space-y-6" onsubmit="return false;" oninput="markDirtyM1_()" onchange="markDirtyM1_()">
       <input type="hidden" id="editing-pending-id" value="" />
       <input type="hidden" id="editing-drive-folder-id" value="" />
 
@@ -136,19 +143,26 @@
           <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
             <label class="block font-bold mb-1">1. Berkas Konsumen &amp; SPPK</label>
             <input type="file" multiple onchange="handleM1FileSelect(event, 'konsumen')" class="w-full text-[11px]" />
+            <div id="m1-prev-konsumen" class="space-y-1 text-[10px] mt-1.5"></div>
           </div>
-          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
             <label class="block font-bold mb-1">2. Berkas Perusahaan / Mitra</label>
             <input type="file" multiple onchange="handleM1FileSelect(event, 'perusahaan')" class="w-full text-[11px]" />
+            <div id="m1-prev-perusahaan" class="space-y-1 text-[10px]"></div>
           </div>
-          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
             <label class="block font-bold mb-1">3. Sertifikat &amp; Objek</label>
             <input type="file" multiple onchange="handleM1FileSelect(event, 'agunan')" class="w-full text-[11px]" />
+            <div id="m1-prev-agunan" class="space-y-1 text-[10px]"></div>
           </div>
           <div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/30 space-y-1.5">
-            <label class="block font-bold text-blue-800 dark:text-blue-300">4. Lampiran Lainnya (Custom)</label>
-            <input type="text" id="m1-custom-file-title" placeholder="Judul file (mis: File SPA, PBN)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
-            <input type="file" multiple onchange="handleM1FileSelect(event, 'lainnya')" class="w-full text-[11px]" />
+            <label class="block font-bold text-blue-800 dark:text-blue-300">4. Tambah Lampiran Lainnya</label>
+            <input type="text" id="m1-custom-file-title" placeholder="Ketik judul lampiran (mis: File SPA, PBN)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
+            <div class="flex items-center gap-1.5">
+              <input type="file" id="m1-custom-file-input" multiple onchange="handleM1FileSelect(event, 'lainnya')" class="flex-1 min-w-0 text-[11px]" />
+              <button type="button" onclick="document.getElementById('m1-custom-file-input')?.click()" class="px-2 py-1 rounded-lg bg-blue-700 text-white text-[10px] font-bold shrink-0">+ Lampiran</button>
+            </div>
+            <div id="m1-prev-lainnya" class="space-y-1 text-[10px]"></div>
           </div>
         </div>
         <div id="m1-files-queued" class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold"></div>
@@ -175,7 +189,28 @@
 
   <!-- DAFTAR DRAFT PENDING -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-3">
-    <h4 class="text-sm font-extrabold">Daftar Draft Pending</h4>
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+      <div class="flex items-center gap-2">
+        <h4 class="text-sm font-extrabold">Daftar Draft Pending</h4>
+        <span id="m1-pending-kpi-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 text-xs font-extrabold">0 Draft</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+      <input type="text" id="m1-pend-search" oninput="renderPendingList()" placeholder="Cari nama, ID, jenis akta..." class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <select id="m1-pend-tipe" onchange="renderPendingList()" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold outline-none">
+        <option value="ALL">Semua Jenis Kustomer</option>
+        <option value="Bank">Bank</option>
+        <option value="Developer">Developer</option>
+        <option value="PT">PT / Perusahaan</option>
+      </select>
+      <input type="date" id="m1-pend-date" onchange="renderPendingList()" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" />
+      <select id="m1-pend-sort" onchange="renderPendingList()" class="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold outline-none">
+        <option value="NEWEST">Urutkan: Terbaru</option>
+        <option value="OLDEST">Urutkan: Terlama</option>
+        <option value="NAME_ASC">Urutkan: Nama A–Z</option>
+        <option value="NAME_DESC">Urutkan: Nama Z–A</option>
+      </select>
+    </div>
     <div id="pending-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
 </section>
@@ -397,7 +432,9 @@
     document.getElementById('editing-pending-id').value = '';
     document.getElementById('editing-drive-folder-id').value = '';
     m1PendingFiles = [];
-    document.getElementById('m1-files-queued').textContent = '';
+    renderM1FilePreviews();
+    m1IsDirty = false;
+    checkLocalDraftBannerM1_();
     const tglOrdEl = document.getElementById('inp-tgl-order'); if (tglOrdEl) tglOrdEl.value = new Date().toISOString().slice(0, 10);
     m1AktaRows = [{ jenis: 'AJB (Akta Jual Beli)', customName: '', regType: 'PPAT', objekNote: '' }];
     if (typeof onJenisAktaChangeM1 === 'function') onJenisAktaChangeM1();
@@ -648,7 +685,7 @@
       reader.onload = ev => {
         const customTitle = bucket === 'lainnya' ? (document.getElementById('m1-custom-file-title')?.value || '').trim() : '';
         m1PendingFiles.push({ bucket: bucket, name: file.name, mimeType: file.type, size: file.size, customTitle: customTitle, base64: ev.target.result.split(',')[1] });
-        document.getElementById('m1-files-queued').textContent = m1PendingFiles.length + ' file siap diupload ke Drive.';
+        renderM1FilePreviews();
       };
       reader.readAsDataURL(file);
     });
@@ -817,6 +854,8 @@
         if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         closeModal('review-confirm-modal');
         showToast(res.message, 'success');
+        try { localStorage.removeItem(M1_DRAFT_STORAGE_KEY); } catch(e){}
+        m1IsDirty = false;
         initInputFormMenu1();
         loadInitialWorkspaceData();
       })
@@ -828,20 +867,46 @@
 
   function renderPendingList() {
     const box = document.getElementById('pending-orders-list');
-    if (!window.DN_PENDING.length) {
-      box.innerHTML = '<div class="col-span-full text-center py-4 text-xs text-slate-400 italic">Belum ada draft pending.</div>';
+    const allPending = Array.isArray(window.DN_PENDING) ? window.DN_PENDING.slice() : [];
+    const kpiEl = document.getElementById('m1-pending-kpi-badge');
+    if (kpiEl) kpiEl.textContent = allPending.length + ' Draft';
+
+    const q = ((document.getElementById('m1-pend-search') || {}).value || '').trim().toLowerCase();
+    const tipeF = (document.getElementById('m1-pend-tipe') || {}).value || 'ALL';
+    const dateF = (document.getElementById('m1-pend-date') || {}).value || '';
+    const sortF = (document.getElementById('m1-pend-sort') || {}).value || 'NEWEST';
+
+    let list = allPending.filter(p => {
+      if (tipeF !== 'ALL' && String(p.kategoriTipe || '') !== tipeF) return false;
+      if (dateF) {
+        const hayDate = String(p.savedAt || '') + ' ' + String(p.tglAkad || '') + ' ' + String(p.tglOrder || '');
+        if (hayDate.indexOf(dateF) === -1) return false;
+      }
+      if (q) {
+        const hay = [p.id, p.konsumen, p.kategoriNama, p.jenisAkta, p.noShgb].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (sortF === 'NAME_ASC') list.sort((a, b) => String(a.konsumen || '').localeCompare(String(b.konsumen || '')));
+    else if (sortF === 'NAME_DESC') list.sort((a, b) => String(b.konsumen || '').localeCompare(String(a.konsumen || '')));
+    else if (sortF === 'OLDEST') list.reverse();
+
+    if (!list.length) {
+      box.innerHTML = '<div class="col-span-full text-center py-4 text-xs text-slate-400 italic">' + (allPending.length ? 'Tidak ada draft pending yang cocok dengan filter.' : 'Belum ada draft pending.') + '</div>';
       return;
     }
     const canEdit = hasPermAction('canEdit');
     const canFin = hasPermAction('canFinalizePending');
     const canDel = hasPermAction('canDeletePermanent');
-    box.innerHTML = window.DN_PENDING.map(p => {
-      const upCount = ['konsumen', 'perusahaan', 'agunan'].reduce((a, k) => a + ((p.uploads && p.uploads[k]) ? p.uploads[k].length : 0), 0);
+    box.innerHTML = list.map(p => {
+      const upCount = ['konsumen', 'perusahaan', 'agunan', 'lainnya'].reduce((a, k) => a + ((p.uploads && p.uploads[k]) ? p.uploads[k].length : 0), 0);
       return `
         <div class="p-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 text-xs">
           <div class="flex justify-between"><span class="font-extrabold text-amber-800 dark:text-amber-300">${escapeHtml(p.id)}</span><span class="text-slate-500">${escapeHtml(p.savedAt || '')}</span></div>
           <div class="font-extrabold text-sm">${escapeHtml(p.konsumen)}</div>
-          <div class="text-slate-600 dark:text-slate-300">${escapeHtml(p.kategoriNama || '-')} • ${escapeHtml(p.jenisAkta)}</div>
+          <div class="text-slate-600 dark:text-slate-300">${escapeHtml(p.kategoriTipe || '-')} • ${escapeHtml(p.kategoriNama || '-')} • ${escapeHtml(p.jenisAkta)}</div>
           <div class="text-[11px] text-slate-500">${(p.selectedScopes || []).length} pekerjaan • ${upCount} file Drive</div>
           <div class="flex flex-wrap gap-1.5 pt-2">
             ${canEdit ? `<button type="button" onclick="loadPendingToFormM1('${p.id}')" class="px-2.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl">Edit / Lanjutkan</button>` : ''}
@@ -1186,4 +1251,113 @@
     };
     document.getElementById('quotation-modal').classList.remove('hidden');
   }
+
+  var M1_DRAFT_STORAGE_KEY = 'dn_smart_m1_autosave_draft_v1';
+  var m1IsDirty = false;
+  var m1SaveTimer = null;
+
+  function renderM1FilePreviews() {
+    const qEl = document.getElementById('m1-files-queued');
+    if (qEl) qEl.textContent = m1PendingFiles.length ? (m1PendingFiles.length + ' file siap diupload ke Drive.') : '';
+    ['konsumen', 'perusahaan', 'agunan', 'lainnya'].forEach(bucket => {
+      const box = document.getElementById('m1-prev-' + bucket);
+      if (!box) return;
+      const items = m1PendingFiles.map((f, i) => ({ f: f, i: i })).filter(x => x.f.bucket === bucket);
+      if (!items.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML =
+        '<div class="font-bold text-emerald-700 dark:text-emerald-400">' + items.length + ' berkas siap upload:</div>' +
+        items.map(x =>
+          '<div class="flex items-center justify-between gap-1 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">' +
+            '<span class="truncate">' + escapeHtml(x.f.customTitle ? (x.f.customTitle + ' — ' + x.f.name) : x.f.name) + '</span>' +
+            '<button type="button" onclick="removeQueuedFileM1(' + x.i + ')" class="text-rose-500 font-bold shrink-0">✕</button>' +
+          '</div>'
+        ).join('');
+    });
+  }
+
+  function removeQueuedFileM1(idx) {
+    m1PendingFiles.splice(idx, 1);
+    renderM1FilePreviews();
+  }
+
+  function markDirtyM1_() {
+    m1IsDirty = true;
+    clearTimeout(m1SaveTimer);
+    m1SaveTimer = setTimeout(saveLocalDraftM1_, 400);
+  }
+
+  function saveLocalDraftM1_() {
+    try {
+      const snap = {
+        konsumen: (document.getElementById('inp-konsumen') || {}).value || '',
+        kategoriTipe: (document.getElementById('inp-kategori-tipe') || {}).value || 'Bank',
+        bankNama: (document.getElementById('inp-bank-nama') || {}).value || '',
+        bankCabang: (document.getElementById('inp-bank-cabang') || {}).value || '',
+        bankKacab: (document.getElementById('inp-bank-kacab') || {}).value || '',
+        kategoriNama: (document.getElementById('inp-kategori-nama') || {}).value || '',
+        tglOrder: (document.getElementById('inp-tgl-order') || {}).value || '',
+        aktaRows: m1AktaRows,
+        categories: m1Categories,
+        scopes: m1Scopes,
+        akadDocs: m1AkadDocs,
+        savedAt: new Date().toISOString()
+      };
+      if (snap.konsumen || snap.bankNama || (snap.aktaRows && snap.aktaRows.length > 1)) {
+        localStorage.setItem(M1_DRAFT_STORAGE_KEY, JSON.stringify(snap));
+      }
+    } catch (e) {}
+  }
+
+  function checkLocalDraftBannerM1_() {
+    try {
+      const raw = localStorage.getItem(M1_DRAFT_STORAGE_KEY);
+      const banner = document.getElementById('m1-draft-restore-banner');
+      if (banner) banner.classList.toggle('hidden', !raw);
+    } catch (e) {}
+  }
+
+  function restoreLocalDraftM1() {
+    try {
+      const raw = localStorage.getItem(M1_DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      document.getElementById('inp-konsumen').value = d.konsumen || '';
+      document.getElementById('inp-kategori-tipe').value = d.kategoriTipe || 'Bank';
+      document.getElementById('inp-bank-nama').value = d.bankNama || '';
+      document.getElementById('inp-bank-cabang').value = d.bankCabang || '';
+      document.getElementById('inp-bank-kacab').value = d.bankKacab || '';
+      document.getElementById('inp-kategori-nama').value = d.kategoriNama || '';
+      if (d.tglOrder && document.getElementById('inp-tgl-order')) document.getElementById('inp-tgl-order').value = d.tglOrder;
+      if (Array.isArray(d.categories) && d.categories.length) m1Categories = d.categories;
+      if (Array.isArray(d.scopes) && d.scopes.length) m1Scopes = d.scopes;
+      if (Array.isArray(d.akadDocs) && d.akadDocs.length) m1AkadDocs = d.akadDocs;
+      if (Array.isArray(d.aktaRows) && d.aktaRows.length) m1AktaRows = d.aktaRows;
+      handleCustomerCategoryChange();
+      renderAktaRowsM1();
+      renderM1Scopes();
+      renderAkadDocsChecklist();
+      document.getElementById('m1-draft-restore-banner')?.classList.add('hidden');
+      m1IsDirty = true;
+      showToast('Draft isian terakhir berhasil dipulihkan.', 'success');
+    } catch (e) {
+      showToast('Gagal memulihkan draft.', 'error');
+    }
+  }
+
+  function discardLocalDraftM1() {
+    try { localStorage.removeItem(M1_DRAFT_STORAGE_KEY); } catch (e) {}
+    m1IsDirty = false;
+    document.getElementById('m1-draft-restore-banner')?.classList.add('hidden');
+    showToast('Draft otomatis dihapus.', 'info');
+  }
+
+  window.addEventListener('beforeunload', function(e) {
+    if (m1IsDirty && (document.getElementById('inp-konsumen')?.value || '').trim()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 </script>

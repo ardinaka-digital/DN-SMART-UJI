@@ -118,7 +118,7 @@ function getStaffAndOfficeMenu4GAS(token) {
   }
   // Gabungkan template nama akta standar + uraian pekerjaan unik dari Order_Scopes (1 sumber)
   const scopeSet = {};
-  ['AJB', 'APHT', 'SKMHT', 'Akta Hibah', 'Akta Jual Beli', 'APHB', 'Roya', 'Balik Nama', 'Pengecekan Sertifikat', 'Waarmeking', 'Legalisasi', 'Akta Kuasa', 'WTO'].forEach(function(n) { scopeSet[n] = true; });
+  ['AJB (Akta Jual Beli)', 'APHT', 'SKMHT', 'PK (Perjanjian Kredit)', 'Kuasa Menjual', 'PPJB', 'Roya', 'Balik Nama', 'Hibah / Waris / Tukar Menukar', 'Akta Pendirian / Perubahan PT', 'Perizinan / Legalitas', 'Pengecekan Sertifikat', 'Waarmeking', 'Legalisasi', 'WTO'].forEach(function(n) { scopeSet[n] = true; });
   try {
     const detailSS = SpreadsheetApp.openById(session.dbDetailId);
     const sSc = detailSS.getSheetByName('Order_Scopes');
