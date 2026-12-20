@@ -49,6 +49,7 @@
               <option value="Bank">Bank</option>
               <option value="Developer">Developer</option>
               <option value="PT">PT / Perusahaan</option>
+        <option value="Individu">Individu / Perorangan</option>
               <option value="Individu">Individu / Perorangan</option>
             </select>
           </div>
@@ -773,7 +774,7 @@
             <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span>${i + 1}. <strong>${escapeHtml(s.name)}</strong> <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">${escapeHtml(rt)}</span> ${s.objekNote ? '<span class="text-[10px] text-slate-500">• ' + escapeHtml(s.objekNote) + '</span>' : ''}</span>
-                <span class="font-bold text-slate-900 dark:text-white">${formatRupiah(s.cost)}</span>
+                <span class="font-bold ${(Number(s.cost) || 0) <= 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}">${(Number(s.cost) || 0) <= 0 ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-black mr-1">⚠ Belum ada biaya</span>' : ''}${formatRupiah(s.cost)}</span>
               </div>
               ${isFinalSubmit ? `
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
@@ -943,12 +944,31 @@
     const selScopes = p.selectedScopes || [];
     m1Scopes.forEach(s => { s.selected = false; });
     selScopes.forEach(ss => {
-      const match = m1Scopes.find(m => m.name === ss.name);
+      const cat = (ss.category || 'Tambahan').trim() || 'Tambahan';
+      if (typeof m1Categories !== 'undefined' && Array.isArray(m1Categories) && !m1Categories.includes(cat)) {
+        m1Categories.push(cat);
+      }
+      const match = m1Scopes.find(m => m.name === ss.name && (m.category || 'Umum') === cat);
       if (match) {
         match.selected = true;
         match.cost = Number(ss.cost) || 0;
+        if (ss.picStaffId) match.picStaffId = ss.picStaffId;
+        if (ss.picName) match.picName = ss.picName;
+        if (ss.regType) match.regType = ss.regType;
+        if (ss.aktaType) match.aktaType = ss.aktaType;
+        if (ss.objekNote) match.objekNote = ss.objekNote;
       } else {
-        m1Scopes.push({ category: ss.category || 'Tambahan', name: ss.name, cost: Number(ss.cost) || 0, selected: true });
+        m1Scopes.push({
+          category: cat,
+          name: ss.name,
+          cost: Number(ss.cost) || 0,
+          selected: true,
+          picStaffId: ss.picStaffId || '',
+          picName: ss.picName || '',
+          regType: ss.regType || (typeof guessRegType7C_ === 'function' ? guessRegType7C_(ss.name) : ''),
+          aktaType: ss.aktaType || ss.name || '',
+          objekNote: ss.objekNote || ''
+        });
       }
     });
     renderM1Scopes();
@@ -970,24 +990,11 @@
     if (!hasPermAction('canFinalizePending')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin meminalkan Pending ke Monitor.', 'error');
     const p = (window.DN_PENDING || []).find(x => x.id === id);
     if (!p) return;
-    showAppConfirm(
-      'Masukkan Draft ke Monitor?',
-      'Draft "' + p.konsumen + '" (' + p.id + ') akan dipindahkan menjadi Order aktif di Menu 2 (Pantau Progres) dan dihapus dari daftar Pending.',
-      function() {
-        const payload = Object.assign({}, p, { editingPendingId: p.id, driveFolderId: p.driveFolderId || '' });
-        showToast('Memindahkan draft ke Monitor...', 'info');
-        google.script.run
-          .withSuccessHandler(function(res) {
-            showToast(res.message, 'success');
-            loadInitialWorkspaceData();
-          })
-          .withFailureHandler(function(err) {
-            showAppAlert('Gagal Memindahkan', err.message || 'Gagal submit ke Monitor.', 'error');
-          })
-          .submitFinalOrderGAS(window.DN_SESSION.token, payload, []);
-      },
-      { confirmText: 'Ya, Masuk Monitor' }
-    );
+    // Sinkronkan ke modal review pop-up yang sama dengan Submit OK (Tanggal Akad, Rencana Selesai, No. Akad, PIC, & estimasi No. Register)
+    loadPendingToFormM1(id);
+    setTimeout(() => {
+      openReviewConfirmModal('submit');
+    }, 80);
   }
 
   function deletePendingM1(id) {
