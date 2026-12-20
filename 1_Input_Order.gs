@@ -122,7 +122,15 @@ function getInitialWorkspaceData(token) {
         id: String(r[0] || ''), category: String(r[2] || ''), name: String(r[3] || ''), cost: Number(r[4]) || 0,
         status: String(r[5] || 'belum'), isPaid: r[6] === true || r[6] === 'TRUE',
         paidAt: (r[7] instanceof Date ? Utilities.formatDate(r[7], tz, 'yyyy-MM-dd') : String(r[7] || '').trim()), processNote: r[5] === 'proses' ? String(r[8] || '') : '',
-        issueNote: r[5] === 'kendala' ? String(r[8] || '') : ''
+        issueNote: r[5] === 'kendala' ? String(r[8] || '') : '',
+        picStaffId: String(r[9] || ''),
+        picName: String(r[10] || ''),
+        commentCount: Number(r[11] || 0),
+        regType: String(r[12] || ''),
+        aktaType: String(r[13] || ''),
+        objekNote: String(r[14] || ''),
+        regNumber: (r[15] !== '' && r[15] !== null && r[15] !== undefined) ? String(r[15]) : '',
+        regPeriod: String(r[16] || '')
       });
     }
   }

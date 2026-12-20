@@ -44,6 +44,8 @@
         <select id="m5-filter-comment" onchange="renderMenu5()"
           class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none">
           <option value="ALL">Semua Pekerjaan</option>
+          <option value="INCOMPLETE">Progres Belum Selesai (&lt;100%)</option>
+          <option value="DONE">Selesai 100%</option>
           <option value="HAS_COMMENT">Ada Komentar / Kendala</option>
         </select>
       </div>
@@ -142,15 +144,24 @@
 
     var filteredOrders = (m5Data.orders || []).map(function(o) {
       var matchingScopes = (o.scopes || []).filter(function(sc) {
+        var isMine = (meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName);
+        var isUnassigned = !sc.picStaffId && !sc.picName;
+        // Staf hanya melihat tugas sendiri atau belum ada PIC (Owner melihat semua)
+        if (!m5Data.isOwner && !isMine && !isUnassigned) return false;
+
         if (picFilter === 'MINE') {
-          var isMine = (meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName);
           if (!isMine) return false;
         } else if (picFilter === 'UNASSIGNED') {
-          if (sc.picStaffId || sc.picName) return false;
+          if (!isUnassigned) return false;
         } else if (picFilter !== 'ALL') {
           if (sc.picStaffId !== picFilter) return false;
         }
+        var scSteps = (o.steps || []).filter(function(st) { return st.scopeId === sc.scopeId; });
+        var scDone = scSteps.filter(function(st) { return st.done; }).length;
+        var scPct = scSteps.length ? Math.round((scDone / scSteps.length) * 100) : 0;
         if (cmtFilter === 'HAS_COMMENT' && (sc.commentCount || 0) === 0) return false;
+        if (cmtFilter === 'INCOMPLETE' && scPct >= 100) return false;
+        if (cmtFilter === 'DONE' && scPct < 100) return false;
         if (q) {
           var hay = [o.id, o.konsumen, o.kategoriNama, sc.name, sc.picName].join(' ').toLowerCase();
           if (hay.indexOf(q) === -1) return false;
@@ -207,7 +218,14 @@
         return (
           '<div class="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">' +
             '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-              '<div class="font-bold text-slate-900 dark:text-white text-xs">' + escapeHtml(sc.name || '-') + ' <span class="text-[10px] font-semibold text-slate-500">(' + escapeHtml(sc.status || 'Proses') + ')</span></div>' +
+              '<div class="min-w-0 flex-1 space-y-1">' +
+                '<div class="font-bold text-slate-900 dark:text-white text-xs flex flex-wrap items-center gap-1.5">' +
+                  escapeHtml(sc.name || '-') +
+                  (sc.regType ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">' + escapeHtml(sc.regType + (sc.regNumber ? ' #' + sc.regNumber : '')) + '</span>' : '') +
+                  ' <span class="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">' + (linkedSteps.length ? (Math.round((linkedSteps.filter(function(x){return x.done;}).length / linkedSteps.length) * 100) + '% (' + linkedSteps.filter(function(x){return x.done;}).length + '/' + linkedSteps.length + ' langkah)') : '0% (belum ada langkah)') + '</span>' +
+                '</div>' +
+                '<div class="w-full max-w-xs h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:' + (linkedSteps.length ? Math.round((linkedSteps.filter(function(x){return x.done;}).length / linkedSteps.length) * 100) : 0) + '%"></div></div>' +
+              '</div>' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 picControl +
                 '<button type="button" onclick="openCommentModalM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-2.5 py-1 rounded-lg ' + ((sc.commentCount || 0) > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200') + ' text-[11px] font-bold">Komentar (' + (sc.commentCount || 0) + ')</button>' +

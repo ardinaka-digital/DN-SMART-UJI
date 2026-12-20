@@ -49,6 +49,7 @@
               <option value="Bank">Bank</option>
               <option value="Developer">Developer</option>
               <option value="PT">PT / Perusahaan</option>
+              <option value="Individu">Individu / Perorangan</option>
             </select>
           </div>
         </div>
@@ -60,7 +61,7 @@
         </div>
 
         <div id="non-bank-details-wrapper" class="hidden bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
-          <label class="block text-xs font-bold mb-1">Nama Developer / PT *</label>
+          <label class="block text-xs font-bold mb-1">Nama Developer / PT / Perorangan *</label>
           <input type="text" id="inp-kategori-nama" placeholder="Nama perusahaan/developer" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
         </div>
 
@@ -155,15 +156,13 @@
             <input type="file" multiple onchange="handleM1FileSelect(event, 'agunan')" class="w-full text-[11px]" />
             <div id="m1-prev-agunan" class="space-y-1 text-[10px]"></div>
           </div>
-          <div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/30 space-y-1.5">
-            <label class="block font-bold text-blue-800 dark:text-blue-300">4. Tambah Lampiran Lainnya</label>
-            <input type="text" id="m1-custom-file-title" placeholder="Ketik judul lampiran (mis: File SPA, PBN)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
-            <div class="flex items-center gap-1.5">
-              <input type="file" id="m1-custom-file-input" multiple onchange="handleM1FileSelect(event, 'lainnya')" class="flex-1 min-w-0 text-[11px]" />
-              <button type="button" onclick="document.getElementById('m1-custom-file-input')?.click()" class="px-2 py-1 rounded-lg bg-blue-700 text-white text-[10px] font-bold shrink-0">+ Lampiran</button>
-            </div>
-            <div id="m1-prev-lainnya" class="space-y-1 text-[10px]"></div>
+        </div>
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-blue-800 dark:text-blue-300">Lampiran Lainnya (Opsional — Tambah Kotak Sesuai Kebutuhan)</span>
+            <button type="button" onclick="addCustomUploadBoxM1()" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">+ Tambah Kotak Lampiran</button>
           </div>
+          <div id="m1-custom-upload-boxes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
         </div>
         <div id="m1-files-queued" class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold"></div>
       </div>
@@ -432,6 +431,7 @@
     document.getElementById('editing-pending-id').value = '';
     document.getElementById('editing-drive-folder-id').value = '';
     m1PendingFiles = [];
+    renderCustomUploadBoxesM1();
     renderM1FilePreviews();
     m1IsDirty = false;
     checkLocalDraftBannerM1_();
@@ -439,14 +439,9 @@
     m1AktaRows = [{ jenis: 'AJB (Akta Jual Beli)', customName: '', regType: 'PPAT', objekNote: '' }];
     if (typeof onJenisAktaChangeM1 === 'function') onJenisAktaChangeM1();
 
-    m1Categories = ['Akta', 'BPN', 'Pajak'];
-    m1Scopes = [
-      { category: 'Akta', name: 'Pembuatan Akta AJB & APHT', cost: 4500000, selected: true },
-      { category: 'BPN', name: 'Cek Sertifikat & Zona Nilai Tanah', cost: 350000, selected: true },
-      { category: 'BPN', name: 'Balik Nama Sertifikat', cost: 2000000, selected: false },
-      { category: 'BPN', name: 'Pemasangan Hak Tanggungan (HT-el)', cost: 1500000, selected: false },
-      { category: 'Pajak', name: 'Validasi SSP & BPHTB', cost: 500000, selected: false }
-    ];
+    m1Categories = [];
+    m1Scopes = [];
+    m1CustomBoxes = [];
     m1AkadDocs = [
       { name: 'Sertifikat Asli', selected: true },
       { name: 'KTP & KK Para Pihak', selected: true },
@@ -590,6 +585,11 @@
       }
     });
     const grid = document.getElementById('m1-scopes-grid');
+    if (!m1Categories.length) {
+      grid.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 italic bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">Belum ada kategori pekerjaan. Pilih atau tambah <strong>Jenis Akta</strong> di Bagian 1 untuk membuat kategori &amp; rincian biaya otomatis.</div>';
+      updateM1Total();
+      return;
+    }
     grid.innerHTML = m1Categories.map((cat, catIdx) => {
       const items = m1Scopes.map((s, idx) => ({ s: s, idx: idx })).filter(x => (x.s.category || 'Umum') === cat);
       const subTotal = items.filter(x => x.s.selected).reduce((a, x) => a + (Number(x.s.cost) || 0), 0);
@@ -1360,4 +1360,73 @@
       e.returnValue = '';
     }
   });
+
+  var m1CustomBoxes = [];
+
+  function addCustomUploadBoxM1() {
+    m1CustomBoxes.push({ id: 'CB-' + Date.now() + '-' + m1CustomBoxes.length, title: '' });
+    renderCustomUploadBoxesM1();
+  }
+
+  function removeCustomUploadBoxM1(boxId) {
+    m1CustomBoxes = m1CustomBoxes.filter(b => b.id !== boxId);
+    m1PendingFiles = m1PendingFiles.filter(f => f._boxId !== boxId);
+    renderCustomUploadBoxesM1();
+    renderM1FilePreviews();
+  }
+
+  function handleM1CustomBoxFile(e, boxId) {
+    const boxObj = m1CustomBoxes.find(b => b.id === boxId);
+    const titleVal = boxObj ? String(boxObj.title || '').trim() : '';
+    const files = Array.from(e.target.files || []);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        m1PendingFiles.push({
+          bucket: 'lainnya',
+          _boxId: boxId,
+          name: file.name,
+          mimeType: file.type,
+          size: file.size,
+          customTitle: titleVal || 'Lampiran Lainnya',
+          base64: ev.target.result.split(',')[1]
+        });
+        renderCustomUploadBoxesM1();
+        renderM1FilePreviews();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderCustomUploadBoxesM1() {
+    const wrap = document.getElementById('m1-custom-upload-boxes');
+    if (!wrap) return;
+    if (!m1CustomBoxes.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = m1CustomBoxes.map((b, i) => {
+      const num = i + 4;
+      const queued = m1PendingFiles.map((f, idx) => ({ f: f, idx: idx })).filter(x => x.f._boxId === b.id);
+      const prevHtml = queued.length
+        ? '<div class="font-bold text-emerald-700 dark:text-emerald-400">' + queued.length + ' berkas:</div>' +
+          queued.map(x =>
+            '<div class="flex items-center justify-between gap-1 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px]">' +
+              '<span class="truncate">' + escapeHtml(x.f.name) + '</span>' +
+              '<button type="button" onclick="removeQueuedFileM1(' + x.idx + '); renderCustomUploadBoxesM1();" class="text-rose-500 font-bold">✕</button>' +
+            '</div>'
+          ).join('')
+        : '';
+      return `
+        <div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/30 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-bold text-blue-800 dark:text-blue-300">${num}. Lampiran Lainnya</label>
+            <button type="button" onclick="removeCustomUploadBoxM1('${escapeHtml(b.id)}')" class="text-rose-500 font-bold text-xs px-1">✕</button>
+          </div>
+          <input type="text" value="${escapeHtml(b.title || '')}" onchange="const bb=m1CustomBoxes.find(z=>z.id==='${escapeHtml(b.id)}'); if(bb) bb.title=this.value;" placeholder="Judul lampiran (mis: File SPA, PBN)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
+          <input type="file" multiple onchange="handleM1CustomBoxFile(event, '${escapeHtml(b.id)}')" class="w-full text-[11px]" />
+          <div class="space-y-1">${prevHtml}</div>
+        </div>`;
+    }).join('');
+  }
 </script>

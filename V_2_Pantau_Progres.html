@@ -534,9 +534,13 @@
               return `
                 <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2 text-xs">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                       <span>${escapeHtml(s.name)}</span>
+                      ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType)}${s.regNumber ? ' #' + escapeHtml(String(s.regNumber)) : ''}</span>` : ''}
+                      ${s.picName ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">PIC: ${escapeHtml(s.picName)}</span>` : ''}
+                      ${Number(s.commentCount || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">${Number(s.commentCount)} Catatan</span>` : ''}
                       <button type="button" onclick="removeScopeItemM2(${idx});" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
+                      ${s.objekNote ? `<div class="w-full text-[10px] font-normal text-slate-500 dark:text-slate-400">Ket. Objek: ${escapeHtml(s.objekNote)}</div>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                       <select onchange="updateM2ScopeField(${idx}, 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold">
