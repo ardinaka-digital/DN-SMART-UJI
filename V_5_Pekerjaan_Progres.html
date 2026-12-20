@@ -82,15 +82,17 @@
 
   function formatRegNoDisplayM5(regType, regNumber, regPeriod) {
     if (regNumber === '' || regNumber === null || regNumber === undefined) return '';
+    var n = parseInt(regNumber, 10);
+    if (!n || isNaN(n)) return '';
+    var pad2 = n < 10 ? ('0' + n) : String(n);
     var rt = String(regType || '').toUpperCase();
     var rp = String(regPeriod || '');
-    if (rt === 'PPAT' && /^\d{4}-\d{2}$/.test(rp)) {
-      var ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-      var parts = rp.split('-');
-      var mIdx = parseInt(parts[1], 10) - 1;
-      if (mIdx >= 0 && mIdx < 12) return String(regNumber) + '/' + ROM[mIdx] + '/' + parts[0];
+    if (rt === 'PPAT') {
+      var yr = rp.slice(0, 4) || String(new Date().getFullYear());
+      return pad2 + '/' + yr;
     }
-    return '#' + String(regNumber);
+    if (rt === 'NOTARIS') return pad2;
+    return String(n);
   }
 
   function loadMenu5Workspace() {
@@ -249,7 +251,7 @@
               '<div class="min-w-0 flex-1 space-y-1">' +
                 '<div class="font-bold text-slate-900 dark:text-white text-xs flex flex-wrap items-center gap-1.5">' +
                   escapeHtml(sc.name || '-') +
-                  (sc.regType ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">' + escapeHtml(sc.regType + (sc.regNumber ? ' ' + formatRegNoDisplayM5(sc.regType, sc.regNumber, sc.regPeriod) : '')) + '</span>' : '') +
+                  (sc.regType ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">' + escapeHtml((sc.regType === 'NOTARIS' ? 'NOTARIL' : sc.regType) + (sc.regNumber ? ' ' + formatRegNoDisplayM5(sc.regType, sc.regNumber, sc.regPeriod) : '') + (sc.repertoriumNo ? ' • Rep ' + (sc.regType === 'NOTARIS' ? 'Notaril' : 'PPAT') + ' #' + sc.repertoriumNo : '')) + '</span>' : '') +
                   ' <span class="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">' + (linkedSteps.length ? (Math.round((linkedSteps.filter(function(x){return x.done;}).length / linkedSteps.length) * 100) + '% (' + linkedSteps.filter(function(x){return x.done;}).length + '/' + linkedSteps.length + ' langkah)') : '0% (belum ada langkah)') + '</span>' +
                 '</div>' +
                 '<div class="w-full max-w-xs h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:' + (linkedSteps.length ? Math.round((linkedSteps.filter(function(x){return x.done;}).length / linkedSteps.length) * 100) : 0) + '%"></div></div>' +

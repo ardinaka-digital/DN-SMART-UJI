@@ -309,14 +309,19 @@
   var m1AktaRows = [];
   var M1_AKTA_OPTIONS = [
     'AJB (Akta Jual Beli)',
-    'APHT',
     'SKMHT',
+    'APHT',
+    'APHB',
     'PK (Perjanjian Kredit)',
-    'Kuasa Menjual',
     'PPJB',
-    'Roya',
-    'Balik Nama',
-    'Hibah / Waris / Tukar Menukar',
+    'PH (Pelepasan Hak)',
+    'KUM (Kuasa Menjual)',
+    'BBG',
+    'CESSIE',
+    'BORTOGH',
+    'Fidusia',
+    'PG (Personal Guarantee)',
+    'CG (Corporate Guarantee)',
     'Akta Pendirian / Perubahan PT',
     'Perizinan / Legalitas',
     'LAINNYA'
@@ -325,7 +330,7 @@
   function guessRegType7C_(name) {
     const s = String(name || '').toLowerCase();
     if (/izin|nib|oss|pbg|imb|slk/.test(s)) return 'PERIZINAN';
-    if (/\b(ajb|apht|aphb|hibah|waris|tukar|balik nama)\b/.test(s)) return 'PPAT';
+    if (/\b(ajb|skmht|apht|aphb|hibah|waris|tukar|balik nama)\b/.test(s)) return 'PPAT';
     return 'NOTARIS';
   }
 
@@ -740,16 +745,18 @@
   }
 
   function formatRegNoDisplayM1(regType, regNumber, regPeriod) {
-    if (!regNumber && regNumber !== 0) return '';
-    const rt = String(regType || '').toUpperCase();
-    const rp = String(regPeriod || '');
-    if (rt === 'PPAT' && /^\d{4}-\d{2}$/.test(rp)) {
-      const ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-      const parts = rp.split('-');
-      const mIdx = parseInt(parts[1], 10) - 1;
-      if (mIdx >= 0 && mIdx < 12) return String(regNumber) + '/' + ROM[mIdx] + '/' + parts[0];
+    if (regNumber === '' || regNumber === null || regNumber === undefined) return '';
+    var n = parseInt(regNumber, 10);
+    if (!n || isNaN(n)) return '';
+    var pad2 = n < 10 ? ('0' + n) : String(n);
+    var rt = String(regType || '').toUpperCase();
+    var rp = String(regPeriod || '');
+    if (rt === 'PPAT') {
+      var yr = rp.slice(0, 4) || String(new Date().getFullYear());
+      return pad2 + '/' + yr;
     }
-    return '#' + String(regNumber) + (rp && rp !== 'ALL' ? ' (' + rp + ')' : '');
+    if (rt === 'NOTARIS') return pad2;
+    return String(n);
   }
 
   function openReviewConfirmModal(actionType) {
@@ -863,7 +870,7 @@
             const el = document.getElementById('rev-reg-est-' + est.index);
             if (!el) return;
             if (est.skip) el.textContent = 'Tanpa No. Akta (Perizinan)';
-            else el.textContent = 'Est. No. Register ' + est.regType + ': ' + formatRegNoDisplayM1(est.regType, est.number, est.period) + (est.recycled ? ' ♻ (daur ulang)' : '');
+            else el.textContent = 'Est. Buku ' + (est.regType === 'NOTARIS' ? 'NOTARIL' : 'PPAT') + ': ' + (est.display || formatRegNoDisplayM1(est.regType, est.number, est.period)) + (est.repertoriumNo ? ' | Repertorium ' + (est.regType === 'NOTARIS' ? 'NOTARIL' : 'PPAT') + ': #' + est.repertoriumNo : '') + (est.recycled ? ' ♻' : '');
           });
         })
         .withFailureHandler(function() {})

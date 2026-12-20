@@ -311,15 +311,17 @@
 
   function formatRegNoDisplayM2(regType, regNumber, regPeriod) {
     if (regNumber === '' || regNumber === null || regNumber === undefined) return '';
-    const rt = String(regType || '').toUpperCase();
-    const rp = String(regPeriod || '');
-    if (rt === 'PPAT' && /^\d{4}-\d{2}$/.test(rp)) {
-      const ROM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-      const parts = rp.split('-');
-      const mIdx = parseInt(parts[1], 10) - 1;
-      if (mIdx >= 0 && mIdx < 12) return String(regNumber) + '/' + ROM[mIdx] + '/' + parts[0];
+    var n = parseInt(regNumber, 10);
+    if (!n || isNaN(n)) return '';
+    var pad2 = n < 10 ? ('0' + n) : String(n);
+    var rt = String(regType || '').toUpperCase();
+    var rp = String(regPeriod || '');
+    if (rt === 'PPAT') {
+      var yr = rp.slice(0, 4) || String(new Date().getFullYear());
+      return pad2 + '/' + yr;
     }
-    return '#' + String(regNumber);
+    if (rt === 'NOTARIS') return pad2;
+    return String(n);
   }
 
   function renderMenu2() {
@@ -551,7 +553,7 @@
     }
     box.innerHTML = scopes.map((s, idx) => {
       const regBadge = s.regType
-        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800')}">${escapeHtml(s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}</span>`
+        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800')}">${escapeHtml(s.regType === 'NOTARIS' ? 'NOTARIL' : s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}${s.repertoriumNo ? ' • Rep ' + (s.regType === 'NOTARIS' ? 'Notaril' : 'PPAT') + ' #' + escapeHtml(String(s.repertoriumNo)) : ''}</span>`
         : '';
       return `
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
@@ -630,7 +632,7 @@
                     <div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                       <span>${escapeHtml(s.name)}</span>
                       ${sLinkedSteps.length ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 text-[9px] font-bold">${sPctSteps}% (${sDoneSteps}/${sLinkedSteps.length} langkah)</span>` : ''}
-                      ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}</span>` : ''}
+                      ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType === 'NOTARIS' ? 'NOTARIL' : s.regType)}${s.regNumber ? ' ' + escapeHtml(formatRegNoDisplayM2(s.regType, s.regNumber, s.regPeriod)) : ''}${s.repertoriumNo ? ' • Rep ' + (s.regType === 'NOTARIS' ? 'Notaril' : 'PPAT') + ' #' + escapeHtml(String(s.repertoriumNo)) : ''}</span>` : ''}
                       <select onchange="updateM2ScopePic(${idx}, this)" title="PIC Progres Pekerjaan" class="px-2 py-0.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 text-[10px] font-bold outline-none">
                         <option value="">-- PIC Belum Diatur --</option>
                         ${(window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${(String(s.picStaffId || '') === String(st.staffId) || (!s.picStaffId && s.picName && s.picName === st.nama)) ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('')}
