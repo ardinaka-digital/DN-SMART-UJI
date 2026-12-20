@@ -376,3 +376,60 @@ function addScopeCommentMenu5GAS(token, orderId, scopeId, message) {
     };
   });
 }
+
+/**
+ * Simpan batch perubahan langkah kerja (tambah, centang, hapus draft) untuk 1 scope_id
+ * dalam satu kunci runWithLock() + 1 entri Activity_Logs.
+ */
+function saveScopeStepsBatchMenu5GAS(token, orderId, scopeId, stepsPayload) {
+  const session = getSessionFromToken(token);
+  const perms = session.permissions || {};
+  const canUpdate = session.isOwner || Boolean(perms.isPicProgress) || Boolean(perms.actions && perms.actions.canEdit);
+  if (!canUpdate) throw new Error('Anda tidak memiliki izin menyimpan perubahan langkah kerja.');
+
+  const cleanOid = String(orderId || '').trim();
+  const cleanSid = String(scopeId || '').trim();
+  if (!cleanOid || !cleanSid) throw new Error('Data order/pekerjaan tidak valid.');
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    ensureMenu5Sheets_(masterSS, detailSS);
+
+    const sSteps = detailSS.getSheetByName('Notary_Steps');
+    const header = ['step_id', 'order_id', 'step_order', 'label', 'done', 'scope_id'];
+    const kept = [header];
+    if (sSteps.getLastRow() > 1) {
+      const existing = sSteps.getDataRange().getValues();
+      for (let i = 1; i < existing.length; i++) {
+        const r = existing[i];
+        if (String(r[1] || '').trim() === cleanOid && String(r[5] || '').trim() === cleanSid) continue;
+        kept.push([r[0] || '', r[1] || '', r[2] || i, r[3] || '', r[4] === true || String(r[4]).toLowerCase() === 'true', r[5] || '']);
+      }
+    }
+
+    const incoming = Array.isArray(stepsPayload) ? stepsPayload : [];
+    const savedSteps = [];
+    incoming.forEach(function(st, idx) {
+      const lbl = String((st && st.label) || '').trim();
+      if (!lbl) return;
+      const stId = (st && st.stepId && !String(st.stepId).startsWith('DRAFT-'))
+        ? String(st.stepId)
+        : ('STP-' + Date.now() + '-' + idx);
+      const isDone = Boolean(st && st.done);
+      kept.push([stId, cleanOid, idx + 1, lbl, isDone, cleanSid]);
+      savedSteps.push({ stepId: stId, orderId: cleanOid, stepOrder: idx + 1, label: lbl, done: isDone, scopeId: cleanSid });
+    });
+
+    sSteps.clearContents();
+    if (kept.length > 0) {
+      sSteps.getRange(1, 1, kept.length, 6).setValues(kept);
+    }
+
+    if (typeof appendActivityLog_ === 'function') {
+      const doneCnt = savedSteps.filter(x => x.done).length;
+      appendActivityLog_(session, cleanOid, 'SIMPAN LANGKAH PROGRES', 'Batch ' + savedSteps.length + ' langkah (' + doneCnt + ' selesai) pada scope ' + cleanSid);
+    }
+    return { success: true, steps: savedSteps, message: savedSteps.length + ' langkah kerja berhasil disimpan.' };
+  });
+}

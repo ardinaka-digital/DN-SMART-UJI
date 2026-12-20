@@ -76,6 +76,7 @@
 <script>
   var m5Data = { orders: [], staffList: [], currentUser: {}, isOwner: false };
   var m5ActiveCommentTarget = null;
+  var m5DirtyScopes = {};
 
   function loadMenu5Workspace() {
     if (!window.DN_SESSION || !window.DN_SESSION.token) return;
@@ -85,6 +86,7 @@
     google.script.run
       .withSuccessHandler(function(res) {
         m5Data = res || { orders: [], staffList: [], currentUser: {}, isOwner: false };
+        m5DirtyScopes = {};
         populateM5PicFilter();
         renderMenu5();
       })
@@ -170,11 +172,14 @@
         var linkedSteps = (o.steps || []).filter(function(st) { return st.scopeId === sc.scopeId; });
         var stepsHtml = linkedSteps.map(function(st) {
           return (
-            '<label class="flex items-center gap-2 text-[11px] py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">' +
-              '<input type="checkbox" ' + (st.done ? 'checked ' : '') + (canUpdateStep ? '' : 'disabled ') +
-              'onchange="toggleStepM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(st.stepId) + '\', this.checked)" class="w-3.5 h-3.5 accent-emerald-600 shrink-0" />' +
-              '<span class="' + (st.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200') + '">' + escapeHtml(st.label) + '</span>' +
-            '</label>'
+            '<div class="flex items-center justify-between gap-2 text-[11px] py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">' +
+              '<label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">' +
+                '<input type="checkbox" ' + (st.done ? 'checked ' : '') + (canUpdateStep ? '' : 'disabled ') +
+                'onchange="toggleStepDraftM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\', \'' + escapeHtml(st.stepId) + '\', this.checked)" class="w-3.5 h-3.5 accent-emerald-600 shrink-0" />' +
+                '<span class="' + (st.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200') + ' truncate">' + escapeHtml(st.label) + '</span>' +
+              '</label>' +
+              (canUpdateStep ? '<button type="button" onclick="removeStepDraftM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\', \'' + escapeHtml(st.stepId) + '\')" title="Hapus langkah" class="text-rose-500 hover:text-rose-700 font-bold px-1 shrink-0">✕</button>' : '') +
+            '</div>'
           );
         }).join('');
 
@@ -187,11 +192,16 @@
             '</select>'
           : '<span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">' + escapeHtml(sc.picName || 'Belum ditentukan') + '</span>';
 
+        var isDirty = Boolean(m5DirtyScopes[sc.scopeId]);
         var addStepRow = canUpdateStep
-          ? '<div class="flex gap-1.5 mt-2">' +
-              '<input type="text" id="m5-newstep-' + escapeHtml(sc.scopeId) + '" placeholder="Tambah langkah (mis: Cek BPN / Pemko)..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] outline-none" />' +
-              '<button type="button" onclick="addStepM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold shrink-0">+ Langkah</button>' +
-            '</div>'
+          ? '<div class="flex flex-wrap gap-1.5 mt-2 items-center">' +
+              '<input type="text" id="m5-newstep-' + escapeHtml(sc.scopeId) + '" placeholder="Tambah langkah draft (mis: Cek BPN / Pemko)..." class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] outline-none" />' +
+              '<button type="button" onclick="addStepDraftM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold shrink-0">+ Tambah</button>' +
+              (isDirty
+                ? '<button type="button" onclick="saveScopeStepsDraftM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0">Simpan Perubahan</button>'
+                : '') +
+            '</div>' +
+            (isDirty ? '<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-1">• Perubahan draft belum disimpan. Klik Simpan Perubahan untuk menyimpan.</div>' : '')
           : '';
 
         return (
@@ -324,6 +334,73 @@
   window.loadMenu5Workspace = loadMenu5Workspace;
   window.renderMenu5 = renderMenu5;
   window.changeScopePicM5 = changeScopePicM5;
+  
+  function addStepDraftM5(orderId, scopeId) {
+    var inp = document.getElementById('m5-newstep-' + scopeId);
+    var label = inp ? inp.value.trim() : '';
+    if (!label) return showToast('Tulis uraian langkah terlebih dahulu.', 'error');
+    var ord = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    if (!ord) return;
+    ord.steps = ord.steps || [];
+    ord.steps.push({
+      stepId: 'DRAFT-' + Date.now() + '-' + Math.floor(Math.random() * 100),
+      orderId: orderId,
+      stepOrder: ord.steps.length + 1,
+      label: label,
+      done: false,
+      scopeId: scopeId
+    });
+    m5DirtyScopes[scopeId] = true;
+    if (inp) inp.value = '';
+    renderMenu5();
+  }
+
+  function toggleStepDraftM5(orderId, scopeId, stepId, done) {
+    var ord = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    if (!ord) return;
+    var st = (ord.steps || []).find(function(s) { return s.stepId === stepId; });
+    if (st) st.done = Boolean(done);
+    m5DirtyScopes[scopeId] = true;
+    renderMenu5();
+  }
+
+  function removeStepDraftM5(orderId, scopeId, stepId) {
+    var ord = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    if (!ord) return;
+    ord.steps = (ord.steps || []).filter(function(s) { return s.stepId !== stepId; });
+    m5DirtyScopes[scopeId] = true;
+    renderMenu5();
+  }
+
+  function saveScopeStepsDraftM5(orderId, scopeId) {
+    var ord = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    if (!ord) return;
+    var scopeSteps = (ord.steps || []).filter(function(st) { return st.scopeId === scopeId; });
+    showAppConfirm(
+      'Simpan Perubahan Langkah?',
+      'Apakah Anda yakin menyimpan ' + scopeSteps.length + ' langkah kerja pada pekerjaan ini?',
+      function() {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            delete m5DirtyScopes[scopeId];
+            if (res && Array.isArray(res.steps)) {
+              ord.steps = (ord.steps || []).filter(function(st) { return st.scopeId !== scopeId; }).concat(res.steps);
+            }
+            showToast((res && res.message) || 'Perubahan langkah berhasil disimpan.', 'success');
+            renderMenu5();
+          })
+          .withFailureHandler(function(err) {
+            showAppAlert('Gagal Simpan Langkah', (err && err.message) || 'Terjadi kesalahan.', 'error');
+          })
+          .saveScopeStepsBatchMenu5GAS(window.DN_SESSION.token, orderId, scopeId, scopeSteps);
+      }
+    );
+  }
+
+  window.addStepDraftM5 = addStepDraftM5;
+  window.toggleStepDraftM5 = toggleStepDraftM5;
+  window.removeStepDraftM5 = removeStepDraftM5;
+  window.saveScopeStepsDraftM5 = saveScopeStepsDraftM5;
   window.addStepM5 = addStepM5;
   window.toggleStepM5 = toggleStepM5;
   window.openCommentModalM5 = openCommentModalM5;

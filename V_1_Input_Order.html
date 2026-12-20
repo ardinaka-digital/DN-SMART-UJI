@@ -362,35 +362,31 @@
     if (shgbEl) shgbEl.value = shgbList.join(' | ');
     if (katEl && m1AktaRows[0]) katEl.value = m1AktaRows[0].regType === 'NOTARIS' ? 'Notaris' : m1AktaRows[0].regType;
 
-    // Sinkronkan baris akta ke m1Scopes (tambah otomatis bila belum ada)
+    // Sinkronkan tiap baris jenis akta menjadi KATEGORI tersendiri di m1Categories + rincian awalnya
     m1AktaRows.forEach(r => {
       const nm = (r.jenis === 'LAINNYA' ? (r.customName || '').trim() : r.jenis).trim();
       if (!nm) return;
       const obj = (r.objekNote || '').trim();
-      const exists = m1Scopes.find(s => s._aktaLink && s.name === nm && (s.objekNote || '') === obj);
+      const rt = r.regType || guessRegType7C_(nm);
+      if (!m1Categories.includes(nm)) {
+        m1Categories.push(nm);
+      }
+      const exists = m1Scopes.find(s => s._aktaLink && s.category === nm && (s.objekNote || '') === obj);
       if (!exists) {
-        const matchFree = m1Scopes.find(s => !s._aktaLink && String(s.name || '').toLowerCase().includes(nm.split(' ')[0].toLowerCase()));
-        if (matchFree) {
-          matchFree.selected = true;
-          matchFree.regType = r.regType || guessRegType7C_(nm);
-          if (obj) matchFree.objekNote = obj;
-          matchFree._aktaLink = true;
-        } else {
-          const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_('Akta', nm) : null;
-          m1Scopes.push({
-            category: r.regType === 'PERIZINAN' ? 'Perizinan' : 'Akta',
-            name: nm,
-            cost: 0,
-            selected: true,
-            regType: r.regType || guessRegType7C_(nm),
-            objekNote: obj,
-            picStaffId: defPic ? defPic.picStaffId : '',
-            picName: defPic ? defPic.picName : '',
-            _aktaLink: true
-          });
-        }
+        const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
+        m1Scopes.push({
+          category: nm,
+          name: nm,
+          cost: 0,
+          selected: true,
+          regType: rt,
+          objekNote: obj,
+          picStaffId: defPic ? defPic.picStaffId : '',
+          picName: defPic ? defPic.picName : '',
+          _aktaLink: true
+        });
       } else {
-        exists.regType = r.regType || guessRegType7C_(nm);
+        exists.regType = rt;
       }
     });
     if (typeof renderM1Scopes === 'function') renderM1Scopes();
