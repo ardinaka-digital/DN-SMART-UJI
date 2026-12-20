@@ -234,3 +234,78 @@ function recycleOrderRegisterNumbers_(masterSS, regItems, deletedOrderId) {
   }
   return toAppend.length;
 }
+
+/**
+ * Membaca estimasi nomor register berikutnya TANPA mengubah counter / antrean batal.
+ * Digunakan oleh Modal Preview Konfirmasi Submit di Menu 1 (Urutan 7C).
+ */
+function peekNextRegisterNumber_(masterSS, regType, aktaType, periodStr, simState) {
+  const rType = String(regType || 'NOTARIS').trim().toUpperCase();
+  if (rType === 'PERIZINAN') {
+    return { number: null, regType: rType, aktaType: String(aktaType || 'UMUM').trim().toUpperCase(), period: 'NONE', recycled: false, skip: true };
+  }
+  const aType = String(aktaType || 'UMUM').trim().toUpperCase();
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const rPeriod = rType === 'PPAT' ? (String(periodStr || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const key = rType + '||' + aType + '||' + rPeriod;
+
+  if (!simState[key]) {
+    const voidNums = [];
+    const sVoid = masterSS.getSheetByName('Register_Void_Queue');
+    if (sVoid && sVoid.getLastRow() > 1) {
+      const vRows = sVoid.getDataRange().getValues();
+      for (let i = 1; i < vRows.length; i++) {
+        if (String(vRows[i][6] || '').trim().toUpperCase() === 'OPEN' &&
+            String(vRows[i][1] || '').trim().toUpperCase() === rType &&
+            String(vRows[i][2] || '').trim().toUpperCase() === aType &&
+            String(vRows[i][3] || '').trim() === rPeriod) {
+          const vn = Number(vRows[i][4] || 0);
+          if (vn > 0) voidNums.push(vn);
+        }
+      }
+      voidNums.sort((a, b) => a - b);
+    }
+    let lastNum = 0;
+    const sCfg = masterSS.getSheetByName('Register_Config');
+    if (sCfg && sCfg.getLastRow() > 1) {
+      const cRows = sCfg.getDataRange().getValues();
+      for (let i = 1; i < cRows.length; i++) {
+        if (String(cRows[i][0] || '').trim().toUpperCase() === rType &&
+            String(cRows[i][1] || '').trim().toUpperCase() === aType &&
+            String(cRows[i][2] || '').trim() === rPeriod) {
+          lastNum = Number(cRows[i][3] || 0);
+          break;
+        }
+      }
+    }
+    simState[key] = { voidNums: voidNums, nextNum: Math.max(0, lastNum) + 1 };
+  }
+
+  const st = simState[key];
+  if (st.voidNums.length > 0) {
+    return { number: st.voidNums.shift(), regType: rType, aktaType: aType, period: rPeriod, recycled: true, skip: false };
+  }
+  const num = st.nextNum;
+  st.nextNum++;
+  return { number: num, regType: rType, aktaType: aType, period: rPeriod, recycled: false, skip: false };
+}
+
+/**
+ * RPC untuk menampilkan estimasi nomor akta/register di Modal Preview Menu 1.
+ */
+function previewNextRegisterNumbersGAS(token, scopeItems) {
+  const session = getSessionFromToken(token);
+  const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const curPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const simState = {};
+  const list = Array.isArray(scopeItems) ? scopeItems : [];
+  const results = list.map(function(sc, idx) {
+    const rType = String((sc && sc.regType) || 'NOTARIS').trim().toUpperCase();
+    const aType = String((sc && (sc.aktaType || sc.name)) || 'UMUM').trim().toUpperCase();
+    const est = peekNextRegisterNumber_(masterSS, rType, aType, rType === 'PPAT' ? curPeriod : 'ALL', simState);
+    return { index: idx, regType: est.regType, aktaType: est.aktaType, period: est.period, number: est.number, recycled: est.recycled, skip: est.skip };
+  });
+  return { success: true, estimates: results };
+}

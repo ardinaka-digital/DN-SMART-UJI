@@ -376,13 +376,13 @@ function submitFinalOrderGAS(token, payload, filesList) {
       const picNm = String(sc.picName || '').trim();
       const rTypeRaw = String(sc.regType || '').trim().toUpperCase();
       const autoPpat = /\b(ajb|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
-      const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
+      const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
       const aType = String(sc.aktaType || sc.name || 'UMUM').trim().toUpperCase();
       const objNote = String(sc.objekNote || '').trim();
-      const period = rType === 'PPAT' ? curPeriod : 'ALL';
+      const period = rType === 'PPAT' ? curPeriod : (rType === 'PERIZINAN' ? 'NONE' : 'ALL');
       let regNum = '';
       let regPer = period;
-      if (typeof getNextRegisterNumber_ === 'function') {
+      if (rType !== 'PERIZINAN' && typeof getNextRegisterNumber_ === 'function') {
         const regRes = getNextRegisterNumber_(masterSS, rType, aType, period);
         regNum = regRes.number;
         regPer = regRes.period;
