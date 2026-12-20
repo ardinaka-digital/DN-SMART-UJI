@@ -149,6 +149,42 @@
   </div>
 </section>
 
+<!-- MODAL EDIT REGISTER & GANTI SEMUA URUTAN (VERIFIKASI PASSWORD) -->
+<div id="m4-reg-edit-modal" class="hidden fixed inset-0 z-[88] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-amber-300 dark:border-amber-800 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-amber-700 text-white flex items-center justify-between">
+      <div>
+        <h4 class="text-sm font-extrabold">Edit Nomor Register</h4>
+        <p id="m4-reg-edit-subtitle" class="text-[11px] text-amber-100">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m4-reg-edit-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-5 space-y-3.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block font-bold mb-1">Angka Terakhir (Counter)</label>
+          <input type="number" id="m4-reg-edit-last" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Mulai Dari (Ganti Semua)</label>
+          <input type="number" id="m4-reg-edit-start" min="1" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold outline-none" />
+        </div>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+        <div class="font-bold text-amber-900 dark:text-amber-200">Konfirmasi Password untuk "Ganti Semua Urutan":</div>
+        <input type="password" id="m4-reg-edit-pass" placeholder="Masukkan password login Owner Anda..." class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 outline-none" />
+        <p class="text-[10px] text-amber-800 dark:text-amber-300">Tindakan ini mengurutkan ulang seluruh nomor register yang cocok mulai dari angka di atas dan mencatat aktor ke Log Aktivitas.</p>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('m4-reg-edit-modal')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
+        <button type="button" onclick="submitEditRegisterCounterOnlyM4()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold">Simpan Counter Saja</button>
+        <button type="button" id="m4-btn-cascade-reg" onclick="submitCascadeRenumberM4()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold">Ganti Semua Urutan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
 <!-- MODAL TAMBAH / EDIT KARYAWAN & IZIN AKSES -->
 <div id="m4-staff-modal" class="hidden fixed inset-0 z-[82] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
   <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
@@ -636,13 +672,16 @@
       if (!m4RegConfigsCache.length) {
         box.innerHTML = '<div class="col-span-full py-3 text-center text-slate-400 italic">Belum ada counter register. Mulai dengan menyimpan angka awal di atas atau alokasi dari order.</div>';
       } else {
-        box.innerHTML = m4RegConfigsCache.map(c =>
+        box.innerHTML = m4RegConfigsCache.map((c, idx) =>
           '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">' +
             '<div class="min-w-0">' +
               '<div class="font-extrabold text-slate-900 dark:text-white">' + escapeHtml(c.regType) + ' — ' + escapeHtml(c.aktaType) + '</div>' +
               '<div class="text-[10px] text-slate-500">Periode: ' + escapeHtml(c.regPeriod) + '</div>' +
             '</div>' +
-            '<span class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-extrabold text-xs">#' + escapeHtml(c.lastNumber) + '</span>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<span class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 font-extrabold text-xs">#' + escapeHtml(c.lastNumber) + '</span>' +
+              '<button type="button" onclick="openEditRegisterModalM4(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold">Edit</button>' +
+            '</div>' +
           '</div>'
         ).join('');
       }
@@ -675,4 +714,63 @@
       .withFailureHandler(err => showToast(err.message, 'error'))
       .saveRegisterSeedMenu4GAS(window.DN_SESSION.token, { regType: regType, aktaType: aktaType, regPeriod: regPeriod, lastNumber: lastNumber });
   }
+
+  var m4ActiveRegEdit = null;
+
+  function openEditRegisterModalM4(idx) {
+    const c = m4RegConfigsCache[idx];
+    if (!c) return;
+    m4ActiveRegEdit = c;
+    document.getElementById('m4-reg-edit-subtitle').textContent = c.regType + ' — ' + c.aktaType + ' (Periode: ' + c.regPeriod + ')';
+    document.getElementById('m4-reg-edit-last').value = Number(c.lastNumber || 0);
+    document.getElementById('m4-reg-edit-start').value = Math.max(1, Number(c.lastNumber || 0));
+    document.getElementById('m4-reg-edit-pass').value = '';
+    document.getElementById('m4-reg-edit-modal').classList.remove('hidden');
+  }
+
+  function submitEditRegisterCounterOnlyM4() {
+    if (!m4ActiveRegEdit) return;
+    const lastNumber = Math.max(0, Math.floor(Number(document.getElementById('m4-reg-edit-last').value || 0)));
+    google.script.run
+      .withSuccessHandler(function(res) {
+        closeModal('m4-reg-edit-modal');
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(err => showToast(err.message, 'error'))
+      .saveRegisterSeedMenu4GAS(window.DN_SESSION.token, {
+        regType: m4ActiveRegEdit.regType,
+        aktaType: m4ActiveRegEdit.aktaType,
+        regPeriod: m4ActiveRegEdit.regPeriod,
+        lastNumber: lastNumber
+      });
+  }
+
+  function submitCascadeRenumberM4() {
+    if (!m4ActiveRegEdit) return;
+    const startNumber = Math.max(1, Math.floor(Number(document.getElementById('m4-reg-edit-start').value || 1)));
+    const password = String(document.getElementById('m4-reg-edit-pass').value || '');
+    if (!password) return showToast('Masukkan password login Owner untuk verifikasi.', 'error');
+    const btn = document.getElementById('m4-btn-cascade-reg');
+    if (btn) btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) btn.disabled = false;
+        closeModal('m4-reg-edit-modal');
+        showToast(res.message, 'success');
+        loadMenu4StaffDashboard();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) btn.disabled = false;
+        showToast(err.message, 'error');
+      })
+      .cascadeRenumberRegisterMenu4GAS(window.DN_SESSION.token, {
+        regType: m4ActiveRegEdit.regType,
+        aktaType: m4ActiveRegEdit.aktaType,
+        regPeriod: m4ActiveRegEdit.regPeriod,
+        startNumber: startNumber,
+        password: password
+      });
+  }
+
 </script>

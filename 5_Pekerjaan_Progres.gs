@@ -205,16 +205,34 @@ function getMenu5WorkspaceGAS(token) {
     }
   }
 
+  // Filter ketat di backend: staf non-Owner HANYA melihat tugas miliknya sendiri atau yang belum ada PIC
+  const meIdCheck = String(session.staffId || session.notarisId || '').trim();
+  const meNameCheck = String(session.nama || session.namaNotaris || session.username || '').trim().toLowerCase();
+  const visibleOrders = session.isOwner
+    ? orders
+    : orders.map(function(o) {
+        o.scopes = (o.scopes || []).filter(function(sc) {
+          const isMine = (meIdCheck && sc.picStaffId === meIdCheck) || (meNameCheck && sc.picName && sc.picName.toLowerCase() === meNameCheck);
+          const isUnassigned = !sc.picStaffId && !sc.picName;
+          return isMine || isUnassigned;
+        });
+        return o;
+      }).filter(function(o) { return o.scopes.length > 0; });
+
+  const visibleStaffList = session.isOwner
+    ? staffList
+    : staffList.filter(function(st) { return String(st.staffId) === meIdCheck; });
+
   return {
     success: true,
     isOwner: Boolean(session.isOwner),
     currentUser: {
-      staffId: String(session.staffId || session.notarisId || ''),
+      staffId: meIdCheck,
       nama: String(session.nama || session.namaNotaris || session.username || ''),
       username: String(session.username || '')
     },
-    orders: orders,
-    staffList: staffList,
+    orders: visibleOrders,
+    staffList: visibleStaffList,
     picDefaults: picDefaults
   };
 }

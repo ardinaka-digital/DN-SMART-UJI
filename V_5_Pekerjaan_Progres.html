@@ -102,12 +102,18 @@
     var sel = document.getElementById('m5-filter-pic');
     if (!sel) return;
     var cur = sel.value || 'ALL';
-    var opts = '<option value="ALL">Semua PIC</option><option value="MINE">Tugas Saya</option><option value="UNASSIGNED">Belum Ada PIC</option>';
-    (m5Data.staffList || []).forEach(function(st) {
-      opts += '<option value="' + escapeHtml(st.staffId) + '">' + escapeHtml(st.nama) + '</option>';
-    });
+    var opts;
+    if (m5Data.isOwner) {
+      opts = '<option value="ALL">Semua PIC (Owner)</option><option value="MINE">Tugas Saya</option><option value="UNASSIGNED">Belum Ada PIC</option>';
+      (m5Data.staffList || []).forEach(function(st) {
+        opts += '<option value="' + escapeHtml(st.staffId) + '">' + escapeHtml(st.nama) + '</option>';
+      });
+    } else {
+      opts = '<option value="ALL">Semua Tugas (Saya + Belum Ada PIC)</option><option value="MINE">Tugas Saya</option><option value="UNASSIGNED">Belum Ada PIC</option>';
+    }
     sel.innerHTML = opts;
-    sel.value = cur;
+    var validVals = Array.from(sel.options).map(function(o) { return o.value; });
+    sel.value = validVals.indexOf(cur) >= 0 ? cur : 'ALL';
   }
 
   function renderMenu5() {
@@ -123,11 +129,20 @@
 
     var totalScopes = 0, myScopes = 0, withComments = 0, doneSteps = 0, allSteps = 0;
     (m5Data.orders || []).forEach(function(o) {
-      (o.steps || []).forEach(function(st) { allSteps++; if (st.done) doneSteps++; });
+      var visibleScopeIds = {};
       (o.scopes || []).forEach(function(sc) {
+        var isMineKpi = (meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName);
+        var isUnasKpi = !sc.picStaffId && !sc.picName;
+        if (!m5Data.isOwner && !isMineKpi && !isUnasKpi) return;
+        visibleScopeIds[sc.scopeId] = true;
         totalScopes++;
-        if ((meId && sc.picStaffId === meId) || (meName && sc.picName && sc.picName.toLowerCase() === meName)) myScopes++;
+        if (isMineKpi) myScopes++;
         if ((sc.commentCount || 0) > 0) withComments++;
+      });
+      (o.steps || []).forEach(function(st) {
+        if (!m5Data.isOwner && !visibleScopeIds[st.scopeId]) return;
+        allSteps++;
+        if (st.done) doneSteps++;
       });
     });
 

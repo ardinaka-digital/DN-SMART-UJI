@@ -8,10 +8,17 @@ function setupSheetMenu2(detailSS, logsSS) {
   let sScopes = detailSS.getSheetByName('Order_Scopes');
   if (!sScopes) sScopes = detailSS.insertSheet('Order_Scopes');
   if (sScopes.getLastRow() === 0) {
-    sScopes.getRange(1, 1, 1, 9).setValues([[
-      'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note'
+    sScopes.getRange(1, 1, 1, 17).setValues([[
+      'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'
     ]]);
     sScopes.setFrozenRows(1);
+  } else if (sScopes.getLastColumn() < 17) {
+    const hdr17 = ['scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'];
+    for (let c = sScopes.getLastColumn(); c < 17; c++) {
+      sScopes.getRange(1, c + 1).setValue(hdr17[c]);
+    }
   }
 
   let sDocsNotary = detailSS.getSheetByName('Order_Docs_Notary');
@@ -95,21 +102,72 @@ function updateOrderDetailMenu2GAS(token, payload) {
     sOrders.getRange(foundRow, 19).setValue(nowTs);
 
     const sScopes = detailSS.getSheetByName('Order_Scopes');
-    const scopeRows = sScopes.getDataRange().getValues();
-    const keptScopes = [scopeRows[0]];
+    const maxCol = Math.max(17, sScopes.getLastColumn() || 17);
+    const scopeRows = sScopes.getLastRow() > 0 ? sScopes.getRange(1, 1, sScopes.getLastRow(), maxCol).getValues() : [];
+    const header17 = [
+      'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'
+    ];
+    const keptScopes = [header17];
+    const oldScopeMap = {};
     for (let i = 1; i < scopeRows.length; i++) {
-      if (String(scopeRows[i][1]) !== orderId) keptScopes.push(scopeRows[i]);
+      const row = scopeRows[i];
+      if (String(row[1]) !== orderId) {
+        const norm = [];
+        for (let c = 0; c < 17; c++) norm.push(row[c] !== undefined ? row[c] : '');
+        keptScopes.push(norm);
+      } else {
+        oldScopeMap[String(row[0] || '')] = row;
+      }
     }
+
+    const changeNotes = [];
+    const seenNewIds = {};
     (payload.scopes || []).forEach((sc, idx) => {
+      const sid = String(sc.id || ('SC-' + Date.now() + '-' + idx));
+      seenNewIds[sid] = true;
+      const oldR = oldScopeMap[sid] || null;
       const noteVal = sc.status === 'kendala' ? (sc.issueNote || '') : (sc.status === 'proses' ? (sc.processNote || '') : '');
+      const picStaffId = (sc.picStaffId !== undefined && sc.picStaffId !== null) ? String(sc.picStaffId) : (oldR ? String(oldR[9] || '') : '');
+      const picName = (sc.picName !== undefined && sc.picName !== null) ? String(sc.picName) : (oldR ? String(oldR[10] || '') : '');
+      const commentCount = oldR ? Math.max(Number(oldR[11] || 0), Number(sc.commentCount || 0)) : Number(sc.commentCount || 0);
+      const regType = (sc.regType !== undefined && sc.regType !== null && sc.regType !== '') ? String(sc.regType) : (oldR ? String(oldR[12] || '') : '');
+      const aktaType = (sc.aktaType !== undefined && sc.aktaType !== null && sc.aktaType !== '') ? String(sc.aktaType) : (oldR ? String(oldR[13] || '') : '');
+      const objekNote = (sc.objekNote !== undefined && sc.objekNote !== null) ? String(sc.objekNote) : (oldR ? String(oldR[14] || '') : '');
+      const regNumber = (sc.regNumber !== undefined && sc.regNumber !== null && sc.regNumber !== '') ? sc.regNumber : (oldR ? (oldR[15] || '') : '');
+      const regPeriod = (sc.regPeriod !== undefined && sc.regPeriod !== null && sc.regPeriod !== '') ? String(sc.regPeriod) : (oldR ? String(oldR[16] || '') : '');
+
+      if (!oldR) {
+        changeNotes.push('Tambah: ' + (sc.name || '-') + ' [' + (sc.category || 'Umum') + ']' + (picName ? ' (PIC: ' + picName + ')' : ''));
+      } else {
+        const oldPic = String(oldR[10] || '').trim();
+        const newPic = picName.trim();
+        if (oldPic !== newPic) changeNotes.push('PIC "' + (sc.name || '-') + '": ' + (oldPic || '-') + ' -> ' + (newPic || '-'));
+        const oldCost = Number(oldR[4] || 0);
+        const newCost = Number(sc.cost || 0);
+        if (oldCost !== newCost) changeNotes.push('Biaya "' + (sc.name || '-') + '": Rp' + oldCost.toLocaleString('id-ID') + ' -> Rp' + newCost.toLocaleString('id-ID'));
+        const oldSt = String(oldR[5] || 'belum');
+        const newSt = String(sc.status || 'belum');
+        if (oldSt !== newSt) changeNotes.push('Status "' + (sc.name || '-') + '": ' + oldSt + ' -> ' + newSt);
+        const oldObj = String(oldR[14] || '').trim();
+        if (oldObj !== objekNote.trim()) changeNotes.push('Ket. Objek "' + (sc.name || '-') + '": ' + (oldObj || '-') + ' -> ' + (objekNote.trim() || '-'));
+      }
+
       keptScopes.push([
-        sc.id || ('SC-' + Date.now() + '-' + idx), orderId, sc.category || 'Umum',
+        sid, orderId, sc.category || 'Umum',
         sc.name || '', Number(sc.cost) || 0, sc.status || 'belum',
-        Boolean(sc.isPaid), sc.paidAt || '', noteVal
+        Boolean(sc.isPaid), sc.paidAt || '', noteVal,
+        picStaffId, picName, commentCount, regType, aktaType, objekNote, regNumber, regPeriod
       ]);
     });
+    Object.keys(oldScopeMap).forEach(oldId => {
+      if (!seenNewIds[oldId]) {
+        const dr = oldScopeMap[oldId];
+        changeNotes.push('Hapus: ' + String(dr[3] || '-') + ' [' + String(dr[2] || 'Umum') + ']');
+      }
+    });
     sScopes.clearContents();
-    if (keptScopes.length > 0) sScopes.getRange(1, 1, keptScopes.length, 9).setValues(keptScopes);
+    if (keptScopes.length > 0) sScopes.getRange(1, 1, keptScopes.length, 17).setValues(keptScopes);
 
     // Sinkronisasi Menu 2 <-> Menu 3: simpan langsung ke 1 sumber utama Order_Akad_Docs
     if (Array.isArray(payload.akadBroughtDocs)) {
@@ -152,11 +210,16 @@ function updateOrderDetailMenu2GAS(token, payload) {
     }
 
     const sLogs = logsSS.getSheetByName('Activity_Logs');
+    const actorLabel = (session.nama || session.namaNotaris || session.username) + ' (@' + session.username + ')';
+    const finalLogNote = changeNotes.length
+      ? changeNotes.join(' | ')
+      : (payload.logNote || ('Pembaruan data oleh @' + session.username));
+    const finalLogAction = changeNotes.length ? 'Update Pekerjaan, Biaya & PIC' : (payload.logAction || 'Update Progres & Detail Order');
     sLogs.appendRow([
       'LOG-' + Date.now(), orderId, nowTs,
-      session.namaNotaris + ' (@' + session.username + ')',
-      payload.logAction || 'Update Progres & Detail Order',
-      payload.logNote || ('Pembaruan data oleh @' + session.username)
+      actorLabel,
+      finalLogAction,
+      finalLogNote
     ]);
 
     return { success: true, message: 'Perubahan Order ' + orderId + ' berhasil disimpan ke Sheets.' };

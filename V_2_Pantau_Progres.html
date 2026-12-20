@@ -126,13 +126,15 @@
           <div><label class="block font-bold mb-1">Nama Konsumen</label><input type="text" id="m2-edit-konsumen" oninput="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
           <div>
             <label class="block font-bold mb-1">Jenis Kustomer</label>
-            <select id="m2-edit-tipe" onchange="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none">
-              <option value="Bank">Bank</option><option value="Developer">Developer</option><option value="PT">PT</option>
+            <select id="m2-edit-tipe" onchange="toggleM2MitraFields(); markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none">
+              <option value="Bank">Bank</option><option value="Developer">Developer</option><option value="PT">PT / Perusahaan</option><option value="Individu">Individu / Perorangan</option>
             </select>
           </div>
-          <div><label class="block font-bold mb-1">Nama Mitra / Bank - Cabang</label><input type="text" id="m2-edit-mitra" oninput="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
-          <div><label class="block font-bold mb-1">Jenis Akta</label><input type="text" id="m2-edit-akta" oninput="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
-          <div><label class="block font-bold mb-1">Nomor SHGB / HM</label><input type="text" id="m2-edit-shgb" oninput="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
+          <div><label class="block font-bold mb-1" id="m2-lbl-mitra">Nama Mitra / Bank / Instansi</label><input type="text" id="m2-edit-mitra" oninput="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
+          <div id="m2-bank-extra-cabang"><label class="block font-bold mb-1">Cabang Bank</label><input type="text" id="m2-edit-bank-cabang" oninput="markM2Dirty()" placeholder="Nama Cabang (opsional)" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
+          <div id="m2-bank-extra-kacab"><label class="block font-bold mb-1">Kepala Cabang / PIC Bank</label><input type="text" id="m2-edit-bank-kacab" oninput="markM2Dirty()" placeholder="Nama Kacab / PIC (opsional)" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
+          <input type="hidden" id="m2-edit-akta" />
+          <input type="hidden" id="m2-edit-shgb" />
           <div>
             <label class="block font-bold mb-1">Tanggal Akad &amp; No. Akad</label>
             <div class="grid grid-cols-2 gap-1.5">
@@ -143,6 +145,13 @@
           <div><label class="block font-bold mb-1">Target Selesai</label><input type="date" id="m2-edit-tgl-selesai" onchange="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
           <div><label class="block font-bold mb-1">Tanggal Akta</label><input type="date" id="m2-edit-tgl-akta" onchange="markM2Dirty()" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
           <div><label class="block font-bold mb-1">Nomor Akta</label><input type="text" id="m2-edit-no-akta" oninput="markM2Dirty()" placeholder="No. Akta" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl outline-none" /></div>
+        </div>
+        <div class="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/60 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-extrabold text-indigo-900 dark:text-indigo-200">Daftar Jenis Akta, Kategori &amp; Keterangan Objek (Per Kotak)</div>
+            <span class="text-[10px] text-indigo-600 dark:text-indigo-300">Tersinkron ke Tab Pekerjaan &amp; Biaya</span>
+          </div>
+          <div id="m2-akta-boxes" class="space-y-2"></div>
         </div>
         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
           <div class="font-bold text-slate-700 dark:text-slate-200">File Terupload di Penyimpanan Cloud Konsumen:</div>
@@ -366,9 +375,13 @@
 
     document.getElementById('m2-edit-konsumen').value = m2ActiveOrder.konsumen || '';
     document.getElementById('m2-edit-tipe').value = m2ActiveOrder.kategoriTipe || 'Bank';
-    document.getElementById('m2-edit-mitra').value = m2ActiveOrder.kategoriNama || '';
+    document.getElementById('m2-edit-mitra').value = m2ActiveOrder.bankNama || m2ActiveOrder.kategoriNama || '';
+    if (document.getElementById('m2-edit-bank-cabang')) document.getElementById('m2-edit-bank-cabang').value = m2ActiveOrder.bankCabang || '';
+    if (document.getElementById('m2-edit-bank-kacab')) document.getElementById('m2-edit-bank-kacab').value = m2ActiveOrder.bankKacab || '';
     document.getElementById('m2-edit-akta').value = m2ActiveOrder.jenisAkta || '';
     document.getElementById('m2-edit-shgb').value = m2ActiveOrder.noShgb || '';
+    toggleM2MitraFields();
+    renderM2AktaBoxes();
     document.getElementById('m2-edit-tgl-akad').value = m2ActiveOrder.tglAkad || '';
     document.getElementById('m2-edit-no-akad').value = m2ActiveOrder.noAkad || '';
     document.getElementById('m2-edit-tgl-selesai').value = m2ActiveOrder.tglSelesai || '';
@@ -493,6 +506,57 @@
     }
   }
 
+  function toggleM2MitraFields() {
+    const tipe = (document.getElementById('m2-edit-tipe')?.value || 'Bank');
+    const isBank = tipe === 'Bank';
+    document.getElementById('m2-bank-extra-cabang')?.classList.toggle('hidden', !isBank);
+    document.getElementById('m2-bank-extra-kacab')?.classList.toggle('hidden', !isBank);
+    const lbl = document.getElementById('m2-lbl-mitra');
+    if (lbl) lbl.textContent = isBank ? 'Nama Bank' : (tipe === 'Individu' ? 'Nama Individu / Pengorder' : (tipe === 'Developer' ? 'Nama Developer' : 'Nama PT / Perusahaan'));
+  }
+
+  function renderM2AktaBoxes() {
+    const box = document.getElementById('m2-akta-boxes');
+    if (!box || !m2ActiveOrder) return;
+    const scopes = m2ActiveOrder.scopes || [];
+    if (!scopes.length) {
+      box.innerHTML = '<div class="text-[11px] text-slate-400 italic">Belum ada rincian akta. Tambahkan melalui Tab 2 (Pekerjaan & Biaya).</div>';
+      return;
+    }
+    box.innerHTML = scopes.map((s, idx) => {
+      const regBadge = s.regType
+        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800')}">${escapeHtml(s.regType)}${s.regNumber ? ' #' + escapeHtml(String(s.regNumber)) : ''}</span>`
+        : '';
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+          <div class="md:col-span-4 flex flex-wrap items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">${idx + 1}</span>
+            <span>${escapeHtml(s.aktaType || s.name || '-')}</span>
+            ${regBadge}
+          </div>
+          <div class="md:col-span-3 text-[11px] text-slate-500">
+            PIC: <strong class="text-sky-700 dark:text-sky-300">${escapeHtml(s.picName || 'Belum ditentukan')}</strong>
+          </div>
+          <div class="md:col-span-5">
+            <input type="text" value="${escapeHtml(s.objekNote || '')}" oninput="m2ActiveOrder.scopes[${idx}].objekNote = this.value; markM2Dirty();"
+              placeholder="Ket. Objek / No. SHGB / HM..."
+              class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-[11px] outline-none" />
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function updateM2ScopePic(idx, selEl) {
+    if (!m2ActiveOrder || !m2ActiveOrder.scopes[idx]) return;
+    const staffId = selEl.value || '';
+    const staffName = staffId ? (selEl.options[selEl.selectedIndex]?.text || '') : '';
+    m2ActiveOrder.scopes[idx].picStaffId = staffId;
+    m2ActiveOrder.scopes[idx].picName = staffName;
+    markM2Dirty();
+    renderM2AktaBoxes();
+  }
+
   function renderM2ScopesEditor() {
     const box = document.getElementById('m2-scopes-editor-list');
     const scopes = m2ActiveOrder.scopes || [];
@@ -537,7 +601,11 @@
                     <div class="font-extrabold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                       <span>${escapeHtml(s.name)}</span>
                       ${s.regType ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : (s.regType === 'NOTARIS' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200')}">${escapeHtml(s.regType)}${s.regNumber ? ' #' + escapeHtml(String(s.regNumber)) : ''}</span>` : ''}
-                      ${s.picName ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">PIC: ${escapeHtml(s.picName)}</span>` : ''}
+                      <select onchange="updateM2ScopePic(${idx}, this)" title="PIC Progres Pekerjaan" class="px-2 py-0.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 text-[10px] font-bold outline-none">
+                        <option value="">-- PIC Belum Diatur --</option>
+                        ${(window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${(String(s.picStaffId || '') === String(st.staffId) || (!s.picStaffId && s.picName && s.picName === st.nama)) ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('')}
+                        ${s.picStaffId && !(window.DN_STAFF_PICS || []).some(st => String(st.staffId) === String(s.picStaffId)) ? `<option value="${escapeHtml(s.picStaffId)}" selected>${escapeHtml(s.picName || s.picStaffId)}</option>` : ''}
+                      </select>
                       ${Number(s.commentCount || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">${Number(s.commentCount)} Catatan</span>` : ''}
                       <button type="button" onclick="removeScopeItemM2(${idx});" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
                       ${s.objekNote ? `<div class="w-full text-[10px] font-normal text-slate-500 dark:text-slate-400">Ket. Objek: ${escapeHtml(s.objekNote)}</div>` : ''}
@@ -703,10 +771,17 @@
       orderId: m2ActiveOrder.id,
       konsumen: document.getElementById('m2-edit-konsumen').value.trim(),
       kategoriTipe: document.getElementById('m2-edit-tipe').value,
-      bankNama: m2ActiveOrder.bankNama || '', bankCabang: m2ActiveOrder.bankCabang || '', bankKacab: m2ActiveOrder.bankKacab || '',
-      kategoriNama: document.getElementById('m2-edit-mitra').value.trim(),
-      jenisAkta: document.getElementById('m2-edit-akta').value.trim(),
-      noShgb: document.getElementById('m2-edit-shgb').value.trim(),
+      bankNama: (document.getElementById('m2-edit-tipe').value === 'Bank' ? document.getElementById('m2-edit-mitra').value.trim() : ''),
+      bankCabang: (document.getElementById('m2-edit-tipe').value === 'Bank' ? (document.getElementById('m2-edit-bank-cabang')?.value.trim() || '') : ''),
+      bankKacab: (document.getElementById('m2-edit-tipe').value === 'Bank' ? (document.getElementById('m2-edit-bank-kacab')?.value.trim() || '') : ''),
+      kategoriNama: (function() {
+        const t = document.getElementById('m2-edit-tipe').value;
+        const m = document.getElementById('m2-edit-mitra').value.trim();
+        const c = document.getElementById('m2-edit-bank-cabang')?.value.trim() || '';
+        return (t === 'Bank' && c && m.indexOf(c) === -1) ? (m + ' - ' + c) : m;
+      })(),
+      jenisAkta: ((m2ActiveOrder.scopes || []).map(x => x.aktaType || x.name).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') || document.getElementById('m2-edit-akta').value.trim()),
+      noShgb: ((m2ActiveOrder.scopes || []).map(x => x.objekNote).filter(Boolean).join('; ') || document.getElementById('m2-edit-shgb').value.trim()),
       tglAkad: document.getElementById('m2-edit-tgl-akad').value,
       noAkad: document.getElementById('m2-edit-no-akad').value.trim(),
       tglSelesai: document.getElementById('m2-edit-tgl-selesai').value,

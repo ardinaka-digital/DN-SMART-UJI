@@ -607,3 +607,97 @@ function saveRegisterSeedMenu4GAS(token, payload) {
     return { success: true, message: 'Angka terakhir register ' + rType + ' - ' + aType + ' disimpan: ' + lastNum };
   });
 }
+
+
+function cascadeRenumberRegisterMenu4GAS(token, payload) {
+  const session = getSessionFromToken(token);
+  assertOwnerSession(session);
+  const password = String((payload && payload.password) || '');
+  if (!password) throw new Error('Password login Owner wajib diisi untuk konfirmasi Ganti Semua Urutan.');
+
+  // Verifikasi password Owner terhadap Users_Notaris
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  const uSheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  const uRows = uSheet.getDataRange().getValues();
+  const passHash = hashPassword(password);
+  let verified = false;
+  for (let i = 1; i < uRows.length; i++) {
+    if (String(uRows[i][0] || '') === String(session.notarisId || '') ||
+        String(uRows[i][2] || '').toLowerCase() === String(session.username || '').toLowerCase()) {
+      if (String(uRows[i][3] || '') === passHash) {
+        verified = true;
+        break;
+      }
+    }
+  }
+  if (!verified) throw new Error('Password salah. Ganti Semua Urutan dibatalkan.');
+
+  const rType = String((payload && payload.regType) || 'PPAT').trim().toUpperCase();
+  const aType = String((payload && payload.aktaType) || '').trim().toUpperCase();
+  if (!aType) throw new Error('Jenis akta tidak valid.');
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const defaultPeriod = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  const rPeriod = rType === 'PPAT' ? (String((payload && payload.regPeriod) || defaultPeriod).trim() || defaultPeriod) : 'ALL';
+  const startNum = Math.max(1, Math.floor(Number((payload && payload.startNumber) || 1)));
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const { sCfg } = ensureRegisterSheets_(masterSS);
+    const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+
+    // Update urutan nomor pada Order_Scopes yang cocok (kolom 16 / index 15)
+    let updatedCount = 0;
+    let nextNum = startNum;
+    const sScopes = detailSS.getSheetByName('Order_Scopes');
+    if (sScopes && sScopes.getLastRow() > 1 && sScopes.getLastColumn() >= 17) {
+      const scRows = sScopes.getRange(1, 1, sScopes.getLastRow(), Math.max(17, sScopes.getLastColumn())).getValues();
+      for (let i = 1; i < scRows.length; i++) {
+        const rowType = String(scRows[i][12] || '').trim().toUpperCase();
+        const rowAkta = String(scRows[i][13] || '').trim().toUpperCase();
+        const rowPeriod = String(scRows[i][16] || '').trim();
+        const periodMatch = rType === 'PPAT' ? (rowPeriod === rPeriod) : true;
+        if (rowType === rType && rowAkta === aType && periodMatch && String(scRows[i][15] || '') !== '') {
+          sScopes.getRange(i + 1, 16).setValue(nextNum);
+          nextNum++;
+          updatedCount++;
+        }
+      }
+    }
+
+    const newLastNumber = updatedCount > 0 ? (nextNum - 1) : (startNum - 1);
+    const cfgRows = sCfg.getDataRange().getValues();
+    let oldLastNumber = 0;
+    let foundCfg = -1;
+    for (let i = 1; i < cfgRows.length; i++) {
+      if (String(cfgRows[i][0] || '').trim().toUpperCase() === rType &&
+          String(cfgRows[i][1] || '').trim().toUpperCase() === aType &&
+          String(cfgRows[i][2] || '').trim() === rPeriod) {
+        foundCfg = i + 1;
+        oldLastNumber = Number(cfgRows[i][3] || 0);
+        break;
+      }
+    }
+    if (foundCfg > 0) {
+      sCfg.getRange(foundCfg, 4, 1, 2).setValues([[newLastNumber, nowStr]]);
+    } else {
+      sCfg.appendRow([rType, aType, rPeriod, newLastNumber, nowStr]);
+    }
+
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(
+        session,
+        'REGISTER',
+        'GANTI SEMUA URUTAN REGISTER',
+        rType + ' / ' + aType + ' (' + rPeriod + ') diurutkan ulang mulai #' + startNum +
+        ' (' + updatedCount + ' item diperbarui, counter akhir #' + oldLastNumber + ' -> #' + newLastNumber + ') — terverifikasi password.'
+      );
+    }
+    return {
+      success: true,
+      updatedCount: updatedCount,
+      lastNumber: newLastNumber,
+      message: 'Berhasil mengganti ' + updatedCount + ' urutan nomor register ' + rType + ' - ' + aType + ' (' + rPeriod + ') mulai dari #' + startNum + '.'
+    };
+  });
+}
