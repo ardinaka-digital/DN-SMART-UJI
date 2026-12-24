@@ -34,35 +34,39 @@
         <button type="button" onclick="discardLocalDraftM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">Buang</button>
       </div>
     </div>
-    <!-- PANEL UPLOAD MASSAL EXCEL (URUTAN 8 / UPDATE 9) -->
+    <!-- PANEL UPLOAD MASSAL EXCEL (URUTAN 8B: EXCEL KHUSUS DATA KONSUMEN + PANEL AKTA/BIAYA BERSAMA) -->
     <div id="m1-bulk-panel" class="hidden p-5 sm:p-6 space-y-5">
       <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">1. Kategori Default &amp; Template Excel (.xlsx)</h4>
-            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300">Unduh template, isi daftar konsumen (multi jenis akta pisahkan dengan tanda <code>;</code>), lalu upload file Excel.</p>
+            <h4 class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">1. Kategori Order &amp; Upload Data Konsumen (Excel)</h4>
+            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300">File Excel <strong>cukup berisi data konsumen saja</strong> (Nama Konsumen, Alamat, dan opsional Ket. Objek/SHGB). Jenis Akta &amp; Biaya dipilih di kotak samping setelah upload selesai.</p>
           </div>
           <button type="button" onclick="downloadBulkTemplateM1()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5 shrink-0">
             <i data-lucide="download" class="w-4 h-4"></i>
-            <span>Unduh Template .xlsx</span>
+            <span>Unduh Template Konsumen (.xlsx)</span>
           </button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
           <div>
-            <label class="block font-bold mb-1">Jenis Kustomer Default</label>
-            <select id="m1-bulk-default-tipe" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-semibold outline-none">
+            <label class="block font-bold mb-1">Jenis Kustomer</label>
+            <select id="m1-bulk-default-tipe" onchange="onBulkCategoryChangeM1()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-semibold outline-none">
               <option value="Bank">Bank</option>
               <option value="Developer">Developer</option>
               <option value="PT">PT / Perusahaan</option>
               <option value="Individu">Individu / Perorangan</option>
             </select>
           </div>
-          <div>
-            <label class="block font-bold mb-1">Nama Bank / Mitra Default (Opsional)</label>
+          <div id="m1-bulk-mitra-wrap">
+            <label id="m1-bulk-mitra-lbl" class="block font-bold mb-1">Nama Bank / Mitra</label>
             <input type="text" id="m1-bulk-default-mitra" placeholder="Mis: Bank Jatim" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 outline-none" />
           </div>
+          <div id="m1-bulk-cabang-wrap">
+            <label id="m1-bulk-cabang-lbl" class="block font-bold mb-1">Cabang Bank (Opsional)</label>
+            <input type="text" id="m1-bulk-default-cabang" placeholder="KC Batam" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 outline-none" />
+          </div>
           <div>
-            <label class="block font-bold mb-1">2. Upload File Excel (.xlsx / .xls / .csv)</label>
+            <label class="block font-bold mb-1">2. Upload File Excel (.xlsx / .csv)</label>
             <input type="file" id="m1-bulk-file-input" accept=".xlsx,.xls,.csv" onchange="handleBulkExcelUploadM1(this)"
               class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-indigo-400 text-[11px] font-semibold cursor-pointer" />
           </div>
@@ -71,7 +75,7 @@
 
       <div id="m1-bulk-summary-bar" class="hidden flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
         <div class="font-bold text-slate-800 dark:text-slate-100">
-          <span id="m1-bulk-count-text">0 order</span> siap ditinjau. <span class="text-slate-500 font-normal">Biaya boleh diisi sekarang lewat pop-up atau dilengkapi nanti di Menu 2.</span>
+          <span id="m1-bulk-count-text">0 konsumen</span> terbaca dari Excel. <span class="text-slate-500 font-normal">Pilih Jenis Akta &amp; Biaya di panel kiri, lalu klik Terapkan ke Semua.</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="clearBulkRowsM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200">Bersihkan Daftar</button>
@@ -79,8 +83,22 @@
         </div>
       </div>
 
-      <div id="m1-bulk-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-        <div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data Excel di-upload. Unduh template atau pilih file .xlsx untuk mulai.</div>
+      <div id="m1-bulk-workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <!-- KOTAK KIRI: PILIH JENIS AKTA, KATEGORI, BIAYA & PIC (MUNCUL SETELAH UPLOAD) -->
+        <div id="m1-bulk-akta-master-box" class="hidden lg:col-span-4 p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-300 dark:border-amber-700 space-y-3 h-fit">
+          <div>
+            <h4 class="text-sm font-extrabold text-amber-950 dark:text-amber-200">Pilih Jenis Akta &amp; Biaya</h4>
+            <p class="text-[10px] text-amber-900/80 dark:text-amber-300">Atur sekali di sini, lalu terapkan ke semua konsumen di samping.</p>
+          </div>
+          <div id="m1-bulk-master-akta-list" class="space-y-2"></div>
+          <button type="button" onclick="addBulkMasterAktaRowM1()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-amber-500 text-amber-900 dark:text-amber-200 font-bold hover:bg-amber-100/60">+ Tambah Jenis Akta</button>
+          <button type="button" onclick="applyMasterAktaToAllBulkM1()" class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold shadow-sm">Terapkan ke Semua Konsumen →</button>
+        </div>
+
+        <!-- KOTAK KANAN: GRID KARTU KONSUMEN -->
+        <div id="m1-bulk-cards-grid" class="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3 content-start">
+          <div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data konsumen di-upload. Unduh template Excel atau pilih file .xlsx untuk mulai.</div>
+        </div>
       </div>
     </div>
 
@@ -105,7 +123,6 @@
               <option value="Bank">Bank</option>
               <option value="Developer">Developer</option>
               <option value="PT">PT / Perusahaan</option>
-        <option value="Individu">Individu / Perorangan</option>
               <option value="Individu">Individu / Perorangan</option>
             </select>
           </div>
@@ -117,9 +134,15 @@
           <div><label class="block text-xs font-bold mb-1">Kepala Cabang *</label><input type="text" id="inp-bank-kacab" placeholder="Nama Kacab" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 rounded-xl text-sm outline-none" /></div>
         </div>
 
-        <div id="non-bank-details-wrapper" class="hidden bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
-          <label class="block text-xs font-bold mb-1">Nama Developer / PT / Perorangan *</label>
-          <input type="text" id="inp-kategori-nama" placeholder="Nama perusahaan/developer" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
+        <div id="non-bank-details-wrapper" class="hidden bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="wrap-kategori-nama-col">
+            <label id="lbl-kategori-nama" class="block text-xs font-bold mb-1">Nama Developer / PT *</label>
+            <input type="text" id="inp-kategori-nama" placeholder="Nama perusahaan / developer" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
+          </div>
+          <div id="wrap-kategori-alamat-col">
+            <label id="lbl-kategori-alamat" class="block text-xs font-bold mb-1">Alamat</label>
+            <input type="text" id="inp-kategori-alamat" placeholder="Alamat lengkap developer / PT / individu" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none" />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -597,6 +620,32 @@
     const tipe = document.getElementById('inp-kategori-tipe').value;
     document.getElementById('bank-details-wrapper').classList.toggle('hidden', tipe !== 'Bank');
     document.getElementById('non-bank-details-wrapper').classList.toggle('hidden', tipe === 'Bank');
+    const lblNama = document.getElementById('lbl-kategori-nama');
+    const inpNama = document.getElementById('inp-kategori-nama');
+    const lblAlm = document.getElementById('lbl-kategori-alamat');
+    const inpAlm = document.getElementById('inp-kategori-alamat');
+    const namaCol = document.getElementById('wrap-kategori-nama-col');
+    const almCol = document.getElementById('wrap-kategori-alamat-col');
+    if (tipe === 'Developer') {
+      if (namaCol) namaCol.classList.remove('hidden');
+      if (almCol) almCol.className = '';
+      if (lblNama) lblNama.textContent = 'Nama Developer *';
+      if (inpNama) inpNama.placeholder = 'Nama developer';
+      if (lblAlm) lblAlm.textContent = 'Alamat Developer';
+      if (inpAlm) inpAlm.placeholder = 'Alamat kantor / lokasi proyek developer';
+    } else if (tipe === 'PT') {
+      if (namaCol) namaCol.classList.remove('hidden');
+      if (almCol) almCol.className = '';
+      if (lblNama) lblNama.textContent = 'Nama PT / Perusahaan *';
+      if (inpNama) inpNama.placeholder = 'Nama PT / CV / Perusahaan';
+      if (lblAlm) lblAlm.textContent = 'Alamat Perusahaan';
+      if (inpAlm) inpAlm.placeholder = 'Alamat domisili perusahaan';
+    } else if (tipe === 'Individu') {
+      if (namaCol) namaCol.classList.add('hidden');
+      if (almCol) almCol.className = 'md:col-span-2';
+      if (lblAlm) lblAlm.textContent = 'Alamat Individu / Konsumen';
+      if (inpAlm) inpAlm.placeholder = 'Alamat lengkap sesuai KTP / domisili';
+    }
   }
 
   function handleAkadDateChange(val) {
@@ -837,7 +886,8 @@
       bankNama: tipe === 'Bank' ? bankNama : '',
       bankCabang: tipe === 'Bank' ? bankCabang : '',
       bankKacab: tipe === 'Bank' ? document.getElementById('inp-bank-kacab').value.trim() : '',
-      kategoriNama: tipe === 'Bank' ? [bankNama, bankCabang].filter(Boolean).join(' - ') : document.getElementById('inp-kategori-nama').value.trim(),
+      alamat: (document.getElementById('inp-kategori-alamat')?.value || '').trim(),
+      kategoriNama: tipe === 'Bank' ? [bankNama, bankCabang].filter(Boolean).join(' - ') : (tipe === 'Individu' ? (document.getElementById('inp-kategori-alamat')?.value || '').trim() : document.getElementById('inp-kategori-nama').value.trim()),
       jenisAkta: getSelectedJenisAktaM1(),
       tglAkad: document.getElementById('inp-tgl-akad').value,
       noAkad: document.getElementById('inp-no-akad').value.trim(),
@@ -1675,21 +1725,118 @@
     return String(val).trim().slice(0, 10);
   }
 
+  var m1BulkMasterAkta = [];
+
+  function onBulkCategoryChangeM1() {
+    const tipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
+    const mWrap = document.getElementById('m1-bulk-mitra-wrap');
+    const cWrap = document.getElementById('m1-bulk-cabang-wrap');
+    const mLbl = document.getElementById('m1-bulk-mitra-lbl');
+    const mInp = document.getElementById('m1-bulk-default-mitra');
+    const cLbl = document.getElementById('m1-bulk-cabang-lbl');
+    if (tipe === 'Individu') {
+      if (mWrap) mWrap.classList.add('hidden');
+      if (cWrap) cWrap.classList.add('hidden');
+    } else if (tipe === 'Bank') {
+      if (mWrap) mWrap.classList.remove('hidden');
+      if (cWrap) cWrap.classList.remove('hidden');
+      if (mLbl) mLbl.textContent = 'Nama Bank';
+      if (mInp) mInp.placeholder = 'Mis: Bank Jatim';
+      if (cLbl) cLbl.textContent = 'Cabang Bank (Opsional)';
+    } else {
+      if (mWrap) mWrap.classList.remove('hidden');
+      if (cWrap) cWrap.classList.remove('hidden');
+      if (mLbl) mLbl.textContent = tipe === 'Developer' ? 'Nama Developer' : 'Nama PT / Perusahaan';
+      if (mInp) mInp.placeholder = tipe === 'Developer' ? 'Nama developer' : 'Nama PT / CV';
+      if (cLbl) cLbl.textContent = tipe === 'Developer' ? 'Alamat Developer (Default)' : 'Alamat PT (Default)';
+    }
+  }
+
+  function renderBulkMasterAktaM1() {
+    const box = document.getElementById('m1-bulk-master-akta-list');
+    if (!box) return;
+    if (!m1BulkMasterAkta.length) {
+      m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: '', picName: '' }];
+    }
+    box.innerHTML = m1BulkMasterAkta.map((row, idx) => {
+      const picOpts = (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${row.picStaffId === st.staffId ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('');
+      return `
+        <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <select onchange="onBulkMasterJenisChangeM1(${idx}, this.value)" class="flex-1 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-[11px] outline-none">
+              ${(M1_AKTA_OPTIONS || []).filter(o => o !== 'LAINNYA').map(opt => `<option value="${escapeHtml(opt)}" ${row.jenis === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+            </select>
+            ${m1BulkMasterAkta.length > 1 ? `<button type="button" onclick="m1BulkMasterAkta.splice(${idx}, 1); renderBulkMasterAktaM1();" class="text-rose-500 font-bold px-1">✕</button>` : ''}
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <select onchange="m1BulkMasterAkta[${idx}].regType=this.value;" class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 font-bold text-[10px]">
+              <option value="PPAT" ${row.regType === 'PPAT' ? 'selected' : ''}>PPAT</option>
+              <option value="NOTARIS" ${row.regType === 'NOTARIS' ? 'selected' : ''}>NOTARIL</option>
+              <option value="PERIZINAN" ${row.regType === 'PERIZINAN' ? 'selected' : ''}>PERIZINAN</option>
+            </select>
+            <input type="number" min="0" value="${Number(row.cost) || 0}" onchange="m1BulkMasterAkta[${idx}].cost=Number(this.value)||0;" placeholder="Biaya (Rp)" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-right text-[11px]" />
+          </div>
+          <select onchange="m1BulkMasterAkta[${idx}].picStaffId=this.value; m1BulkMasterAkta[${idx}].picName=this.selectedIndex>0?this.options[this.selectedIndex].text:'';" class="w-full px-2 py-1 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-700 font-semibold text-[10px]">
+            <option value="">-- Default PIC (Opsional) --</option>${picOpts}
+          </select>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function onBulkMasterJenisChangeM1(idx, val) {
+    if (!m1BulkMasterAkta[idx]) return;
+    m1BulkMasterAkta[idx].jenis = val;
+    m1BulkMasterAkta[idx].regType = typeof guessRegType7C_ === 'function' ? guessRegType7C_(val) : 'NOTARIS';
+    const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(val, val) : null;
+    if (defPic) {
+      m1BulkMasterAkta[idx].picStaffId = defPic.picStaffId;
+      m1BulkMasterAkta[idx].picName = defPic.picName;
+    }
+    renderBulkMasterAktaM1();
+  }
+
+  function addBulkMasterAktaRowM1() {
+    const nm = 'SKMHT';
+    const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
+    m1BulkMasterAkta.push({ jenis: nm, regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' });
+    renderBulkMasterAktaM1();
+  }
+
+  function applyMasterAktaToAllBulkM1() {
+    if (!m1BulkRows.length) return showToast('Upload data konsumen terlebih dahulu.', 'error');
+    if (!m1BulkMasterAkta.length) return showToast('Tambahkan minimal 1 jenis akta.', 'error');
+    m1BulkRows.forEach(o => {
+      const keepObj = o.rawObj || '';
+      o.selectedScopes = m1BulkMasterAkta.map(m => ({
+        category: m.jenis,
+        name: m.jenis,
+        aktaType: m.jenis,
+        cost: Number(m.cost) || 0,
+        selected: true,
+        regType: m.regType || 'PPAT',
+        objekNote: keepObj,
+        picStaffId: m.picStaffId || '',
+        picName: m.picName || ''
+      }));
+      o.jenisAkta = o.selectedScopes.map(s => s.name).join(' + ');
+    });
+    renderBulkCardsM1();
+    showToast('Jenis akta & biaya diterapkan ke seluruh ' + m1BulkRows.length + ' konsumen.', 'success');
+  }
+
   function downloadBulkTemplateM1() {
     if (typeof XLSX === 'undefined') return ensureSheetJsLoadedM1_(function() { downloadBulkTemplateM1(); });
-    const defTipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
-    const defMitra = (document.getElementById('m1-bulk-default-mitra')?.value || 'Bank Jatim').trim();
-    const today = new Date().toISOString().slice(0, 10);
     const wsData = [
-      ['Nama Konsumen', 'Jenis Kustomer', 'Nama Bank / Mitra', 'Cabang Bank', 'Kacab / PIC Bank', 'Jenis Akta (pisahkan ;)', 'Ket. Objek / SHGB/HM', 'Tanggal Akad (YYYY-MM-DD)', 'Rencana Selesai (YYYY-MM-DD)', 'No. Akad'],
-      ['Budi Santoso', defTipe, defMitra, 'Cabang Batam', 'Bpk. Andi', 'PK (Perjanjian Kredit); AJB (Akta Jual Beli); SKMHT; APHT', 'SHGB 1234', today, '', '001/PK/2026'],
-      ['Siti Aminah', defTipe, defMitra, 'Cabang Batam', 'Bpk. Andi', 'AJB (Akta Jual Beli); APHT', 'SHM 5678', today, '', '002/PK/2026']
+      ['Nama Konsumen', 'Alamat', 'Ket. Objek / SHGB/HM (Opsional)'],
+      ['Budi Santoso', 'Jl. Sudirman No. 10, Batam', 'SHGB 1234'],
+      ['Siti Aminah', 'Perum Sukajadi Blok B No. 5, Batam', 'SHM 5678']
     ];
     const ws = XLSX.utils.aoa_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Template_Order_Massal');
-    XLSX.writeFile(wb, 'Template_Order_Massal_DN_Smart.xlsx');
-    showToast('Template Excel berhasil diunduh.', 'success');
+    XLSX.utils.book_append_sheet(wb, ws, 'Data_Konsumen');
+    XLSX.writeFile(wb, 'Template_Data_Konsumen_DN_Smart.xlsx');
+    showToast('Template data konsumen (.xlsx) berhasil diunduh.', 'success');
   }
 
   function handleBulkExcelUploadM1(inputEl) {
@@ -1698,6 +1845,7 @@
     if (typeof XLSX === 'undefined') return ensureSheetJsLoadedM1_(function() { handleBulkExcelUploadM1(inputEl); });
     const defTipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
     const defMitra = (document.getElementById('m1-bulk-default-mitra')?.value || '').trim();
+    const defCabang = (document.getElementById('m1-bulk-default-cabang')?.value || '').trim();
 
     const reader = new FileReader();
     reader.onload = function(e) {
@@ -1712,55 +1860,36 @@
           const r = rows[i];
           const konsumen = String(r[0] || '').trim();
           if (!konsumen) continue;
-          const tipe = String(r[1] || defTipe).trim() || defTipe;
-          const mitra = String(r[2] || defMitra).trim();
-          const cabang = String(r[3] || '').trim();
-          const kacab = String(r[4] || '').trim();
-          const rawAkta = String(r[5] || '').trim();
-          const rawObj = String(r[6] || '').trim();
-          const tglAkad = parseExcelDateM1_(r[7]);
-          const tglSelesai = parseExcelDateM1_(r[8]);
-          const noAkad = String(r[9] || '').trim();
-
-          const aktaParts = rawAkta ? rawAkta.split(/[;+]/).map(x => x.trim()).filter(Boolean) : ['AJB (Akta Jual Beli)'];
-          const objParts = rawObj ? rawObj.split('|').map(x => x.trim()) : [];
-          const scopes = aktaParts.map((nm, idx) => {
-            const rt = typeof guessRegType7C_ === 'function' ? guessRegType7C_(nm) : 'NOTARIS';
-            const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
-            return {
-              category: nm,
-              name: nm,
-              aktaType: nm,
-              cost: 0,
-              selected: true,
-              regType: rt,
-              objekNote: objParts[idx] || (objParts.length === 1 ? objParts[0] : ''),
-              picStaffId: defPic ? defPic.picStaffId : '',
-              picName: defPic ? defPic.picName : ''
-            };
-          });
-
+          const alamat = String(r[1] || '').trim();
+          const rawObj = String(r[2] || '').trim();
           parsed.push({
             konsumen: konsumen,
-            kategoriTipe: tipe,
-            bankNama: tipe === 'Bank' ? mitra : '',
-            bankCabang: tipe === 'Bank' ? cabang : '',
-            bankKacab: tipe === 'Bank' ? kacab : '',
-            kategoriNama: tipe === 'Bank' ? [mitra, cabang].filter(Boolean).join(' - ') : mitra,
-            jenisAkta: aktaParts.join(' + '),
+            alamat: alamat || (defTipe !== 'Bank' ? defCabang : ''),
+            rawObj: rawObj,
+            kategoriTipe: defTipe,
+            bankNama: defTipe === 'Bank' ? defMitra : '',
+            bankCabang: defTipe === 'Bank' ? defCabang : '',
+            bankKacab: '',
+            kategoriNama: defTipe === 'Bank' ? [defMitra, defCabang].filter(Boolean).join(' - ') : (defTipe === 'Individu' ? (alamat || '') : defMitra),
+            jenisAkta: '',
             noShgb: rawObj,
-            tglAkad: tglAkad,
-            tglSelesai: tglSelesai,
-            noAkad: noAkad,
-            selectedScopes: scopes,
+            tglAkad: '',
+            tglSelesai: '',
+            noAkad: '',
+            selectedScopes: [],
             akadBroughtDocs: []
           });
         }
 
         if (!parsed.length) return showToast('Tidak ada baris konsumen valid ditemukan.', 'error');
         m1BulkRows = parsed;
+        if (!m1BulkMasterAkta.length) {
+          const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_('AJB (Akta Jual Beli)', 'AJB (Akta Jual Beli)') : null;
+          m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' }];
+        }
+        renderBulkMasterAktaM1();
         renderBulkCardsM1();
-        showToast('Berhasil membaca ' + parsed.length + ' order dari Excel.', 'success');
+        showToast('Berhasil membaca ' + parsed.length + ' konsumen. Pilih Jenis Akta & Biaya di kotak samping.', 'success');
       } catch (err) {
         showToast('Gagal membaca file Excel: ' + (err.message || err), 'error');
       }
@@ -1772,34 +1901,43 @@
   function renderBulkCardsM1() {
     const grid = document.getElementById('m1-bulk-cards-grid');
     const bar = document.getElementById('m1-bulk-summary-bar');
+    const masterBox = document.getElementById('m1-bulk-akta-master-box');
     const cnt = document.getElementById('m1-bulk-count-text');
     if (!grid) return;
 
     if (!m1BulkRows.length) {
       bar?.classList.add('hidden');
-      grid.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data Excel di-upload. Unduh template atau pilih file .xlsx untuk mulai.</div>';
+      masterBox?.classList.add('hidden');
+      grid.className = 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3 content-start';
+      grid.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data konsumen di-upload. Unduh template Excel atau pilih file .xlsx untuk mulai.</div>';
       return;
     }
 
     bar?.classList.remove('hidden');
-    if (cnt) cnt.textContent = m1BulkRows.length + ' order';
+    masterBox?.classList.remove('hidden');
+    grid.className = 'lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-3 content-start';
+    if (cnt) cnt.textContent = m1BulkRows.length + ' konsumen';
 
     grid.innerHTML = m1BulkRows.map((o, idx) => {
       const scopes = o.selectedScopes || [];
       const totalBiaya = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
       const zeroCount = scopes.filter(s => (Number(s.cost) || 0) <= 0).length;
       const docsCount = (o.akadBroughtDocs || []).length;
-      const badges = scopes.map(s => {
-        const cls = s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'PERIZINAN' ? 'bg-amber-100 text-amber-900' : 'bg-purple-100 text-purple-800');
-        return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${cls}">${escapeHtml(s.name)}</span>`;
-      }).join(' ');
+      const badges = scopes.length
+        ? scopes.map(s => {
+            const cls = s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'PERIZINAN' ? 'bg-amber-100 text-amber-900' : 'bg-purple-100 text-purple-800');
+            return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${cls}">${escapeHtml(s.name)}</span>`;
+          }).join(' ')
+        : '<span class="text-[10px] text-amber-700 dark:text-amber-300 italic">Belum ada akta — klik Terapkan di panel kiri</span>';
       return `
-        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border ${zeroCount ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'} shadow-xs space-y-2.5 flex flex-col justify-between">
+        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border ${(!scopes.length || zeroCount) ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'} shadow-xs space-y-2 flex flex-col justify-between">
           <div class="space-y-1.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-extrabold text-sm text-slate-900 dark:text-white truncate">${idx + 1}. ${escapeHtml(o.konsumen)}</div>
-                <div class="text-[10px] text-slate-500 truncate">${escapeHtml(o.kategoriTipe)} • ${escapeHtml(o.kategoriNama || '-')}</div>
+                <div class="text-[10px] text-slate-500 truncate">${escapeHtml(o.kategoriTipe)}${o.kategoriNama ? ' • ' + escapeHtml(o.kategoriNama) : ''}</div>
+                ${o.alamat ? `<div class="text-[10px] text-slate-600 dark:text-slate-300 truncate">Alamat: ${escapeHtml(o.alamat)}</div>` : ''}
+                ${o.rawObj ? `<div class="text-[10px] text-slate-500 truncate">Objek: ${escapeHtml(o.rawObj)}</div>` : ''}
               </div>
               <button type="button" onclick="removeBulkRowM1(${idx})" title="Hapus" class="text-rose-500 hover:text-rose-700 font-bold text-xs shrink-0">✕</button>
             </div>
