@@ -1,0 +1,335 @@
+<!-- ===================================================================== -->
+<!-- FILE: V_6_Laporan_Report.html (URUTAN 9 / UPDATE 11)                  -->
+<!-- FUNGSI: Menu 6 — Laporan Bulanan PPAT & Notaris (Silaris)             -->
+<!--         3 Sub-Menu: Tarik & Centang Akta -> Detail -> Export .xlsx    -->
+<!-- ===================================================================== -->
+<section id="section-menu6" class="hidden space-y-5 fade-in">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+    <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-base sm:text-lg font-extrabold">Laporan Bulanan PPAT &amp; Notaris</h3>
+        <p class="text-[11px] text-slate-300">Tarik daftar akta resmi dari Buku PPAT &amp; Notaril, lengkapi kolom laporan, lalu export ke Excel (<code>.xlsx</code>).</p>
+      </div>
+      <div class="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl text-xs font-bold">
+        <button type="button" id="m6-type-ppat" onclick="switchM6ReportType('PPAT')" class="px-3.5 py-1.5 rounded-lg bg-indigo-500 text-white shadow-xs transition">PPAT</button>
+        <button type="button" id="m6-type-notaris" onclick="switchM6ReportType('NOTARIS')" class="px-3.5 py-1.5 rounded-lg text-slate-200 hover:bg-white/10 transition">Notaris / Silaris</button>
+      </div>
+    </div>
+
+    <!-- 3 Sub-Menu Tabs -->
+    <div class="px-5 pt-3 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 text-xs font-extrabold">
+      <button type="button" id="m6-tab-btn-1" onclick="switchM6Tab(1)" class="px-4 py-2.5 rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900">1. Tarik &amp; Centang Akta</button>
+      <button type="button" id="m6-tab-btn-2" onclick="switchM6Tab(2)" class="px-4 py-2.5 rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">2. Input Detail Laporan</button>
+      <button type="button" id="m6-tab-btn-3" onclick="switchM6Tab(3)" class="px-4 py-2.5 rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">3. Preview &amp; Export .xlsx</button>
+    </div>
+
+    <div class="p-4 sm:p-5 space-y-4">
+      <!-- TAB 1: TARIK & CENTANG AKTA -->
+      <div id="m6-tab-1" class="space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="month" id="m6-filter-month" onchange="renderM6SourceList()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold outline-none" />
+            <input type="text" id="m6-filter-search" oninput="renderM6SourceList()" placeholder="Cari konsumen, no. akta, objek..." class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none w-56" />
+            <button type="button" onclick="document.getElementById('m6-filter-month').value=''; renderM6SourceList();" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Semua Bulan</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="toggleSelectAllM6(true)" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold">Pilih Semua</button>
+            <button type="button" onclick="toggleSelectAllM6(false)" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold">Reset</button>
+            <button type="button" onclick="loadSelectedIntoM6Detail()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-xs">Muat ke Detail Laporan →</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="p-2.5 w-10 text-center">Pilih</th>
+                <th class="p-2.5">No. Buku Resmi</th>
+                <th class="p-2.5">Repertorium</th>
+                <th class="p-2.5">Konsumen / Mitra</th>
+                <th class="p-2.5">Jenis Akta</th>
+                <th class="p-2.5">Tgl Akta</th>
+                <th class="p-2.5">Status Laporan</th>
+              </tr>
+            </thead>
+            <tbody id="m6-source-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuat data akta...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: INPUT DETAIL LAPORAN -->
+      <div id="m6-tab-2" class="hidden space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold text-slate-700 dark:text-slate-200"><span id="m6-detail-count">0</span> baris akta siap dilengkapi &amp; disimpan.</div>
+          <div class="flex gap-2">
+            <button type="button" id="m6-save-report-btn" onclick="saveM6ReportRows()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md">Simpan Detail ke Database</button>
+            <button type="button" onclick="switchM6Tab(3)" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Preview &amp; Export →</button>
+          </div>
+        </div>
+        <div id="m6-detail-table-wrap" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl"></div>
+      </div>
+
+      <!-- TAB 3: PREVIEW & EXPORT EXCEL -->
+      <div id="m6-tab-3" class="hidden space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+          <div>
+            <h4 class="text-sm font-extrabold text-emerald-950 dark:text-emerald-200">Export Laporan Resmi ke Excel (.xlsx)</h4>
+            <p class="text-[11px] text-emerald-800/80 dark:text-emerald-300">File siap dirapikan, dicetak, atau diunggah untuk laporan bulanan BPN / Silaris Kemenkumham.</p>
+          </div>
+          <button type="button" onclick="exportM6ReportExcel()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md">Unduh Laporan .xlsx</button>
+        </div>
+        <div id="m6-preview-wrap" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  var m6ReportType = 'PPAT';
+  var m6AllItems = [];
+  var m6SelectedIds = {};
+  var m6WorkingRows = [];
+  var m6NamaNotaris = '';
+
+  function loadMenu6Workspace() {
+    if (!window.DN_SESSION) return;
+    const tb = document.getElementById('m6-source-tbody');
+    if (tb) tb.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuat data akta dari server...</td></tr>';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        m6AllItems = (res && Array.isArray(res.items)) ? res.items : [];
+        m6NamaNotaris = (res && res.namaNotaris) || '';
+        renderM6SourceList();
+      })
+      .withFailureHandler(function(err) {
+        if (tb) tb.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-rose-600 font-bold">' + escapeHtml((err && err.message) || 'Gagal memuat laporan.') + '</td></tr>';
+      })
+      .getMenu6WorkspaceDataGAS(window.DN_SESSION.token);
+  }
+
+  function switchM6ReportType(type) {
+    m6ReportType = type;
+    m6SelectedIds = {};
+    m6WorkingRows = [];
+    const bP = document.getElementById('m6-type-ppat');
+    const bN = document.getElementById('m6-type-notaris');
+    if (bP && bN) {
+      bP.className = type === 'PPAT' ? 'px-3.5 py-1.5 rounded-lg bg-indigo-500 text-white shadow-xs transition' : 'px-3.5 py-1.5 rounded-lg text-slate-200 hover:bg-white/10 transition';
+      bN.className = type === 'NOTARIS' ? 'px-3.5 py-1.5 rounded-lg bg-purple-500 text-white shadow-xs transition' : 'px-3.5 py-1.5 rounded-lg text-slate-200 hover:bg-white/10 transition';
+    }
+    switchM6Tab(1);
+    renderM6SourceList();
+  }
+
+  function switchM6Tab(num) {
+    [1, 2, 3].forEach(n => {
+      document.getElementById('m6-tab-' + n)?.classList.toggle('hidden', n !== num);
+      const b = document.getElementById('m6-tab-btn-' + n);
+      if (b) {
+        b.className = n === num
+          ? 'px-4 py-2.5 rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900'
+          : 'px-4 py-2.5 rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200';
+      }
+    });
+    if (num === 2) renderM6DetailTable();
+    if (num === 3) renderM6PreviewTable();
+  }
+
+  function getFilteredM6Source_() {
+    const m = (document.getElementById('m6-filter-month')?.value || '').trim();
+    const q = (document.getElementById('m6-filter-search')?.value || '').trim().toLowerCase();
+    return m6AllItems.filter(it => {
+      if (it.regType !== m6ReportType) return false;
+      if (m && it.periodeYm && it.periodeYm !== m) return false;
+      if (q) {
+        const hay = [it.konsumen, it.mitra, it.name, it.regDisplay, it.repertoriumNo, it.objekNote].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderM6SourceList() {
+    const tb = document.getElementById('m6-source-tbody');
+    if (!tb) return;
+    const rows = getFilteredM6Source_();
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Tidak ada akta ' + (m6ReportType === 'PPAT' ? 'PPAT' : 'NOTARIL') + ' yang cocok dengan filter.</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(it => {
+      const checked = !!m6SelectedIds[it.scopeId];
+      const saved = m6ReportType === 'PPAT' ? !!it.savedPpat : !!it.savedNot;
+      return `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td class="p-2.5 text-center"><input type="checkbox" ${checked ? 'checked' : ''} onchange="m6SelectedIds['${it.scopeId}']=this.checked;" class="w-4 h-4 accent-indigo-600 cursor-pointer" /></td>
+          <td class="p-2.5 font-extrabold ${m6ReportType === 'PPAT' ? 'text-indigo-700 dark:text-indigo-300' : 'text-purple-700 dark:text-purple-300'}">${escapeHtml(it.regDisplay || '-')}</td>
+          <td class="p-2.5 font-bold">#${escapeHtml(it.repertoriumNo || '-')}</td>
+          <td class="p-2.5"><div class="font-bold">${escapeHtml(it.konsumen)}</div><div class="text-[10px] text-slate-500">${escapeHtml(it.mitra)}</div></td>
+          <td class="p-2.5 font-semibold">${escapeHtml(it.name)}</td>
+          <td class="p-2.5">${escapeHtml(it.tglAkta || '-')}</td>
+          <td class="p-2.5">${saved ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Tersimpan</span>' : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">Belum Dilengkapi</span>'}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function toggleSelectAllM6(state) {
+    getFilteredM6Source_().forEach(it => { m6SelectedIds[it.scopeId] = state; });
+    renderM6SourceList();
+  }
+
+  function loadSelectedIntoM6Detail() {
+    const picked = m6AllItems.filter(it => it.regType === m6ReportType && m6SelectedIds[it.scopeId]);
+    if (!picked.length) return showToast('Centang minimal 1 akta terlebih dahulu.', 'error');
+    const defPer = (document.getElementById('m6-filter-month')?.value || '').trim() || new Date().toISOString().slice(0, 7);
+
+    m6WorkingRows = picked.map((it, idx) => {
+      if (m6ReportType === 'PPAT') {
+        const sv = it.savedPpat || {};
+        return {
+          reportId: sv.reportId || '',
+          scopeId: it.scopeId,
+          orderId: it.orderId,
+          periode: sv.periode || it.periodeYm || defPer,
+          noUrut: sv.noUrut || String(idx + 1),
+          noAkta: sv.noAkta || it.regDisplay || '',
+          tglAkta: sv.tglAkta || it.tglAkta || '',
+          bentukPerbuatan: sv.bentukPerbuatan || it.name || '',
+          pihakMengalihkan: sv.pihakMengalihkan || '',
+          pihakMenerima: sv.pihakMenerima || it.konsumen || '',
+          jenisNomorHak: sv.jenisNomorHak || it.objekNote || '',
+          letakTanah: sv.letakTanah || '',
+          luasTanah: sv.luasTanah || '',
+          luasBangunan: sv.luasBangunan || '',
+          nilaiTransaksi: sv.nilaiTransaksi || '',
+          nopSppt: sv.nopSppt || '',
+          njop: sv.njop || '',
+          tglSsb: sv.tglSsb || '',
+          nilaiSsb: sv.nilaiSsb || ''
+        };
+      } else {
+        const sv = it.savedNot || {};
+        return {
+          reportId: sv.reportId || '',
+          scopeId: it.scopeId,
+          orderId: it.orderId,
+          periode: sv.periode || it.periodeYm || defPer,
+          noUrut: sv.noUrut || it.regDisplay || String(idx + 1),
+          noRepertorium: sv.noRepertorium || it.repertoriumNo || '',
+          tglAkta: sv.tglAkta || it.tglAkta || '',
+          sifatAkta: sv.sifatAkta || it.name || '',
+          namaPenghadap: sv.namaPenghadap || it.konsumen || '',
+          jenisDokumen: sv.jenisDokumen || it.objekNote || '',
+          nilaiBiaya: sv.nilaiBiaya || String(it.cost || 0),
+          statusLapor: sv.statusLapor || 'Belum',
+          keterangan: sv.keterangan || ''
+        };
+      }
+    });
+    switchM6Tab(2);
+  }
+
+  function renderM6DetailTable() {
+    const wrap = document.getElementById('m6-detail-table-wrap');
+    const cnt = document.getElementById('m6-detail-count');
+    if (cnt) cnt.textContent = m6WorkingRows.length;
+    if (!wrap) return;
+    if (!m6WorkingRows.length) {
+      wrap.innerHTML = '<div class="p-8 text-center text-slate-400 italic">Belum ada akta dimuat. Centang akta di Tab 1 lalu klik Muat ke Detail Laporan.</div>';
+      return;
+    }
+
+    const cols = m6ReportType === 'PPAT'
+      ? [
+          ['noUrut', 'No', 'w-12'], ['noAkta', 'No Akta', 'w-24'], ['tglAkta', 'Tgl Akta', 'w-32'],
+          ['bentukPerbuatan', 'Bentuk Perbuatan', 'w-36'], ['pihakMengalihkan', 'Mengalihkan', 'w-36'],
+          ['pihakMenerima', 'Menerima', 'w-36'], ['jenisNomorHak', 'Jenis/No Hak', 'w-32'],
+          ['letakTanah', 'Letak Tanah', 'w-40'], ['luasTanah', 'Luas Tnh', 'w-20'],
+          ['luasBangunan', 'Luas Bgn', 'w-20'], ['nilaiTransaksi', 'Nilai Transaksi', 'w-32'],
+          ['nopSppt', 'NOP SPPT', 'w-32'], ['njop', 'NJOP', 'w-28'], ['tglSsb', 'Tgl SSB', 'w-28'], ['nilaiSsb', 'Nilai SSB', 'w-28']
+        ]
+      : [
+          ['noUrut', 'No Urut', 'w-20'], ['noRepertorium', 'No Rep', 'w-20'], ['tglAkta', 'Tgl Akta', 'w-32'],
+          ['sifatAkta', 'Sifat Akta', 'w-40'], ['namaPenghadap', 'Nama Penghadap', 'w-44'],
+          ['jenisDokumen', 'Objek / Ket.', 'w-40'], ['nilaiBiaya', 'Biaya (Rp)', 'w-28'],
+          ['statusLapor', 'Status Lapor', 'w-28'], ['keterangan', 'Keterangan', 'w-40']
+        ];
+
+    const thead = '<tr>' + cols.map(c => `<th class="p-2 whitespace-nowrap">${c[1]}</th>`).join('') + '</tr>';
+    const tbody = m6WorkingRows.map((row, ri) => '<tr>' + cols.map(([k, , w]) => {
+      const type = (k === 'tglAkta' || k === 'tglSsb') ? 'date' : 'text';
+      return `<td class="p-1"><input type="${type}" value="${escapeHtml(row[k] || '')}" onchange="m6WorkingRows[${ri}]['${k}']=this.value;" class="${w} px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] outline-none" /></td>`;
+    }).join('') + '</tr>').join('');
+
+    wrap.innerHTML = `<table class="text-left border-collapse"><thead class="bg-slate-100 dark:bg-slate-800 text-[10px] uppercase">${thead}</thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${tbody}</tbody></table>`;
+  }
+
+  function saveM6ReportRows() {
+    if (!m6WorkingRows.length) return showToast('Tidak ada baris untuk disimpan.', 'error');
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m6-save-report-btn', 'Menyimpan Laporan...') : null;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
+        showToast(res.message || 'Laporan berhasil disimpan.', 'success');
+        loadMenu6Workspace();
+      })
+      .withFailureHandler(function(err) {
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
+        showAppAlert('Gagal Menyimpan Laporan', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .saveReportRowsBatchMenu6GAS(window.DN_SESSION.token, m6ReportType, m6WorkingRows);
+  }
+
+  function renderM6PreviewTable() {
+    const wrap = document.getElementById('m6-preview-wrap');
+    if (!wrap) return;
+    if (!m6WorkingRows.length) {
+      wrap.innerHTML = '<div class="p-8 text-center text-slate-400 italic">Belum ada data laporan dimuat.</div>';
+      return;
+    }
+    const headers = m6ReportType === 'PPAT'
+      ? ['No', 'No Akta', 'Tgl Akta', 'Perbuatan Hukum', 'Mengalihkan', 'Menerima', 'Jenis/No Hak', 'Letak Tanah', 'Luas Tnh', 'Luas Bgn', 'Nilai Transaksi', 'NOP', 'NJOP', 'Tgl SSB', 'Nilai SSB']
+      : ['No Urut', 'No Rep', 'Tgl Akta', 'Sifat Akta', 'Nama Penghadap', 'Objek / Ket.', 'Biaya (Rp)', 'Status Lapor', 'Keterangan'];
+    const keys = m6ReportType === 'PPAT'
+      ? ['noUrut', 'noAkta', 'tglAkta', 'bentukPerbuatan', 'pihakMengalihkan', 'pihakMenerima', 'jenisNomorHak', 'letakTanah', 'luasTanah', 'luasBangunan', 'nilaiTransaksi', 'nopSppt', 'njop', 'tglSsb', 'nilaiSsb']
+      : ['noUrut', 'noRepertorium', 'tglAkta', 'sifatAkta', 'namaPenghadap', 'jenisDokumen', 'nilaiBiaya', 'statusLapor', 'keterangan'];
+
+    wrap.innerHTML = `<table class="w-full text-left border-collapse text-[11px]">
+      <thead class="bg-slate-800 text-white"><tr>${headers.map(h => `<th class="p-2 whitespace-nowrap">${h}</th>`).join('')}</tr></thead>
+      <tbody class="divide-y divide-slate-200 dark:divide-slate-700">${m6WorkingRows.map(r => `<tr>${keys.map(k => `<td class="p-2 whitespace-nowrap">${escapeHtml(r[k] || '-')}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  function exportM6ReportExcel() {
+    if (!m6WorkingRows.length) return showToast('Tidak ada data laporan untuk diexport.', 'error');
+    if (typeof XLSX === 'undefined') {
+      if (typeof ensureSheetJsLoadedM1_ === 'function') {
+        return ensureSheetJsLoadedM1_(function() { exportM6ReportExcel(); });
+      }
+      return showToast('Library Excel (SheetJS) belum siap. Coba muat ulang halaman.', 'error');
+    }
+    const headers = m6ReportType === 'PPAT'
+      ? ['No Urut', 'No Akta', 'Tgl Akta', 'Bentuk Perbuatan Hukum', 'Pihak Mengalihkan', 'Pihak Menerima', 'Jenis & No Hak', 'Letak Tanah', 'Luas Tanah (m2)', 'Luas Bangunan (m2)', 'Nilai Transaksi', 'NOP SPPT', 'NJOP', 'Tgl SSB', 'Nilai SSB']
+      : ['No Urut', 'No Repertorium', 'Tgl Akta', 'Sifat Akta', 'Nama Penghadap', 'Objek / Ket.', 'Biaya (Rp)', 'Status Lapor', 'Keterangan'];
+    const keys = m6ReportType === 'PPAT'
+      ? ['noUrut', 'noAkta', 'tglAkta', 'bentukPerbuatan', 'pihakMengalihkan', 'pihakMenerima', 'jenisNomorHak', 'letakTanah', 'luasTanah', 'luasBangunan', 'nilaiTransaksi', 'nopSppt', 'njop', 'tglSsb', 'nilaiSsb']
+      : ['noUrut', 'noRepertorium', 'tglAkta', 'sifatAkta', 'namaPenghadap', 'jenisDokumen', 'nilaiBiaya', 'statusLapor', 'keterangan'];
+
+    const title = m6ReportType === 'PPAT' ? 'LAPORAN BULANAN PPAT' : 'LAPORAN BULANAN NOTARIS / SILARIS';
+    const aoa = [
+      [title + (m6NamaNotaris ? ' — ' + m6NamaNotaris : '')],
+      ['Tanggal Export: ' + new Date().toLocaleDateString('id-ID')],
+      [],
+      headers
+    ].concat(m6WorkingRows.map(r => keys.map(k => r[k] || '')));
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, m6ReportType === 'PPAT' ? 'Laporan_PPAT' : 'Laporan_Notaris');
+    const fname = 'Laporan_' + (m6ReportType === 'PPAT' ? 'PPAT' : 'Notaris') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    XLSX.writeFile(wb, fname);
+    showToast('File Excel "' + fname + '" berhasil diunduh.', 'success');
+  }
+</script>

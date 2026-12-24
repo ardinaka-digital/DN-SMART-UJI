@@ -737,6 +737,16 @@
               <span class="truncate">Pekerjaan &amp; Progres</span>
             </div>
           </button>
+
+          <!-- MENU 6: LAPORAN BULANAN PPAT & NOTARIS -->
+          <button type="button" onclick="switchMainMenu('menu6')" id="nav-menu6"
+            class="hidden w-full py-3 px-3.5 rounded-xl text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition text-emerald-200 hover:bg-slate-800 hover:text-white border border-emerald-500/20 mt-1">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="nav-menu6-num" class="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] flex items-center justify-center font-extrabold shrink-0">6</span>
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0 text-emerald-300"></i>
+              <span class="truncate">Laporan PPAT &amp; Notaris</span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -836,6 +846,7 @@
 
       <!-- MENU 4 (PENGATURAN & STAF - KHUSUS OWNER) -->
       <?!= (function(){ try { return include('V_4_Pengaturan_Staf'); } catch(e){ return '<section id="section-menu4" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 4 (V_4_Pengaturan_Staf.html) belum terpasang.</section>'; } })() ?>
+      <?!= (function(){ try { return include('V_6_Laporan_Report'); } catch(e){ return '<section id="section-menu6" class="hidden p-8 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Menu 6 (V_6_Laporan_Report.html) belum terpasang.</section>'; } })() ?>
 
     </main>
 
@@ -866,10 +877,51 @@
         <i data-lucide="list-checks" class="w-4 h-4"></i>
         <span>Tugas</span>
       </button>
+      <button type="button" onclick="switchMainMenu('menu6')" id="bnav-menu6"
+        class="hidden flex-1 flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-emerald-300 hover:text-white transition">
+        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+        <span>Laporan</span>
+      </button>
     </nav>
   </div>
 
-  <!-- MODAL PRATINJAU PDF BERSAMA -->
+    <!-- MODAL DETAIL KUOTA PENYIMPANAN (KHUSUS OWNER / NOTARIS) -->
+  <div id="dn-storage-detail-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h4 class="text-sm font-extrabold">Detail Penyimpanan Google Drive</h4>
+          <p class="text-[11px] text-slate-300">Pemakaian riil folder akun Notaris Anda.</p>
+        </div>
+        <button type="button" onclick="closeModal('dn-storage-detail-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="text-center space-y-1">
+          <div id="dn-sd-gb-main" class="text-2xl font-black text-slate-900 dark:text-white">0,000 GB</div>
+          <div id="dn-sd-sub-text" class="text-slate-500 font-semibold">dari 1,000 GB (0%)</div>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div id="dn-sd-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] text-slate-500">Terpakai (MB)</div>
+            <div id="dn-sd-mb" class="text-sm font-extrabold">0,00 MB</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] text-slate-500">Sisa Kuota</div>
+            <div id="dn-sd-rem" class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">1,000 GB</div>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-2 text-xs">
+        <button type="button" id="dn-sd-refresh-btn" onclick="refreshStorageDetailRealTime()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Hitung Ulang Real-Time</button>
+        <button type="button" onclick="closeModal('dn-storage-detail-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+<!-- MODAL PRATINJAU PDF BERSAMA -->
   <div id="quotation-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
@@ -1358,6 +1410,9 @@
       const allowM5 = s.isOwner || Boolean(menus.menu5) || Boolean(window.DN_PERMS.isPicProgress);
       document.getElementById('nav-menu5')?.classList.toggle('hidden', !allowM5);
       document.getElementById('bnav-menu5')?.classList.toggle('hidden', !allowM5);
+      const allowM6 = s.isOwner || Boolean(menus.menu6);
+      document.getElementById('nav-menu6')?.classList.toggle('hidden', !allowM6);
+      document.getElementById('bnav-menu6')?.classList.toggle('hidden', !allowM6);
       const m5Num = document.getElementById('nav-menu5-num');
       if (m5Num) m5Num.textContent = s.isOwner ? '5' : '4';
 
@@ -1607,7 +1662,7 @@
     function switchMainMenu(key) {
       window.DN_ACTIVE_MENU = key;
       updateClientSessionMenu(key);
-      ['menu1', 'menu2', 'menu3', 'menu4', 'menu5'].forEach(k => {
+      ['menu1', 'menu2', 'menu3', 'menu4', 'menu5', 'menu6'].forEach(k => {
         const sec = document.getElementById('section-' + k);
         if (sec) {
           sec.classList.toggle('hidden', k !== key);
@@ -1630,12 +1685,13 @@
             : 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:text-white transition';
         }
       });
-      if (key !== 'menu4' && key !== 'menu5') switchKpiTab(key === 'menu1' ? 'summary' : key === 'menu2' ? 'scopes' : 'docs');
+      if (key !== 'menu4' && key !== 'menu5' && key !== 'menu6') switchKpiTab(key === 'menu1' ? 'summary' : key === 'menu2' ? 'scopes' : 'docs');
       toggleMobileSidebar(false);
       if (key === 'menu2' && typeof renderMenu2 === 'function') renderMenu2();
       if (key === 'menu3' && typeof renderMenu3 === 'function') renderMenu3();
       if (key === 'menu4' && typeof loadMenu4StaffDashboard === 'function') loadMenu4StaffDashboard();
       if (key === 'menu5' && typeof loadMenu5Workspace === 'function') loadMenu5Workspace();
+      if (key === 'menu6' && typeof loadMenu6Workspace === 'function') loadMenu6Workspace();
       lucide.createIcons();
     }
 
@@ -1808,7 +1864,7 @@
         ? (maxMb / 1024).toFixed(maxMb % 1024 === 0 ? 0 : 1) + ' GB'
         : maxMb + ' MB';
       if (s.isOwner) {
-        metaEl.textContent = 'Aktif s/d ' + (s.expiredAt || '-') + ' • Kuota ' + pct + '% (Maks ' + maxLabel + ')';
+        metaEl.innerHTML = 'Aktif s/d ' + escapeHtml(s.expiredAt || '-') + ' • <button type="button" onclick="openStorageDetailModal()" class="underline decoration-dotted font-extrabold text-amber-300 hover:text-amber-200 transition cursor-pointer">Kuota ' + pct + '% (Maks ' + maxLabel + ')</button>';
       } else {
         metaEl.textContent = 'Kuota Terpakai: ' + pct + '%';
       }
@@ -2551,6 +2607,58 @@
 
       lucide.createIcons();
     });
-  </script>
+  
+    function renderStorageDetailModalValues_(info) {
+      const st = info || window.DN_STORAGE_INFO || {};
+      const maxMb = Number(st.quotaLimitMb || (window.DN_SESSION && window.DN_SESSION.quotaLimitMb) || 1024);
+      const usedBytes = Number(st.usedBytes || 0);
+      const usedMb = st.usedMb !== undefined ? Number(st.usedMb) : (usedBytes / (1024 * 1024));
+      const usedGb = usedMb / 1024;
+      const maxGb = maxMb / 1024;
+      const remGb = Math.max(0, maxGb - usedGb);
+      const pct = maxMb > 0 ? Math.min(100, Math.round((usedMb / maxMb) * 100)) : 0;
+
+      const fmtNum = (n, d) => Number(n || 0).toFixed(d).replace('.', ',');
+      const gEl = document.getElementById('dn-sd-gb-main');
+      const sEl = document.getElementById('dn-sd-sub-text');
+      const mEl = document.getElementById('dn-sd-mb');
+      const rEl = document.getElementById('dn-sd-rem');
+      const bEl = document.getElementById('dn-sd-bar');
+      if (gEl) gEl.textContent = fmtNum(usedGb, 3) + ' GB';
+      if (sEl) sEl.textContent = 'dari ' + fmtNum(maxGb, 3) + ' GB (' + pct + '%)';
+      if (mEl) mEl.textContent = fmtNum(usedMb, 2) + ' MB';
+      if (rEl) rEl.textContent = fmtNum(remGb, 3) + ' GB';
+      if (bEl) {
+        bEl.style.width = pct + '%';
+        bEl.className = 'h-full transition-all duration-300 ' + (pct >= 90 ? 'bg-rose-600' : (pct >= 75 ? 'bg-amber-500' : 'bg-emerald-600'));
+      }
+    }
+
+    function openStorageDetailModal() {
+      if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return;
+      renderStorageDetailModalValues_(window.DN_STORAGE_INFO);
+      document.getElementById('dn-storage-detail-modal')?.classList.remove('hidden');
+    }
+
+    function refreshStorageDetailRealTime() {
+      if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return;
+      const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('dn-sd-refresh-btn', 'Menghitung...') : null;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (tank) window.dnFinishTankProgress(tank, 'Terbaru!');
+          if (res && res.storageInfo) {
+            window.DN_STORAGE_INFO = res.storageInfo;
+            updateSidebarAccountMeta(res.storageInfo);
+            renderStorageDetailModalValues_(res.storageInfo);
+          }
+          showToast('Kuota penyimpanan berhasil dihitung ulang secara real-time.', 'success');
+        })
+        .withFailureHandler(function(err) {
+          if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
+          showToast((err && err.message) || 'Gagal menghitung ulang kuota.', 'error');
+        })
+        .refreshStorageQuotaRealTimeGAS(window.DN_SESSION.token);
+    }
+</script>
 </body>
 </html>

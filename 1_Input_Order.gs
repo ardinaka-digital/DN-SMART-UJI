@@ -304,6 +304,7 @@ function uploadFilesToOrderFolderGAS(session, targetFolder, orderId, detailSS, f
     const savedFile = folderDest.createFile(blob);
     sFiles.appendRow([savedFile.getId(), String(orderId).trim(), f.bucket, saveName, savedFile.getUrl(), nowStr, customTitle]);
   });
+  invalidateStorageCache_(session);
 }
 
 function savePendingOrderGAS(token, payload, filesList) {
@@ -1216,4 +1217,36 @@ function movePendingToGroupGAS(token, pendingIds, targetGroup) {
       message: movedCount + ' draft berhasil dimasukkan ke "' + groupName + '".'
     };
   });
+}
+
+function invalidateStorageCache_(session) {
+  try {
+    if (session && session.rootFolderId) {
+      CacheService.getScriptCache().remove('DN_STORAGE_' + String(session.rootFolderId));
+    }
+  } catch (e) {}
+}
+
+/**
+ * Hitung ulang kuota penyimpanan Google Drive akun Notaris secara REAL-TIME (khusus Owner).
+ */
+function refreshStorageQuotaRealTimeGAS(token) {
+  const session = getSessionFromToken(token);
+  if (!session.isOwner) throw new Error('Detail kuota penyimpanan hanya dapat dibuka oleh Owner / Notaris.');
+  invalidateStorageCache_(session);
+  let usedBytes = 0;
+  const quotaLimitMb = Number(session.quotaLimitMb) || 1024;
+  if (session.rootFolderId && typeof hitungUkuranFolderBytes === 'function') {
+    usedBytes = hitungUkuranFolderBytes(DriveApp.getFolderById(session.rootFolderId));
+    try {
+      CacheService.getScriptCache().put('DN_STORAGE_' + String(session.rootFolderId), String(usedBytes), 300);
+    } catch (e) {}
+  }
+  const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
+  const usedGb = Number((usedBytes / (1024 * 1024 * 1024)).toFixed(3));
+  const usagePct = quotaLimitMb > 0 ? Math.min(100, Math.round((usedMb / quotaLimitMb) * 100)) : 0;
+  return {
+    success: true,
+    storageInfo: { usedBytes: usedBytes, usedMb: usedMb, usedGb: usedGb, quotaLimitMb: quotaLimitMb, usagePct: usagePct }
+  };
 }
