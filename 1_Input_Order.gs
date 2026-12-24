@@ -609,8 +609,52 @@ function getOrCreateGroupFolder_(parentFolder, groupId, groupName) {
 }
 
 /**
- * URUTAN 8C: Submit Massal Order ke Monitor (dengan Folder Grup Drive, lampiran per konsumen,
- * alokasi 4 buku register resmi PPAT/NOTARIL + Repertorium terpisah, dan identitas grup).
+ * URUTAN 8E: Preview estimasi nomor register resmi (PPAT / NOTARIL / Rep PPAT / Rep Notaril)
+ * untuk seluruh grup Upload Massal sebelum disimpan (tanpa mengubah counter).
+ */
+function previewBulkRegisterNumbersGAS(token, groupItems) {
+  const session = getSessionFromToken(token);
+  const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+  const simState = {};
+  const list = Array.isArray(groupItems) ? groupItems : [];
+
+  const result = list.map(function(item) {
+    const scopes = Array.isArray(item && item.selectedScopes) ? item.selectedScopes : [];
+    const regs = scopes.map(function(sc) {
+      const rTypeRaw = String((sc && sc.regType) || '').trim().toUpperCase();
+      const autoPpat = /\b(ajb|skmht|apht|aphb|hibah|waris|tukar)\b/i.test(String((sc && sc.name) || ''));
+      const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
+      if (rType === 'PERIZINAN' || typeof peekNextRegisterNumber_ !== 'function') {
+        return { regType: rType, label: 'Tanpa Nomor Register' };
+      }
+      const rPer = (typeof resolveRegisterPeriod_ === 'function')
+        ? resolveRegisterPeriod_(rType, '', tz)
+        : (rType === 'PPAT' ? Utilities.formatDate(new Date(), tz, 'yyyy') : Utilities.formatDate(new Date(), tz, 'yyyy-MM'));
+      const est = peekNextRegisterNumber_(masterSS, rType, 'ALL', rPer, simState);
+      const repKey = rType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+      const estRep = peekNextRegisterNumber_(masterSS, repKey, 'ALL', 'ALL', simState);
+      const fmtNo = (typeof formatRegisterNumber_ === 'function')
+        ? formatRegisterNumber_(rType, est.number, est.period)
+        : String(est.number);
+      const bookLbl = rType === 'PPAT' ? 'PPAT' : 'NOTARIL';
+      const repLbl = rType === 'PPAT' ? 'Rep PPAT' : 'Rep Notaril';
+      return {
+        regType: rType,
+        regFormatted: fmtNo,
+        repNo: estRep.number,
+        recycled: !!est.recycled,
+        label: bookLbl + ': ' + fmtNo + ' | ' + repLbl + ' #' + estRep.number + (est.recycled ? ' ♻' : '')
+      };
+    });
+    return { regs: regs };
+  });
+  return { success: true, items: result };
+}
+
+/**
+ * URUTAN 8C/8E: Submit Massal Order ke Monitor (batch cepat, Folder Grup Drive,
+ * anti-duplikat saat berasal dari Edit Grup Pending, & 4 buku register resmi).
  */
 function submitBulkOrdersGAS(token, ordersList, groupMeta) {
   const session = getSessionFromToken(token);
@@ -643,6 +687,9 @@ function submitBulkOrdersGAS(token, ordersList, groupMeta) {
 
     const sOrders = ensureOrdersGroupCols_(masterSS);
     const sScopes = ensureOrderScopesRegisterCols_(detailSS);
+    const sPending = masterSS.getSheetByName('Pending_Orders');
+    const sFilesMig = detailSS.getSheetByName('Order_Files');
+
     let sAkad = detailSS.getSheetByName('Order_Akad_Docs') || detailSS.insertSheet('Order_Akad_Docs');
     if (sAkad.getLastRow() === 0) {
       sAkad.appendRow(['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number']);
@@ -658,6 +705,12 @@ function submitBulkOrdersGAS(token, ordersList, groupMeta) {
     const akadBatch = [];
     const logBatch = [];
     const createdIds = [];
+    const pidToOid = {};
+    const pendingIdsToDelete = {};
+    (Array.isArray(gm.removedPendingIds) ? gm.removedPendingIds : []).forEach(function(id) {
+      if (id) pendingIdsToDelete[String(id).trim()] = true;
+    });
+
     const actorLabel = (session.nama || session.namaNotaris || session.username) + ' (@' + session.username + ')';
 
     for (let oi = 0; oi < ordersList.length; oi++) {
@@ -667,11 +720,26 @@ function submitBulkOrdersGAS(token, ordersList, groupMeta) {
 
       const orderId = 'ORD-' + Math.floor(10000 + Math.random() * 89999) + (oi > 0 ? oi : '');
       const safeName = konsumen.replace(/[\\/:*?"<>|]/g, '_');
-      const orderFolder = groupFolder.createFolder(orderId + ' - ' + safeName);
 
-      // Upload lampiran file per konsumen (jika ada)
+      let orderFolder = null;
+      const existingFolderId = String(payload.driveFolderId || '').trim();
+      if (existingFolderId) {
+        try {
+          orderFolder = DriveApp.getFolderById(existingFolderId);
+          orderFolder.moveTo(groupFolder);
+          orderFolder.setName(orderId + ' - ' + safeName);
+        } catch (e) { orderFolder = null; }
+      }
+      if (!orderFolder) orderFolder = groupFolder.createFolder(orderId + ' - ' + safeName);
+
       if (Array.isArray(payload.filesList) && payload.filesList.length > 0) {
         uploadFilesToOrderFolderGAS(session, orderFolder, orderId, detailSS, payload.filesList);
+      }
+
+      if (payload.editingPendingId) {
+        const cleanPid = String(payload.editingPendingId).trim();
+        pidToOid[cleanPid] = orderId;
+        pendingIdsToDelete[cleanPid] = true;
       }
 
       const tipe = String(payload.kategoriTipe || 'Bank').trim();
@@ -747,6 +815,29 @@ function submitBulkOrdersGAS(token, ordersList, groupMeta) {
     if (akadBatch.length > 0) sAkad.getRange(sAkad.getLastRow() + 1, 1, akadBatch.length, 9).setValues(akadBatch);
     if (logBatch.length > 0) sLogs.getRange(sLogs.getLastRow() + 1, 1, logBatch.length, 6).setValues(logBatch);
 
+    // Migrasi file Drive dari PND- ke ORD- (batch single-pass)
+    if (sFilesMig && Object.keys(pidToOid).length > 0 && sFilesMig.getLastRow() > 1) {
+      const fRows = sFilesMig.getDataRange().getValues();
+      let changed = false;
+      for (let i = 1; i < fRows.length; i++) {
+        const tid = String(fRows[i][1] || '').trim();
+        if (pidToOid[tid]) { fRows[i][1] = pidToOid[tid]; changed = true; }
+      }
+      if (changed) {
+        sFilesMig.getRange(1, 2, fRows.length, 1).setValues(fRows.map(r => [r[1]]));
+      }
+    }
+
+    // Hapus draft pending yang sudah disubmit atau disilang (1 pass descending, anti-duplikat)
+    if (sPending && Object.keys(pendingIdsToDelete).length > 0 && sPending.getLastRow() > 1) {
+      const pRows = sPending.getDataRange().getValues();
+      const delIdx = [];
+      for (let i = 1; i < pRows.length; i++) {
+        if (pendingIdsToDelete[String(pRows[i][0] || '').trim()]) delIdx.push(i + 1);
+      }
+      delIdx.sort((a, b) => b - a).forEach(r => sPending.deleteRow(r));
+    }
+
     return {
       success: true,
       count: createdIds.length,
@@ -760,7 +851,7 @@ function submitBulkOrdersGAS(token, ordersList, groupMeta) {
 }
 
 /**
- * URUTAN 8C: Simpan Massal ke Draft Pending dalam bentuk Folder Grup Drive.
+ * URUTAN 8C/8E: Simpan / Update Massal ke Draft Pending dalam Folder Grup Drive (ANTI-DUPLIKAT).
  */
 function saveBulkPendingOrdersGAS(token, ordersList, groupMeta) {
   const session = getSessionFromToken(token);
@@ -783,10 +874,28 @@ function saveBulkPendingOrdersGAS(token, ordersList, groupMeta) {
     const groupId = String(gm.groupId || ('GRP-' + Utilities.formatDate(new Date(), tz, 'yyyyMMdd') + '-' + Math.floor(1000 + Math.random() * 8999))).trim();
     const groupName = String(gm.groupName || ('Grup Upload Massal ' + dStamp)).trim();
     const groupNote = 'Asal: ' + groupName;
-    const groupFolder = getOrCreateGroupFolder_(pendingRoot, groupId, groupName);
+
+    let groupFolder = null;
+    if (gm.groupFolderId) {
+      try { groupFolder = DriveApp.getFolderById(String(gm.groupFolderId).trim()); } catch (e) { groupFolder = null; }
+    }
+    if (!groupFolder) groupFolder = getOrCreateGroupFolder_(pendingRoot, groupId, groupName);
 
     const sPending = masterSS.getSheetByName('Pending_Orders');
-    const pendingBatch = [];
+    const existingRows = sPending.getDataRange().getValues();
+    const rowById = {};
+    for (let i = 1; i < existingRows.length; i++) {
+      const pid = String(existingRows[i][0] || '').trim();
+      if (pid) rowById[pid] = i + 1;
+    }
+
+    const removedSet = {};
+    (Array.isArray(gm.removedPendingIds) ? gm.removedPendingIds : []).forEach(function(id) {
+      if (id) removedSet[String(id).trim()] = true;
+    });
+
+    const newRowsBatch = [];
+    let updatedCount = 0;
 
     for (let oi = 0; oi < ordersList.length; oi++) {
       const payload = JSON.parse(JSON.stringify(ordersList[oi] || {}));
@@ -795,9 +904,15 @@ function saveBulkPendingOrdersGAS(token, ordersList, groupMeta) {
       const filesList = Array.isArray(payload.filesList) ? payload.filesList : [];
       delete payload.filesList;
 
-      const pendingId = 'PND-' + Math.floor(10000 + Math.random() * 89999) + (oi > 0 ? oi : '');
+      const editPid = String(payload.editingPendingId || '').trim();
+      const pendingId = (editPid && rowById[editPid]) ? editPid : ('PND-' + Math.floor(10000 + Math.random() * 89999) + (oi > 0 ? oi : ''));
       const safeName = konsumen.replace(/[\\/:*?"<>|]/g, '_');
-      const draftFolder = groupFolder.createFolder(pendingId + ' - ' + safeName);
+
+      let draftFolder = null;
+      if (payload.driveFolderId) {
+        try { draftFolder = DriveApp.getFolderById(String(payload.driveFolderId).trim()); } catch (e) { draftFolder = null; }
+      }
+      if (!draftFolder) draftFolder = groupFolder.createFolder(pendingId + ' - ' + safeName);
 
       if (filesList.length > 0) {
         uploadFilesToOrderFolderGAS(session, draftFolder, pendingId, detailSS, filesList);
@@ -808,20 +923,37 @@ function saveBulkPendingOrdersGAS(token, ordersList, groupMeta) {
       payload.groupNote = groupNote;
       payload.groupFolderId = groupFolder.getId();
       payload.driveFolderId = draftFolder.getId();
+      delete payload.editingPendingId;
 
-      pendingBatch.push([pendingId, konsumen, payload.kategoriNama || '', JSON.stringify(payload), draftFolder.getId(), nowStr]);
+      const rowArr = [pendingId, konsumen, payload.kategoriNama || '', JSON.stringify(payload), draftFolder.getId(), nowStr];
+      if (editPid && rowById[editPid]) {
+        sPending.getRange(rowById[editPid], 1, 1, 6).setValues([rowArr]);
+        updatedCount++;
+      } else {
+        newRowsBatch.push(rowArr);
+      }
     }
 
-    if (pendingBatch.length > 0) {
-      sPending.getRange(sPending.getLastRow() + 1, 1, pendingBatch.length, 6).setValues(pendingBatch);
+    if (newRowsBatch.length > 0) {
+      sPending.getRange(sPending.getLastRow() + 1, 1, newRowsBatch.length, 6).setValues(newRowsBatch);
     }
 
+    // Hapus baris draft yang disilang (1 pass descending)
+    const delRows = [];
+    Object.keys(removedSet).forEach(function(pid) {
+      if (rowById[pid]) delRows.push(rowById[pid]);
+    });
+    delRows.sort((a, b) => b - a).forEach(r => sPending.deleteRow(r));
+
+    const totalSaved = updatedCount + newRowsBatch.length;
     return {
       success: true,
-      count: pendingBatch.length,
+      count: totalSaved,
+      updatedCount: updatedCount,
+      removedCount: delRows.length,
       groupId: groupId,
       groupName: groupName,
-      message: pendingBatch.length + ' draft berhasil disimpan ke Pending dalam "' + groupName + '".'
+      message: totalSaved + ' draft tersimpan di "' + groupName + '"' + (delRows.length ? (' (' + delRows.length + ' dihapus).') : '.')
     };
   });
 }

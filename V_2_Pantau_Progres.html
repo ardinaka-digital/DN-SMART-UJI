@@ -905,7 +905,7 @@
     };
     google.script.run
       .withSuccessHandler(function(res) { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); markM2Dirty(false); showToast(res.message, 'success'); closeModal('order-detail-modal'); loadInitialWorkspaceData(); })
-      .withFailureHandler(function(err) { if (tank) window.dnFinishTankProgress(tank, 'Gagal'); showToast(err.message || 'Gagal menyimpan.', 'error'); })
+      .withFailureHandler(function(err) { if (tank) window.dnFinishTankProgress(tank, 'Gagal', true); showToast(err.message || 'Gagal menyimpan.', 'error'); })
       .updateOrderDetailMenu2GAS(window.DN_SESSION.token, payload);
   }
 
@@ -933,11 +933,10 @@
     const reason = (document.getElementById('m2-delete-reason')?.value || '').trim();
     if (!reason) return showAppAlert('Alasan Wajib Diisi', 'Silakan ketik alasan penghapusan agar tercatat di Log Owner.', 'error');
 
-    const btn = document.getElementById('m2-confirm-delete-btn');
-    btn.disabled = true; btn.textContent = 'Menghapus...';
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m2-confirm-delete-btn', 'Menghapus...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        btn.disabled = false; btn.textContent = 'Ya, Hapus Permanen';
+        if (tank) window.dnFinishTankProgress(tank, 'Terhapus!');
         closeModal('m2-delete-order-modal');
         markM2Dirty(false);
         closeModal('order-detail-modal');
@@ -945,7 +944,7 @@
         loadInitialWorkspaceData();
       })
       .withFailureHandler(function(err) {
-        btn.disabled = false; btn.textContent = 'Ya, Hapus Permanen';
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
         showAppAlert('Gagal Menghapus', err.message || 'Gagal menghapus order.', 'error');
       })
       .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id, reason);
@@ -1186,11 +1185,10 @@
       : { groupId: sel.value, groupName: sel.options[sel.selectedIndex]?.dataset?.name || '' };
     if (isNew && !targetGroup.groupName) return showToast('Isi nama grup baru terlebih dahulu.', 'error');
 
-    const btn = document.getElementById('m2-mg-confirm-btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m2-mg-confirm-btn', 'Memindahkan...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
-        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        if (tank) window.dnFinishTankProgress(tank, 'Selesai!');
         closeModal('m2-move-group-modal');
         showToast(res.message || 'Order masuk ke grup.', 'success');
         if (!window._openM2Groups) window._openM2Groups = {};
@@ -1198,7 +1196,7 @@
         loadInitialWorkspaceData();
       })
       .withFailureHandler(function(err) {
-        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
         showAppAlert('Gagal Gabung Grup', (err && err.message) || 'Terjadi kesalahan.', 'error');
       })
       .moveOrdersToGroupMenu2GAS(window.DN_SESSION.token, [oid], targetGroup);

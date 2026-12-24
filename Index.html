@@ -1661,39 +1661,62 @@
     }
 
 
-    window.dnStartTankProgress = function(btnOrId, labelText) {
+    window.dnStartTankProgress = function(btnOrId, labelText, opts) {
       const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
       if (!btn) return null;
       const origHtml = btn.innerHTML;
       const origClass = btn.className;
       btn.disabled = true;
       if (!btn.className.includes('relative')) btn.className += ' relative overflow-hidden';
-      let pct = 8;
-      btn.innerHTML = `<div class="dn-btn-tank-fill absolute bottom-0 left-0 right-0 bg-gradient-to-t from-blue-600 via-cyan-500 to-emerald-400 transition-all duration-200 ease-out" style="height:${pct}%;"><div class="w-full h-1 bg-white/40 animate-pulse"></div></div><span class="dn-btn-tank-txt relative z-10 drop-shadow-xs">${pct}% • ${escapeHtml(labelText || 'Memproses...')}</span>`;
-      const timer = setInterval(function() {
-        if (pct < 92) {
-          pct += 6;
+      const initialPct = (opts && typeof opts.initialPct === 'number') ? opts.initialPct : 12;
+      let pct = initialPct;
+      let curLabel = labelText || 'Memproses...';
+      btn.innerHTML = `<div class="dn-btn-tank-fill absolute top-0 bottom-0 left-0 bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-400 transition-all duration-300 ease-out" style="width:${pct}%;"><div class="absolute right-0 top-0 bottom-0 w-1.5 bg-white/50 shadow-[0_0_8px_rgba(255,255,255,0.85)]"></div></div><span class="dn-btn-tank-txt relative z-10 drop-shadow-xs font-extrabold">${Math.round(pct)}% • ${escapeHtml(curLabel)}</span>`;
+      const autoCrawl = !(opts && opts.manualOnly);
+      const timer = autoCrawl ? setInterval(function() {
+        if (pct < 88) {
+          pct += (pct < 45 ? 5 : (pct < 70 ? 2.5 : 1));
           const f = btn.querySelector('.dn-btn-tank-fill');
           const t = btn.querySelector('.dn-btn-tank-txt');
-          if (f) f.style.height = pct + '%';
-          if (t) t.textContent = pct + '% • ' + (labelText || 'Memproses...');
+          if (f) f.style.width = Math.min(88, pct) + '%';
+          if (t) t.textContent = Math.round(Math.min(88, pct)) + '% • ' + curLabel;
         }
-      }, 160);
-      return { btn, origHtml, origClass, timer };
+      }, 220) : null;
+      return {
+        btn, origHtml, origClass, timer,
+        setPct: function(p) { pct = Math.max(0, Math.min(99, p)); },
+        setLabel: function(l) { curLabel = l || curLabel; }
+      };
     };
 
-    window.dnFinishTankProgress = function(handle, doneText) {
+    window.dnUpdateTankProgress = function(handle, pct, labelText) {
+      if (!handle || !handle.btn) return;
+      const clamped = Math.max(0, Math.min(99, Number(pct) || 0));
+      if (handle.setPct) handle.setPct(clamped);
+      if (labelText && handle.setLabel) handle.setLabel(labelText);
+      const f = handle.btn.querySelector('.dn-btn-tank-fill');
+      const t = handle.btn.querySelector('.dn-btn-tank-txt');
+      if (f) f.style.width = clamped + '%';
+      if (t) t.textContent = Math.round(clamped) + '% • ' + (labelText || 'Memproses...');
+    };
+
+    window.dnFinishTankProgress = function(handle, doneText, isError) {
       if (!handle || !handle.btn) return;
       if (handle.timer) clearInterval(handle.timer);
       const f = handle.btn.querySelector('.dn-btn-tank-fill');
       const t = handle.btn.querySelector('.dn-btn-tank-txt');
-      if (f) f.style.height = '100%';
-      if (t) t.textContent = '100% • ' + (doneText || 'Selesai!');
+      if (f) {
+        f.style.width = '100%';
+        if (isError) {
+          f.className = 'dn-btn-tank-fill absolute top-0 bottom-0 left-0 bg-gradient-to-r from-rose-600 to-red-500 transition-all duration-200 ease-out';
+        }
+      }
+      if (t) t.textContent = (isError ? 'Gagal • ' : '100% • ') + (doneText || (isError ? 'Terjadi Kesalahan' : 'Selesai!'));
       setTimeout(function() {
         handle.btn.disabled = false;
         handle.btn.className = handle.origClass;
         handle.btn.innerHTML = handle.origHtml;
-      }, 280);
+      }, isError ? 900 : 380);
     };
 
     window.dnShareToWhatsAppHybrid = async function(opts) {
