@@ -40,7 +40,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">1. Kategori Order &amp; Upload Data Konsumen (Excel)</h4>
-            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300">File Excel <strong>cukup berisi data konsumen saja</strong> (Nama Konsumen, Alamat, dan opsional Ket. Objek/SHGB). Jenis Akta &amp; Biaya dipilih di kotak samping setelah upload selesai.</p>
+            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300">File Excel <strong>cukup berisi Nama Konsumen &amp; Alamat saja</strong>. Jenis Akta, Kategori, Biaya, PIC, Keterangan, serta Dokumen &amp; Lampiran diisi di kotak samping/pop-up setelah upload.</p>
           </div>
           <button type="button" onclick="downloadBulkTemplateM1()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5 shrink-0">
             <i data-lucide="download" class="w-4 h-4"></i>
@@ -78,8 +78,9 @@
           <span id="m1-bulk-count-text">0 konsumen</span> terbaca dari Excel. <span class="text-slate-500 font-normal">Pilih Jenis Akta &amp; Biaya di panel kiri, lalu klik Terapkan ke Semua.</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="clearBulkRowsM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200">Bersihkan Daftar</button>
-          <button type="button" id="m1-bulk-submit-btn" onclick="submitBulkOrdersM1()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md">Submit Semua ke Monitor</button>
+          <input type="text" id="m1-bulk-group-name" placeholder="Nama Grup Upload Massal..." class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 font-bold text-indigo-900 dark:text-indigo-200 text-xs w-56 outline-none" />
+          <button type="button" onclick="clearBulkRowsM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200">Bersihkan</button>
+          <button type="button" onclick="openBulkPreviewModalM1()" class="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold shadow-md">Preview &amp; Simpan / Submit</button>
         </div>
       </div>
 
@@ -294,57 +295,184 @@
   </div>
 </section>
 
-<!-- MODAL BULK: BIAYA & PIC (DENGAN TERAPKAN KE SEMUA) -->
+<!-- MODAL BULK: KATEGORI, RINCIAN BIAYA, PIC, PPAT/NOTARIL & KETERANGAN (SAMA PERSIS INPUT MANUAL) -->
 <div id="m1-bulk-scope-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
     <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
       <div>
-        <h4 class="text-sm font-extrabold">Atur Pekerjaan, Biaya &amp; PIC</h4>
+        <h4 class="text-sm font-extrabold">Kategori, Rincian Biaya, PIC &amp; Keterangan</h4>
         <p id="m1-bulk-scope-subtitle" class="text-[11px] text-slate-300">-</p>
       </div>
       <button type="button" onclick="closeModal('m1-bulk-scope-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
     </div>
     <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
-      <div class="flex flex-wrap gap-1.5">
-        <input type="text" id="m1-bulk-add-sc-name" placeholder="Tambah pekerjaan baru..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
-        <input type="number" id="m1-bulk-add-sc-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
-        <button type="button" onclick="addScopeInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white font-bold">+ Tambah</button>
+      <!-- Langkah 1: Tambah Kategori Dulu -->
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="font-bold text-slate-700 dark:text-slate-200">1. Tambah Kategori Pekerjaan / Jenis Akta</div>
+        <div class="flex flex-wrap gap-1.5">
+          <select id="m1-bulk-add-cat-preset" onchange="if(this.value && this.value!=='CUSTOM'){document.getElementById('m1-bulk-add-cat-name').value=this.value;}" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold outline-none"></select>
+          <input type="text" id="m1-bulk-add-cat-name" placeholder="Nama kategori (mis: Agunan 1 - AJB)..." class="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none" />
+          <button type="button" onclick="addCategoryInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold shrink-0">+ Kategori</button>
+        </div>
+      </div>
+      <!-- Langkah 2: Tambah Rincian Biaya + PIC + PPAT/NOTARIL + Keterangan -->
+      <div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-2">
+        <div class="font-bold text-blue-900 dark:text-blue-200">2. Tambah Rincian Biaya ke Kategori</div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+          <select id="m1-bulk-add-sc-cat" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 font-bold outline-none"></select>
+          <input type="text" id="m1-bulk-add-sc-name" placeholder="Rincian pekerjaan..." class="sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none" />
+          <input type="number" id="m1-bulk-add-sc-cost" placeholder="Biaya (Rp)" class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-right outline-none" />
+          <select id="m1-bulk-add-sc-pic" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 font-semibold outline-none"></select>
+          <select id="m1-bulk-add-sc-reg" class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 font-bold outline-none">
+            <option value="PPAT">PPAT</option>
+            <option value="NOTARIS">NOTARIL</option>
+            <option value="PERIZINAN">PERIZINAN</option>
+          </select>
+          <input type="text" id="m1-bulk-add-sc-note" placeholder="Keterangan objek / SHGB..." class="sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none" />
+        </div>
+        <button type="button" onclick="addScopeInBulkModalM1()" class="w-full px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold">+ Tambah Rincian Pekerjaan</button>
       </div>
       <div id="m1-bulk-scope-list" class="space-y-2"></div>
     </div>
     <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2 shrink-0 text-xs">
-      <button type="button" onclick="applyBulkScopesToAllM1()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Terapkan ke Semua Order</button>
-      <div class="flex gap-2">
-        <button type="button" onclick="closeModal('m1-bulk-scope-modal')" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Selesai</button>
-      </div>
+      <button type="button" onclick="applyBulkScopesToAllM1()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Terapkan ke Semua Konsumen</button>
+      <button type="button" onclick="closeModal('m1-bulk-scope-modal')" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Selesai</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL BULK: DOKUMEN AKAD (DENGAN TERAPKAN KE SEMUA) -->
+<!-- MODAL BULK: DOKUMEN AKAD & UPLOAD BERKAS LAMPIRAN (2 JENIS SAMA PERSIS INPUT MANUAL) -->
 <div id="m1-bulk-docs-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
     <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
       <div>
-        <h4 class="text-sm font-extrabold">Atur Dokumen Akad Bawaan</h4>
+        <h4 class="text-sm font-extrabold">Dokumen Akad &amp; Upload Berkas Lampiran</h4>
         <p id="m1-bulk-docs-subtitle" class="text-[11px] text-slate-300">-</p>
       </div>
       <button type="button" onclick="closeModal('m1-bulk-docs-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
     </div>
-    <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
-      <div class="flex gap-1.5">
-        <input type="text" id="m1-bulk-add-doc-name" placeholder="Tambah nama dokumen akad..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
-        <button type="button" onclick="addDocInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white font-bold">+ Tambah</button>
+    <div class="p-4 overflow-y-auto flex-1 space-y-4 text-xs">
+      <!-- JENIS 1: DOKUMEN DIBAWA SAAT AKAD -->
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h5 class="font-extrabold text-slate-800 dark:text-slate-100">1. Dokumen yang Dibawa Saat Akad</h5>
+          <button type="button" onclick="applyBulkDocsToAllM1()" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Terapkan ke Semua</button>
+        </div>
+        <div class="flex gap-1.5">
+          <input type="text" id="m1-bulk-add-doc-name" placeholder="Tambah dokumen akad..." class="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none" />
+          <button type="button" onclick="addDocInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">+ Tambah</button>
+        </div>
+        <div id="m1-bulk-docs-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
       </div>
-      <div id="m1-bulk-docs-list" class="space-y-1.5"></div>
+
+      <!-- JENIS 2: BERKAS LAMPIRAN DRIVE (MASUK KE FOLDER KONSUMEN DI DALAM FOLDER GRUP) -->
+      <div class="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/25 border border-blue-200 dark:border-blue-800 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h5 class="font-extrabold text-blue-900 dark:text-blue-200">2. Berkas Lampiran Upload ke Google Drive</h5>
+            <p class="text-[10px] text-blue-800/80 dark:text-blue-300">Disimpan otomatis di dalam Folder Grup → Folder Konsumen ini.</p>
+          </div>
+          <button type="button" onclick="addBulkCustomUploadBoxM1()" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-[10px]">+ Tambah Kotak Lampiran</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-1">
+            <label class="block font-bold text-[11px]">Berkas Konsumen &amp; SPPK</label>
+            <input type="file" multiple onchange="handleBulkFileSelectM1(event, 'konsumen')" class="w-full text-[10px]" />
+            <div id="m1-bulk-prev-konsumen" class="space-y-1 text-[10px]"></div>
+          </div>
+          <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-1">
+            <label class="block font-bold text-[11px]">Berkas Perusahaan / Mitra</label>
+            <input type="file" multiple onchange="handleBulkFileSelectM1(event, 'perusahaan')" class="w-full text-[10px]" />
+            <div id="m1-bulk-prev-perusahaan" class="space-y-1 text-[10px]"></div>
+          </div>
+          <div class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-1">
+            <label class="block font-bold text-[11px]">Sertifikat &amp; Objek</label>
+            <input type="file" multiple onchange="handleBulkFileSelectM1(event, 'agunan')" class="w-full text-[10px]" />
+            <div id="m1-bulk-prev-agunan" class="space-y-1 text-[10px]"></div>
+          </div>
+        </div>
+        <div id="m1-bulk-custom-upload-boxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
     </div>
-    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2 shrink-0 text-xs">
-      <button type="button" onclick="applyBulkDocsToAllM1()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Terapkan ke Semua Order</button>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0 text-xs">
       <button type="button" onclick="closeModal('m1-bulk-docs-modal')" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Selesai</button>
     </div>
   </div>
 </div>
 
+<!-- MODAL BULK: PREVIEW GRUP SEBELUM SIMPAN PENDING / SUBMIT MONITOR -->
+<div id="m1-bulk-preview-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <h4 class="text-sm sm:text-base font-extrabold">Preview Grup Upload Massal</h4>
+        <p class="text-[11px] text-slate-300">Periksa seluruh konsumen dalam folder grup ini sebelum disimpan ke Pending atau Submit ke Monitor.</p>
+      </div>
+      <button type="button" onclick="closeModal('m1-bulk-preview-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800">
+        <div class="sm:col-span-6">
+          <label class="block font-bold text-indigo-900 dark:text-indigo-200 mb-1">Nama Folder Grup *</label>
+          <input type="text" id="m1-bulk-preview-group-name" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 font-bold outline-none" />
+        </div>
+        <div class="sm:col-span-6 grid grid-cols-3 gap-2 text-center">
+          <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] text-slate-500">Konsumen</div>
+            <div id="m1-bp-kpi-count" class="text-sm font-extrabold text-slate-900 dark:text-white">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] text-slate-500">Total Biaya</div>
+            <div id="m1-bp-kpi-cost" class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">Rp 0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+            <div class="text-[10px] text-slate-500">Lampiran</div>
+            <div id="m1-bp-kpi-files" class="text-sm font-extrabold text-blue-700 dark:text-blue-300">0</div>
+          </div>
+        </div>
+      </div>
+      <div id="m1-bulk-preview-list" class="space-y-2.5"></div>
+    </div>
+    <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2 shrink-0 text-xs">
+      <button type="button" onclick="closeModal('m1-bulk-preview-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200">Kembali Edit</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="m1-bulk-pending-btn" onclick="executeBulkSavePendingM1()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold shadow-md">Simpan Pending (Grup)</button>
+        <button type="button" id="m1-bulk-submit-btn" onclick="executeBulkSubmitMonitorM1()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-lg">Submit ke Monitor (Grup)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PINDAH / GABUNG DRAFT PENDING KE GRUP -->
+<div id="m1-pending-move-group-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+      <div>
+        <h4 class="text-sm font-extrabold">Gabung / Kembalikan ke Grup</h4>
+        <p id="m1-mg-subtitle" class="text-[11px] text-slate-300">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m1-pending-move-group-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <input type="hidden" id="m1-mg-pending-id" value="" />
+      <div>
+        <label class="block font-bold mb-1">Pilih Grup Tujuan</label>
+        <select id="m1-mg-group-select" onchange="toggleM1MoveGroupNewInput_()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold outline-none"></select>
+      </div>
+      <div id="m1-mg-new-name-wrap" class="hidden">
+        <label class="block font-bold mb-1">Nama Grup Baru *</label>
+        <input type="text" id="m1-mg-new-name" placeholder="Mis: Grup Akad Bank Jatim Des 2026" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 font-bold outline-none" />
+      </div>
+      <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-200">
+        Folder Google Drive draft ini akan otomatis dipindahkan ke dalam <strong>Folder Grup</strong> tujuan.
+      </div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 text-xs">
+      <button type="button" onclick="closeModal('m1-pending-move-group-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
+      <button type="button" id="m1-mg-confirm-btn" onclick="confirmMovePendingToGroupM1()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Masukkan ke Grup</button>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL REVIEW & KONFIRMASI INPUT ORDER -->
 <div id="review-confirm-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -1084,7 +1212,7 @@
         if (hayDate.indexOf(dateF) === -1) return false;
       }
       if (q) {
-        const hay = [p.id, p.konsumen, p.kategoriNama, p.jenisAkta, p.noShgb].join(' ').toLowerCase();
+        const hay = [p.id, p.konsumen, p.kategoriNama, p.jenisAkta, p.noShgb, p.groupName, p.groupNote].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -1098,26 +1226,112 @@
       box.innerHTML = '<div class="col-span-full text-center py-4 text-xs text-slate-400 italic">' + (allPending.length ? 'Tidak ada draft pending yang cocok dengan filter.' : 'Belum ada draft pending.') + '</div>';
       return;
     }
+
     const canEdit = hasPermAction('canEdit');
     const canFin = hasPermAction('canFinalizePending');
     const canDel = hasPermAction('canDeletePermanent');
-    box.innerHTML = list.map(p => {
+
+    const cardHtml = (p, inGroup) => {
       const upCount = ['konsumen', 'perusahaan', 'agunan', 'lainnya'].reduce((a, k) => a + ((p.uploads && p.uploads[k]) ? p.uploads[k].length : 0), 0);
       return `
-        <div class="p-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 text-xs">
-          <div class="flex justify-between"><span class="font-extrabold text-amber-800 dark:text-amber-300">${escapeHtml(p.id)}</span><span class="text-slate-500">${escapeHtml(p.savedAt || '')}</span></div>
+        <div class="p-3.5 rounded-2xl border ${inGroup ? 'border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900' : 'border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20'} space-y-1.5 text-xs">
+          <div class="flex justify-between gap-2">
+            <span class="font-extrabold ${inGroup ? 'text-indigo-700 dark:text-indigo-300' : 'text-amber-800 dark:text-amber-300'}">${escapeHtml(p.id)}</span>
+            <span class="text-slate-500 text-[10px]">${escapeHtml(p.savedAt || '')}</span>
+          </div>
+          ${(!inGroup && p.groupNote) ? `<div class="inline-block px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold">${escapeHtml(p.groupNote)}</div>` : ''}
           <div class="font-extrabold text-sm">${escapeHtml(p.konsumen)}</div>
-          <div class="text-slate-600 dark:text-slate-300">${escapeHtml(p.kategoriTipe || '-')} • ${escapeHtml(p.kategoriNama || '-')} • ${escapeHtml(p.jenisAkta)}</div>
+          <div class="text-slate-600 dark:text-slate-300">${escapeHtml(p.kategoriTipe || '-')} • ${escapeHtml(p.kategoriNama || '-')} • ${escapeHtml(p.jenisAkta || '-')}</div>
           <div class="text-[11px] text-slate-500">${(p.selectedScopes || []).length} pekerjaan • ${upCount} file Drive</div>
-          <div class="flex flex-wrap gap-1.5 pt-2">
-            ${canEdit ? `<button type="button" onclick="loadPendingToFormM1('${p.id}')" class="px-2.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl">Edit / Lanjutkan</button>` : ''}
-            ${canFin ? `<button type="button" onclick="quickSubmitPendingToMonitorM1('${p.id}')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl">Masuk Monitor</button>` : ''}
-            <button type="button" onclick="openWhatsAppShare('${p.id}')" class="px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-xl">WhatsApp</button>
-            ${canDel ? `<button type="button" onclick="deletePendingM1('${p.id}')" class="px-2.5 py-1.5 bg-rose-100 text-rose-800 font-bold rounded-xl">Hapus</button>` : ''}
+          <div class="flex flex-wrap gap-1.5 pt-1.5">
+            ${canEdit ? `<button type="button" onclick="loadPendingToFormM1('${p.id}')" class="px-2.5 py-1 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-lg">Edit</button>` : ''}
+            ${canFin ? `<button type="button" onclick="quickSubmitPendingToMonitorM1('${p.id}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg">Masuk Monitor</button>` : ''}
+            ${(inGroup && canEdit) ? `<button type="button" onclick="splitPendingGroupM1(['${p.id}'], '${escapeHtml(p.konsumen)}')" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-lg">Pisah</button>` : ''}
+            ${(!inGroup && canEdit) ? `<button type="button" onclick="openMovePendingToGroupModalM1('${p.id}')" class="px-2.5 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold rounded-lg">Gabung Grup</button>` : ''}
+            <button type="button" onclick="openWhatsAppShare('${p.id}')" class="px-2.5 py-1 bg-emerald-600 text-white font-bold rounded-lg">WA</button>
+            ${canDel ? `<button type="button" onclick="deletePendingM1('${p.id}')" class="px-2.5 py-1 bg-rose-100 text-rose-800 font-bold rounded-lg">Hapus</button>` : ''}
+          </div>
+        </div>
+      `;
+    };
+
+    const groups = {};
+    const groupOrder = [];
+    const singles = [];
+    list.forEach(p => {
+      const gid = String(p.groupId || '').trim();
+      if (gid) {
+        if (!groups[gid]) {
+          groups[gid] = { id: gid, name: String(p.groupName || ('Grup ' + gid)), items: [] };
+          groupOrder.push(gid);
+        }
+        groups[gid].items.push(p);
+      } else {
+        singles.push(p);
+      }
+    });
+
+    const groupsHtml = groupOrder.map(gid => {
+      const g = groups[gid];
+      const idsJson = JSON.stringify(g.items.map(x => x.id)).replace(/"/g, '&quot;');
+      const isOpen = (window._openPendGroups && window._openPendGroups[gid]) ? true : false;
+      return `
+        <div class="col-span-full p-4 rounded-2xl border-2 border-indigo-300 dark:border-indigo-700 bg-indigo-50/60 dark:bg-indigo-950/25 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onclick="togglePendGroupOpenM1('${gid}')" class="flex items-center gap-2 text-left">
+              <span class="px-2 py-1 rounded-lg bg-indigo-700 text-white text-xs font-extrabold">📁 ${g.items.length}</span>
+              <div>
+                <div class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">${escapeHtml(g.name)}</div>
+                <div class="text-[10px] text-indigo-700 dark:text-indigo-300">${escapeHtml(g.id)} • Klik untuk ${isOpen ? 'tutup' : 'buka'} isi folder grup</div>
+              </div>
+            </button>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              ${canFin ? `<button type="button" onclick="submitPendingGroupM1(${idsJson}, '${escapeHtml(g.id)}', '${escapeHtml(g.name)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Submit Grup ke Monitor</button>` : ''}
+              ${canEdit ? `<button type="button" onclick="splitPendingGroupM1(${idsJson}, 'semua isi ${escapeHtml(g.name)}')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Pisah Semua</button>` : ''}
+            </div>
+          </div>
+          <div class="${isOpen ? 'grid' : 'hidden'} grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2 border-t border-indigo-200 dark:border-indigo-800">
+            ${g.items.map(p => cardHtml(p, true)).join('')}
           </div>
         </div>
       `;
     }).join('');
+
+    box.innerHTML = groupsHtml + singles.map(p => cardHtml(p, false)).join('');
+  }
+
+  function togglePendGroupOpenM1(gid) {
+    if (!window._openPendGroups) window._openPendGroups = {};
+    window._openPendGroups[gid] = !window._openPendGroups[gid];
+    renderPendingList();
+  }
+
+  function splitPendingGroupM1(pendingIds, label) {
+    showAppConfirm('Pisahkan dari Folder Grup?', 'Keluarkan ' + label + ' dari folder grup menjadi draft mandiri? (Folder Drive ikut dipindahkan keluar).', function() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showToast(res.message || 'Berhasil dipisahkan.', 'success');
+          loadInitialWorkspaceData();
+        })
+        .withFailureHandler(function(err) {
+          showAppAlert('Gagal Memisahkan', (err && err.message) || 'Terjadi kesalahan.', 'error');
+        })
+        .splitPendingFromGroupGAS(window.DN_SESSION.token, pendingIds);
+    }, { confirmText: 'Ya, Pisahkan' });
+  }
+
+  function submitPendingGroupM1(pendingIds, groupId, groupName) {
+    showAppConfirm('Submit Grup ke Monitor?', 'Kirim seluruh ' + pendingIds.length + ' order dari "' + groupName + '" ke Menu 2 (Monitor) dan alokasikan nomor register resmi?', function() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showToast(res.message || 'Grup berhasil masuk Monitor.', 'success');
+          loadInitialWorkspaceData();
+        })
+        .withFailureHandler(function(err) {
+          showAppAlert('Gagal Submit Grup', (err && err.message) || 'Terjadi kesalahan.', 'error');
+        })
+        .submitPendingGroupToMonitorGAS(window.DN_SESSION.token, pendingIds, { groupId: groupId, groupName: groupName });
+    }, { confirmText: 'Ya, Submit Grup' });
   }
 
   function loadPendingToFormM1(id) {
@@ -1726,6 +1940,13 @@
   }
 
   var m1BulkMasterAkta = [];
+  var m1BulkCustomBoxCounter = 0;
+
+  function makeDefaultBulkGroupNameM1_() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return 'Grup Upload Massal ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
 
   function onBulkCategoryChangeM1() {
     const tipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
@@ -1756,7 +1977,8 @@
     const box = document.getElementById('m1-bulk-master-akta-list');
     if (!box) return;
     if (!m1BulkMasterAkta.length) {
-      m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: '', picName: '' }];
+      const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_('AJB (Akta Jual Beli)', 'AJB (Akta Jual Beli)') : null;
+      m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '', objekNote: '' }];
     }
     box.innerHTML = m1BulkMasterAkta.map((row, idx) => {
       const picOpts = (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${row.picStaffId === st.staffId ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('');
@@ -1779,6 +2001,7 @@
           <select onchange="m1BulkMasterAkta[${idx}].picStaffId=this.value; m1BulkMasterAkta[${idx}].picName=this.selectedIndex>0?this.options[this.selectedIndex].text:'';" class="w-full px-2 py-1 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-700 font-semibold text-[10px]">
             <option value="">-- Default PIC (Opsional) --</option>${picOpts}
           </select>
+          <input type="text" value="${escapeHtml(row.objekNote || '')}" onchange="m1BulkMasterAkta[${idx}].objekNote=this.value;" placeholder="Keterangan objek (opsional)..." class="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] outline-none" />
         </div>
       `;
     }).join('');
@@ -1799,7 +2022,7 @@
   function addBulkMasterAktaRowM1() {
     const nm = 'SKMHT';
     const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
-    m1BulkMasterAkta.push({ jenis: nm, regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' });
+    m1BulkMasterAkta.push({ jenis: nm, regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '', objekNote: '' });
     renderBulkMasterAktaM1();
   }
 
@@ -1807,7 +2030,7 @@
     if (!m1BulkRows.length) return showToast('Upload data konsumen terlebih dahulu.', 'error');
     if (!m1BulkMasterAkta.length) return showToast('Tambahkan minimal 1 jenis akta.', 'error');
     m1BulkRows.forEach(o => {
-      const keepObj = o.rawObj || '';
+      o.bulkCategories = Array.from(new Set(m1BulkMasterAkta.map(m => m.jenis)));
       o.selectedScopes = m1BulkMasterAkta.map(m => ({
         category: m.jenis,
         name: m.jenis,
@@ -1815,7 +2038,7 @@
         cost: Number(m.cost) || 0,
         selected: true,
         regType: m.regType || 'PPAT',
-        objekNote: keepObj,
+        objekNote: m.objekNote || '',
         picStaffId: m.picStaffId || '',
         picName: m.picName || ''
       }));
@@ -1828,9 +2051,9 @@
   function downloadBulkTemplateM1() {
     if (typeof XLSX === 'undefined') return ensureSheetJsLoadedM1_(function() { downloadBulkTemplateM1(); });
     const wsData = [
-      ['Nama Konsumen', 'Alamat', 'Ket. Objek / SHGB/HM (Opsional)'],
-      ['Budi Santoso', 'Jl. Sudirman No. 10, Batam', 'SHGB 1234'],
-      ['Siti Aminah', 'Perum Sukajadi Blok B No. 5, Batam', 'SHM 5678']
+      ['Nama Konsumen', 'Alamat'],
+      ['Budi Santoso', 'Jl. Sudirman No. 10, Batam'],
+      ['Siti Aminah', 'Perum Sukajadi Blok B No. 5, Batam']
     ];
     const ws = XLSX.utils.aoa_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
@@ -1861,35 +2084,38 @@
           const konsumen = String(r[0] || '').trim();
           if (!konsumen) continue;
           const alamat = String(r[1] || '').trim();
-          const rawObj = String(r[2] || '').trim();
           parsed.push({
             konsumen: konsumen,
             alamat: alamat || (defTipe !== 'Bank' ? defCabang : ''),
-            rawObj: rawObj,
             kategoriTipe: defTipe,
             bankNama: defTipe === 'Bank' ? defMitra : '',
             bankCabang: defTipe === 'Bank' ? defCabang : '',
             bankKacab: '',
             kategoriNama: defTipe === 'Bank' ? [defMitra, defCabang].filter(Boolean).join(' - ') : (defTipe === 'Individu' ? (alamat || '') : defMitra),
             jenisAkta: '',
-            noShgb: rawObj,
+            noShgb: '',
             tglAkad: '',
             tglSelesai: '',
             noAkad: '',
+            bulkCategories: [],
             selectedScopes: [],
-            akadBroughtDocs: []
+            akadBroughtDocs: [],
+            pendingFiles: [],
+            customBoxes: []
           });
         }
 
         if (!parsed.length) return showToast('Tidak ada baris konsumen valid ditemukan.', 'error');
         m1BulkRows = parsed;
+        const gInp = document.getElementById('m1-bulk-group-name');
+        if (gInp && !gInp.value.trim()) gInp.value = makeDefaultBulkGroupNameM1_();
         if (!m1BulkMasterAkta.length) {
           const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_('AJB (Akta Jual Beli)', 'AJB (Akta Jual Beli)') : null;
-          m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' }];
+          m1BulkMasterAkta = [{ jenis: 'AJB (Akta Jual Beli)', regType: 'PPAT', cost: 0, picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '', objekNote: '' }];
         }
         renderBulkMasterAktaM1();
         renderBulkCardsM1();
-        showToast('Berhasil membaca ' + parsed.length + ' konsumen. Pilih Jenis Akta & Biaya di kotak samping.', 'success');
+        showToast('Berhasil membaca ' + parsed.length + ' konsumen. Atur Jenis Akta & Biaya di kotak samping.', 'success');
       } catch (err) {
         showToast('Gagal membaca file Excel: ' + (err.message || err), 'error');
       }
@@ -1923,12 +2149,13 @@
       const totalBiaya = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
       const zeroCount = scopes.filter(s => (Number(s.cost) || 0) <= 0).length;
       const docsCount = (o.akadBroughtDocs || []).length;
+      const filesCount = (o.pendingFiles || []).length;
       const badges = scopes.length
         ? scopes.map(s => {
             const cls = s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'PERIZINAN' ? 'bg-amber-100 text-amber-900' : 'bg-purple-100 text-purple-800');
             return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${cls}">${escapeHtml(s.name)}</span>`;
           }).join(' ')
-        : '<span class="text-[10px] text-amber-700 dark:text-amber-300 italic">Belum ada akta — klik Terapkan di panel kiri</span>';
+        : '<span class="text-[10px] text-amber-700 dark:text-amber-300 italic">Belum ada akta — klik Terapkan di panel kiri atau Biaya &amp; PIC</span>';
       return `
         <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border ${(!scopes.length || zeroCount) ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'} shadow-xs space-y-2 flex flex-col justify-between">
           <div class="space-y-1.5">
@@ -1937,19 +2164,18 @@
                 <div class="font-extrabold text-sm text-slate-900 dark:text-white truncate">${idx + 1}. ${escapeHtml(o.konsumen)}</div>
                 <div class="text-[10px] text-slate-500 truncate">${escapeHtml(o.kategoriTipe)}${o.kategoriNama ? ' • ' + escapeHtml(o.kategoriNama) : ''}</div>
                 ${o.alamat ? `<div class="text-[10px] text-slate-600 dark:text-slate-300 truncate">Alamat: ${escapeHtml(o.alamat)}</div>` : ''}
-                ${o.rawObj ? `<div class="text-[10px] text-slate-500 truncate">Objek: ${escapeHtml(o.rawObj)}</div>` : ''}
               </div>
               <button type="button" onclick="removeBulkRowM1(${idx})" title="Hapus" class="text-rose-500 hover:text-rose-700 font-bold text-xs shrink-0">✕</button>
             </div>
             <div class="flex flex-wrap gap-1">${badges}</div>
             <div class="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
               <span class="font-extrabold ${totalBiaya > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}">${totalBiaya > 0 ? formatRupiah(totalBiaya) : '⚠ Biaya Rp0'}</span>
-              <span class="text-[10px] text-slate-500">${docsCount} dok. akad</span>
+              <span class="text-[10px] text-slate-500">${docsCount} dok. • ${filesCount} file</span>
             </div>
           </div>
           <div class="flex gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
             <button type="button" onclick="openBulkScopeModalM1(${idx})" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-200 font-bold text-[11px]">Biaya &amp; PIC</button>
-            <button type="button" onclick="openBulkDocsModalM1(${idx})" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-bold text-[11px]">Dokumen Akad</button>
+            <button type="button" onclick="openBulkDocsModalM1(${idx})" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-bold text-[11px]">Dokumen &amp; Berkas</button>
           </div>
         </div>
       `;
@@ -1967,39 +2193,109 @@
 
   function clearBulkRowsM1() {
     if (!m1BulkRows.length) return;
-    showAppConfirm('Bersihkan Semua?', 'Hapus seluruh ' + m1BulkRows.length + ' order dari daftar review massal?', function() {
+    showAppConfirm('Bersihkan Semua?', 'Hapus seluruh ' + m1BulkRows.length + ' konsumen dari daftar review massal?', function() {
       m1BulkRows = [];
       renderBulkCardsM1();
     }, { isDanger: true, confirmText: 'Bersihkan' });
   }
 
+  // --- POP-UP KATEGORI, RINCIAN BIAYA, PIC, PPAT/NOTARIL & KETERANGAN ---
   function openBulkScopeModalM1(idx) {
     m1ActiveBulkIdx = idx;
     const o = m1BulkRows[idx];
     if (!o) return;
+    if (!Array.isArray(o.bulkCategories)) o.bulkCategories = [];
+    (o.selectedScopes || []).forEach(s => {
+      if (s.category && !o.bulkCategories.includes(s.category)) o.bulkCategories.push(s.category);
+    });
     document.getElementById('m1-bulk-scope-subtitle').textContent = (idx + 1) + '. ' + o.konsumen;
+    const presetEl = document.getElementById('m1-bulk-add-cat-preset');
+    if (presetEl) {
+      presetEl.innerHTML = '<option value="CUSTOM">-- Pilih Jenis Akta --</option>' +
+        (M1_AKTA_OPTIONS || []).filter(x => x !== 'LAINNYA').map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('');
+    }
+    const picEl = document.getElementById('m1-bulk-add-sc-pic');
+    if (picEl) {
+      picEl.innerHTML = '<option value="">-- Pilih PIC (Opsional) --</option>' +
+        (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}">${escapeHtml(st.nama)}</option>`).join('');
+    }
+    renderBulkScopeCategoryDropdownM1();
     renderBulkScopeListM1();
     document.getElementById('m1-bulk-scope-modal').classList.remove('hidden');
+  }
+
+  function renderBulkScopeCategoryDropdownM1() {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    const sel = document.getElementById('m1-bulk-add-sc-cat');
+    if (!o || !sel) return;
+    const cats = o.bulkCategories || [];
+    sel.innerHTML = cats.length
+      ? cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+      : '<option value="Umum">Umum</option>';
+  }
+
+  function addCategoryInBulkModalM1() {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    const inp = document.getElementById('m1-bulk-add-cat-name');
+    const nm = (inp?.value || '').trim();
+    if (!o || !nm) return showToast('Isi nama kategori terlebih dahulu.', 'error');
+    if (!Array.isArray(o.bulkCategories)) o.bulkCategories = [];
+    if (!o.bulkCategories.includes(nm)) o.bulkCategories.push(nm);
+    inp.value = '';
+    const selReg = document.getElementById('m1-bulk-add-sc-reg');
+    if (selReg && typeof guessRegType7C_ === 'function') selReg.value = guessRegType7C_(nm);
+    renderBulkScopeCategoryDropdownM1();
+    const catSel = document.getElementById('m1-bulk-add-sc-cat');
+    if (catSel) catSel.value = nm;
+    const scNameInp = document.getElementById('m1-bulk-add-sc-name');
+    if (scNameInp && !scNameInp.value.trim()) scNameInp.value = nm;
+    renderBulkScopeListM1();
+    showToast('Kategori "' + nm + '" ditambahkan.', 'success');
   }
 
   function renderBulkScopeListM1() {
     const box = document.getElementById('m1-bulk-scope-list');
     const o = m1BulkRows[m1ActiveBulkIdx];
     if (!box || !o) return;
-    box.innerHTML = (o.selectedScopes || []).map((s, si) => {
-      const picOpts = (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${s.picStaffId === st.staffId ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('');
+    const scopes = o.selectedScopes || [];
+    if (!scopes.length) {
+      box.innerHTML = '<div class="p-4 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">Belum ada rincian pekerjaan. Tambahkan kategori lalu rincian di atas.</div>';
+      return;
+    }
+    const groups = {};
+    scopes.forEach((s, si) => {
+      const cat = s.category || 'Umum';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push({ s: s, si: si });
+    });
+    box.innerHTML = Object.keys(groups).map(cat => {
+      const itemsHtml = groups[cat].map(({ s, si }) => {
+        const picOpts = (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${s.picStaffId === st.staffId ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('');
+        return `
+          <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(s.name)}</span>
+              <button type="button" onclick="m1BulkRows[m1ActiveBulkIdx].selectedScopes.splice(${si}, 1); m1BulkRows[m1ActiveBulkIdx].jenisAkta=m1BulkRows[m1ActiveBulkIdx].selectedScopes.map(x=>x.name).join(' + '); renderBulkScopeListM1(); renderBulkCardsM1();" class="text-rose-500 font-bold text-[11px]">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              <input type="number" min="0" value="${Number(s.cost) || 0}" onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].cost=Number(this.value)||0; renderBulkCardsM1();" placeholder="Biaya (Rp)" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-right" />
+              <select onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picStaffId=this.value; m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picName=this.selectedIndex>0?this.options[this.selectedIndex].text:'';" class="px-2 py-1 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-700 font-semibold">
+                <option value="">-- PIC --</option>${picOpts}
+              </select>
+              <select onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].regType=this.value; renderBulkCardsM1();" class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 font-bold">
+                <option value="PPAT" ${s.regType === 'PPAT' ? 'selected' : ''}>PPAT</option>
+                <option value="NOTARIS" ${s.regType === 'NOTARIS' ? 'selected' : ''}>NOTARIL</option>
+                <option value="PERIZINAN" ${s.regType === 'PERIZINAN' ? 'selected' : ''}>PERIZINAN</option>
+              </select>
+            </div>
+            <input type="text" value="${escapeHtml(s.objekNote || '')}" onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].objekNote=this.value;" placeholder="Keterangan objek / SHGB / catatan..." class="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] outline-none" />
+          </div>
+        `;
+      }).join('');
       return `
         <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold">${escapeHtml(s.name)} <span class="text-[9px] px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${escapeHtml(s.regType === 'NOTARIS' ? 'NOTARIL' : s.regType)}</span></span>
-            <button type="button" onclick="m1BulkRows[m1ActiveBulkIdx].selectedScopes.splice(${si}, 1); renderBulkScopeListM1(); renderBulkCardsM1();" class="text-rose-500 font-bold text-[11px]">✕</button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input type="number" min="0" value="${Number(s.cost) || 0}" onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].cost=Number(this.value)||0; renderBulkCardsM1();" placeholder="Biaya (Rp)" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-right" />
-            <select onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picStaffId=this.value; m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picName=this.selectedIndex>0?this.options[this.selectedIndex].text:'';" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 font-semibold">
-              <option value="">-- Pilih PIC --</option>${picOpts}
-            </select>
-          </div>
+          <div class="font-extrabold text-[11px] text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">${escapeHtml(cat)}</div>
+          ${itemsHtml}
         </div>
       `;
     }).join('');
@@ -2007,14 +2303,30 @@
 
   function addScopeInBulkModalM1() {
     const o = m1BulkRows[m1ActiveBulkIdx];
+    const cat = (document.getElementById('m1-bulk-add-sc-cat')?.value || 'Umum').trim();
     const nm = (document.getElementById('m1-bulk-add-sc-name')?.value || '').trim();
     const cost = Number(document.getElementById('m1-bulk-add-sc-cost')?.value || 0);
-    if (!o || !nm) return;
-    const rt = typeof guessRegType7C_ === 'function' ? guessRegType7C_(nm) : 'NOTARIS';
-    const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
-    o.selectedScopes.push({ category: nm, name: nm, aktaType: nm, cost: cost, selected: true, regType: rt, objekNote: '', picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' });
+    const picEl = document.getElementById('m1-bulk-add-sc-pic');
+    let picId = picEl ? picEl.value : '';
+    let picNm = (picEl && picEl.selectedIndex > 0) ? picEl.options[picEl.selectedIndex].text : '';
+    const regVal = (document.getElementById('m1-bulk-add-sc-reg')?.value || 'PPAT').trim();
+    const note = (document.getElementById('m1-bulk-add-sc-note')?.value || '').trim();
+    if (!o || !nm) return showToast('Isi nama rincian pekerjaan terlebih dahulu.', 'error');
+    if (!picId && typeof findDefaultPicM1_ === 'function') {
+      const defPic = findDefaultPicM1_(nm, cat);
+      if (defPic) { picId = defPic.picStaffId; picNm = defPic.picName; }
+    }
+    if (!Array.isArray(o.bulkCategories)) o.bulkCategories = [];
+    if (!o.bulkCategories.includes(cat)) o.bulkCategories.push(cat);
+    o.selectedScopes.push({
+      category: cat, name: nm, aktaType: nm, cost: cost, selected: true,
+      regType: regVal, objekNote: note, picStaffId: picId, picName: picNm
+    });
+    o.jenisAkta = o.selectedScopes.map(s => s.name).join(' + ');
     document.getElementById('m1-bulk-add-sc-name').value = '';
     document.getElementById('m1-bulk-add-sc-cost').value = '';
+    document.getElementById('m1-bulk-add-sc-note').value = '';
+    renderBulkScopeCategoryDropdownM1();
     renderBulkScopeListM1();
     renderBulkCardsM1();
   }
@@ -2022,23 +2334,28 @@
   function applyBulkScopesToAllM1() {
     const src = m1BulkRows[m1ActiveBulkIdx];
     if (!src) return;
-    const tpl = (src.selectedScopes || []).map(s => Object.assign({}, s, { objekNote: '' }));
+    const tplScopes = (src.selectedScopes || []).map(s => Object.assign({}, s));
+    const tplCats = (src.bulkCategories || []).slice();
     m1BulkRows.forEach((o, i) => {
       if (i === m1ActiveBulkIdx) return;
-      const keepObj = (o.selectedScopes && o.selectedScopes[0]) ? (o.selectedScopes[0].objekNote || '') : '';
-      o.selectedScopes = tpl.map(s => Object.assign({}, s, { objekNote: keepObj }));
+      o.bulkCategories = tplCats.slice();
+      o.selectedScopes = tplScopes.map(s => Object.assign({}, s));
       o.jenisAkta = o.selectedScopes.map(s => s.name).join(' + ');
     });
     renderBulkCardsM1();
-    showToast('Template Biaya & PIC diterapkan ke seluruh ' + m1BulkRows.length + ' order.', 'success');
+    showToast('Kategori, Biaya, PIC & Keterangan diterapkan ke seluruh ' + m1BulkRows.length + ' konsumen.', 'success');
   }
 
+  // --- POP-UP DOKUMEN AKAD & UPLOAD BERKAS LAMPIRAN ---
   function openBulkDocsModalM1(idx) {
     m1ActiveBulkIdx = idx;
     const o = m1BulkRows[idx];
     if (!o) return;
+    if (!Array.isArray(o.pendingFiles)) o.pendingFiles = [];
+    if (!Array.isArray(o.customBoxes)) o.customBoxes = [];
     document.getElementById('m1-bulk-docs-subtitle').textContent = (idx + 1) + '. ' + o.konsumen;
     renderBulkDocsListM1();
+    renderBulkFilePreviewsM1();
     document.getElementById('m1-bulk-docs-modal').classList.remove('hidden');
   }
 
@@ -2050,7 +2367,7 @@
     const allNames = Array.from(new Set(M1_BULK_DEFAULT_DOCS.concat(curDocs)));
     box.innerHTML = allNames.map(dn => {
       const checked = curDocs.includes(dn);
-      return `<label class="flex items-center gap-2 p-2 rounded-lg border ${checked ? 'bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:border-blue-700' : 'bg-slate-50 border-slate-200 dark:bg-slate-800/50 dark:border-slate-700'} cursor-pointer">
+      return `<label class="flex items-center gap-2 p-2 rounded-lg border ${checked ? 'bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:border-blue-700' : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-700'} cursor-pointer">
         <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkDocM1('${escapeHtml(dn)}', this.checked)" class="accent-blue-700" />
         <span class="font-semibold">${escapeHtml(dn)}</span>
       </label>`;
@@ -2082,34 +2399,259 @@
       if (i !== m1ActiveBulkIdx) o.akadBroughtDocs = tpl.slice();
     });
     renderBulkCardsM1();
-    showToast('Daftar Dokumen Akad diterapkan ke seluruh ' + m1BulkRows.length + ' order.', 'success');
+    showToast('Daftar Dokumen Akad diterapkan ke seluruh ' + m1BulkRows.length + ' konsumen.', 'success');
   }
 
-  function submitBulkOrdersM1() {
+  function addBulkCustomUploadBoxM1() {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!o) return;
+    if (!Array.isArray(o.customBoxes)) o.customBoxes = [];
+    o.customBoxes.push({ id: 'CB-' + (++m1BulkCustomBoxCounter), title: '' });
+    renderBulkFilePreviewsM1();
+  }
+
+  function handleBulkFileSelectM1(ev, bucket, boxId) {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!o) return;
+    if (!Array.isArray(o.pendingFiles)) o.pendingFiles = [];
+    const files = Array.from((ev && ev.target && ev.target.files) || []);
+    if (!files.length) return;
+    const boxObj = boxId ? (o.customBoxes || []).find(b => b.id === boxId) : null;
+    const customTitle = boxObj ? String(boxObj.title || 'Lampiran Lainnya').trim() : '';
+
+    files.forEach(file => {
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('File "' + file.name + '" melebihi 10 MB.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(re) {
+        const resStr = String(re.target.result || '');
+        const base64 = resStr.includes(',') ? resStr.split(',')[1] : resStr;
+        o.pendingFiles.push({
+          bucket: bucket,
+          boxId: boxId || '',
+          customTitle: customTitle,
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size,
+          base64: base64
+        });
+        renderBulkFilePreviewsM1();
+        renderBulkCardsM1();
+      };
+      reader.readAsDataURL(file);
+    });
+    ev.target.value = '';
+  }
+
+  function removeBulkPendingFileM1(fileIdx) {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!o || !Array.isArray(o.pendingFiles)) return;
+    o.pendingFiles.splice(fileIdx, 1);
+    renderBulkFilePreviewsM1();
+    renderBulkCardsM1();
+  }
+
+  function renderBulkFilePreviewsM1() {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!o) return;
+    const pFiles = o.pendingFiles || [];
+    ['konsumen', 'perusahaan', 'agunan'].forEach(bucket => {
+      const el = document.getElementById('m1-bulk-prev-' + bucket);
+      if (!el) return;
+      const list = pFiles.map((f, fi) => ({ f: f, fi: fi })).filter(x => x.f.bucket === bucket && !x.f.boxId);
+      el.innerHTML = list.map(x => `
+        <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+          <span class="truncate">${escapeHtml(x.f.name)}</span>
+          <button type="button" onclick="removeBulkPendingFileM1(${x.fi})" class="text-rose-500 font-bold shrink-0">✕</button>
+        </div>
+      `).join('');
+    });
+    const cBox = document.getElementById('m1-bulk-custom-upload-boxes');
+    if (cBox) {
+      cBox.innerHTML = (o.customBoxes || []).map((b, bi) => {
+        const list = pFiles.map((f, fi) => ({ f: f, fi: fi })).filter(x => x.f.boxId === b.id);
+        return `
+          <div class="p-2.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <input type="text" value="${escapeHtml(b.title || '')}" onchange="m1BulkRows[m1ActiveBulkIdx].customBoxes[${bi}].title=this.value;" placeholder="Judul berkas lampiran..." class="flex-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-[11px] font-bold" />
+              <button type="button" onclick="m1BulkRows[m1ActiveBulkIdx].customBoxes.splice(${bi}, 1); m1BulkRows[m1ActiveBulkIdx].pendingFiles=(m1BulkRows[m1ActiveBulkIdx].pendingFiles||[]).filter(f=>f.boxId!=='${b.id}'); renderBulkFilePreviewsM1(); renderBulkCardsM1();" class="text-rose-500 font-bold">✕</button>
+            </div>
+            <input type="file" multiple onchange="handleBulkFileSelectM1(event, 'lainnya', '${b.id}')" class="w-full text-[10px]" />
+            <div class="space-y-1 text-[10px]">
+              ${list.map(x => `<div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800"><span class="truncate">${escapeHtml(x.f.name)}</span><button type="button" onclick="removeBulkPendingFileM1(${x.fi})" class="text-rose-500 font-bold">✕</button></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // --- PREVIEW GRUP & AKSI SIMPAN PENDING / SUBMIT MONITOR ---
+  function openBulkPreviewModalM1() {
+    if (!m1BulkRows.length) return showToast('Daftar konsumen masih kosong.', 'error');
+    const gName = (document.getElementById('m1-bulk-group-name')?.value || '').trim() || makeDefaultBulkGroupNameM1_();
+    document.getElementById('m1-bulk-preview-group-name').value = gName;
+
+    let totalCost = 0;
+    let totalFiles = 0;
+    m1BulkRows.forEach(o => {
+      totalCost += (o.selectedScopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0);
+      totalFiles += (o.pendingFiles || []).length;
+    });
+    document.getElementById('m1-bp-kpi-count').textContent = m1BulkRows.length;
+    document.getElementById('m1-bp-kpi-cost').textContent = formatRupiah(totalCost);
+    document.getElementById('m1-bp-kpi-files').textContent = totalFiles;
+
+    const listEl = document.getElementById('m1-bulk-preview-list');
+    listEl.innerHTML = m1BulkRows.map((o, idx) => {
+      const scopes = o.selectedScopes || [];
+      const rowCost = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
+      const scHtml = scopes.length
+        ? scopes.map(s => `<div class="flex flex-wrap justify-between gap-2 text-[11px] py-0.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+            <span><strong>${escapeHtml(s.name)}</strong> <span class="px-1 rounded bg-slate-200 dark:bg-slate-700 text-[9px] font-bold">${escapeHtml(s.regType === 'NOTARIS' ? 'NOTARIL' : s.regType)}</span>${s.picName ? ' • PIC: ' + escapeHtml(s.picName) : ''}${s.objekNote ? ' • ' + escapeHtml(s.objekNote) : ''}</span>
+            <span class="font-bold">${formatRupiah(Number(s.cost) || 0)}</span>
+          </div>`).join('')
+        : '<div class="text-[11px] text-amber-700 italic">Belum ada rincian akta/biaya.</div>';
+      return `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-sm">${idx + 1}. ${escapeHtml(o.konsumen)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(o.kategoriTipe)}${o.kategoriNama ? ' • ' + escapeHtml(o.kategoriNama) : ''}${o.alamat ? ' • Alamat: ' + escapeHtml(o.alamat) : ''}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-extrabold text-emerald-700 dark:text-emerald-300">${formatRupiah(rowCost)}</div>
+              <div class="text-[10px] text-slate-500">${(o.akadBroughtDocs || []).length} dok. akad • ${(o.pendingFiles || []).length} file</div>
+            </div>
+          </div>
+          <div class="pt-1">${scHtml}</div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('m1-bulk-preview-modal').classList.remove('hidden');
+  }
+
+  function buildBulkPayloadListM1_() {
+    return m1BulkRows.map(o => ({
+      konsumen: o.konsumen,
+      alamat: o.alamat || '',
+      kategoriTipe: o.kategoriTipe || 'Bank',
+      bankNama: o.bankNama || '',
+      bankCabang: o.bankCabang || '',
+      bankKacab: o.bankKacab || '',
+      kategoriNama: o.kategoriNama || '',
+      jenisAkta: o.jenisAkta || (o.selectedScopes || []).map(s => s.name).join(' + '),
+      noShgb: (o.selectedScopes || []).map(s => s.objekNote).filter(Boolean).join(' | '),
+      tglAkad: o.tglAkad || '',
+      tglSelesai: o.tglSelesai || '',
+      noAkad: o.noAkad || '',
+      selectedScopes: o.selectedScopes || [],
+      akadBroughtDocs: o.akadBroughtDocs || [],
+      filesList: o.pendingFiles || []
+    }));
+  }
+
+  function executeBulkSavePendingM1() {
+    if (!hasPermAction('canEdit')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin menyimpan draft.', 'error');
+    const groupName = (document.getElementById('m1-bulk-preview-group-name')?.value || '').trim() || makeDefaultBulkGroupNameM1_();
+    const btn = document.getElementById('m1-bulk-pending-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Pending (Grup)'; }
+        closeModal('m1-bulk-preview-modal');
+        showToast(res.message || 'Grup berhasil disimpan ke Pending.', 'success');
+        m1BulkRows = [];
+        const gInp = document.getElementById('m1-bulk-group-name');
+        if (gInp) gInp.value = '';
+        renderBulkCardsM1();
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Pending (Grup)'; }
+        showAppAlert('Gagal Simpan Pending Grup', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .saveBulkPendingOrdersGAS(window.DN_SESSION.token, buildBulkPayloadListM1_(), { groupName: groupName });
+  }
+
+  function executeBulkSubmitMonitorM1() {
     if (!hasPermAction('canEdit')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin membuat order massal.', 'error');
-    if (!m1BulkRows.length) return showToast('Daftar order massal masih kosong.', 'error');
-    showAppConfirm(
-      'Submit ' + m1BulkRows.length + ' Order ke Monitor?',
-      'Sistem akan membuat folder Drive, menyimpan seluruh order ke Menu 2, dan mengalokasikan nomor register resmi (Buku PPAT / NOTARIL & Repertorium).',
-      function() {
-        const btn = document.getElementById('m1-bulk-submit-btn');
-        if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (btn) { btn.disabled = false; btn.textContent = 'Submit Semua ke Monitor'; }
-            showToast(res.message || 'Upload massal berhasil.', 'success');
-            m1BulkRows = [];
-            renderBulkCardsM1();
-            loadInitialWorkspaceData();
-          })
-          .withFailureHandler(function(err) {
-            if (btn) { btn.disabled = false; btn.textContent = 'Submit Semua ke Monitor'; }
-            showAppAlert('Gagal Upload Massal', (err && err.message) || 'Terjadi kesalahan.', 'error');
-          })
-          .submitBulkOrdersGAS(window.DN_SESSION.token, m1BulkRows);
-      },
-      { confirmText: 'Ya, Submit Semua' }
-    );
+    const groupName = (document.getElementById('m1-bulk-preview-group-name')?.value || '').trim() || makeDefaultBulkGroupNameM1_();
+    const btn = document.getElementById('m1-bulk-submit-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit ke Monitor (Grup)'; }
+        closeModal('m1-bulk-preview-modal');
+        showToast(res.message || 'Grup berhasil masuk Monitor.', 'success');
+        m1BulkRows = [];
+        const gInp = document.getElementById('m1-bulk-group-name');
+        if (gInp) gInp.value = '';
+        renderBulkCardsM1();
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit ke Monitor (Grup)'; }
+        showAppAlert('Gagal Upload Massal', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .submitBulkOrdersGAS(window.DN_SESSION.token, buildBulkPayloadListM1_(), { groupName: groupName });
   }
 
+  function openMovePendingToGroupModalM1(pendingId) {
+    const p = (window.DN_PENDING || []).find(x => x.id === pendingId);
+    if (!p) return;
+    document.getElementById('m1-mg-pending-id').value = p.id;
+    document.getElementById('m1-mg-subtitle').textContent = p.id + ' • ' + p.konsumen;
+
+    const grpMap = {};
+    (window.DN_PENDING || []).forEach(x => {
+      if (x.groupId) grpMap[x.groupId] = x.groupName || ('Grup ' + x.groupId);
+    });
+    const exOrigin = String(p.groupNote || '').startsWith('Ex-') ? String(p.groupNote).slice(3).trim() : '';
+    const sel = document.getElementById('m1-mg-group-select');
+    const opts = Object.keys(grpMap).map(gid => {
+      const selected = (exOrigin && grpMap[gid] === exOrigin) ? 'selected' : '';
+      return `<option value="${escapeHtml(gid)}" data-name="${escapeHtml(grpMap[gid])}" ${selected}>${escapeHtml(grpMap[gid])} (${escapeHtml(gid)})</option>`;
+    });
+    opts.push(`<option value="__NEW__">+ Buat Grup Baru...</option>`);
+    sel.innerHTML = opts.join('');
+    document.getElementById('m1-mg-new-name').value = exOrigin || '';
+    if (!Object.keys(grpMap).length) sel.value = '__NEW__';
+    toggleM1MoveGroupNewInput_();
+    document.getElementById('m1-pending-move-group-modal').classList.remove('hidden');
+  }
+
+  function toggleM1MoveGroupNewInput_() {
+    const val = document.getElementById('m1-mg-group-select')?.value;
+    document.getElementById('m1-mg-new-name-wrap')?.classList.toggle('hidden', val !== '__NEW__');
+  }
+
+  function confirmMovePendingToGroupM1() {
+    const pid = document.getElementById('m1-mg-pending-id').value;
+    const sel = document.getElementById('m1-mg-group-select');
+    const isNew = sel.value === '__NEW__';
+    const targetGroup = isNew
+      ? { groupId: '', groupName: (document.getElementById('m1-mg-new-name').value || '').trim() }
+      : { groupId: sel.value, groupName: sel.options[sel.selectedIndex]?.dataset?.name || '' };
+    if (isNew && !targetGroup.groupName) return showToast('Isi nama grup baru terlebih dahulu.', 'error');
+
+    const btn = document.getElementById('m1-mg-confirm-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        closeModal('m1-pending-move-group-modal');
+        showToast(res.message || 'Draft masuk ke grup.', 'success');
+        if (!window._openPendGroups) window._openPendGroups = {};
+        if (res.groupId) window._openPendGroups[res.groupId] = true;
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        showAppAlert('Gagal Gabung Grup', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .movePendingToGroupGAS(window.DN_SESSION.token, [pid], targetGroup);
+  }
 </script>

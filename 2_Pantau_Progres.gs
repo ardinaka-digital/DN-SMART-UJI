@@ -313,3 +313,118 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
     return { success: true, message: 'Order ' + orderId + ' (' + targetKonsumen + ') berhasil dihapus permanen & dicatat di Log Owner.' };
   });
 }
+
+
+/**
+ * URUTAN 8C: Pisahkan (Split) 1 atau semua Order di Monitor keluar dari Folder Grup Drive.
+ */
+function splitOrdersFromGroupMenu2GAS(token, orderIds) {
+  const session = getSessionFromToken(token);
+  assertStaffPermissionGAS(session, 'menu2', 'canEdit');
+  if (!Array.isArray(orderIds) || orderIds.length === 0) {
+    throw new Error('Tidak ada order yang dipilih.');
+  }
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sOrders = masterSS.getSheetByName('Orders');
+    if (sOrders.getLastColumn() < 22) {
+      const gHdrs = ['group_id', 'group_name', 'group_note'];
+      for (let c = Math.max(19, sOrders.getLastColumn()); c < 22; c++) {
+        sOrders.getRange(1, c + 1).setValue(gHdrs[c - 19]);
+      }
+    }
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const yearStr = Utilities.formatDate(new Date(), tz, 'yyyy');
+    const berkasRoot = DriveApp.getFolderById(session.berkasFolderId || session.rootFolderId);
+    const yfIt = berkasRoot.getFoldersByName(yearStr);
+    const yearFolder = yfIt.hasNext() ? yfIt.next() : berkasRoot.createFolder(yearStr);
+
+    const rows = sOrders.getDataRange().getValues();
+    const idSet = {};
+    orderIds.forEach(function(id) { idSet[String(id || '').trim()] = true; });
+    let movedCount = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+      const oid = String(rows[i][0] || '').trim();
+      if (!idSet[oid]) continue;
+      const oldGroupName = String(rows[i][20] || '').trim();
+      const folderId = String(rows[i][16] || '').trim();
+      if (folderId) {
+        try { DriveApp.getFolderById(folderId).moveTo(yearFolder); } catch (e) {}
+      }
+      sOrders.getRange(i + 1, 20, 1, 3).setValues([['', '', oldGroupName ? ('Ex-' + oldGroupName) : String(rows[i][21] || '')]]);
+      if (typeof appendActivityLog_ === 'function') {
+        appendActivityLog_(session, oid, 'PISAH DARI GRUP', 'Dipisahkan dari ' + (oldGroupName || 'grup upload massal') + ' menjadi order mandiri (folder Drive dipindah keluar).');
+      }
+      movedCount++;
+    }
+
+    return { success: true, count: movedCount, message: movedCount + ' order berhasil dipisahkan dari grup.' };
+  });
+}
+
+/**
+ * URUTAN 8D: Pindahkan / Kembalikan 1 atau beberapa Order di Monitor ke dalam Folder Grup (lama maupun baru).
+ */
+function moveOrdersToGroupMenu2GAS(token, orderIds, targetGroup) {
+  const session = getSessionFromToken(token);
+  assertStaffPermissionGAS(session, 'menu2', 'canEdit');
+  if (!Array.isArray(orderIds) || orderIds.length === 0) {
+    throw new Error('Tidak ada order yang dipilih.');
+  }
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sOrders = masterSS.getSheetByName('Orders');
+    if (sOrders.getLastColumn() < 22) {
+      const gHdrs = ['group_id', 'group_name', 'group_note'];
+      for (let c = Math.max(19, sOrders.getLastColumn()); c < 22; c++) {
+        sOrders.getRange(1, c + 1).setValue(gHdrs[c - 19]);
+      }
+    }
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const yearStr = Utilities.formatDate(new Date(), tz, 'yyyy');
+    const dStamp = Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm');
+    const berkasRoot = DriveApp.getFolderById(session.berkasFolderId || session.rootFolderId);
+    const yfIt = berkasRoot.getFoldersByName(yearStr);
+    const yearFolder = yfIt.hasNext() ? yfIt.next() : berkasRoot.createFolder(yearStr);
+
+    const tg = targetGroup || {};
+    const groupId = String(tg.groupId || ('GRP-' + Utilities.formatDate(new Date(), tz, 'yyyyMMdd') + '-' + Math.floor(1000 + Math.random() * 8999))).trim();
+    const groupName = String(tg.groupName || ('Grup ' + dStamp)).trim();
+    const safeGName = groupName.replace(/[\\/:*?"<>|]/g, '_');
+    const fullGName = '[' + groupId + '] ' + safeGName;
+    const gfIt = yearFolder.getFoldersByName(fullGName);
+    const groupFolder = gfIt.hasNext() ? gfIt.next() : yearFolder.createFolder(fullGName);
+
+    const rows = sOrders.getDataRange().getValues();
+    const idSet = {};
+    orderIds.forEach(function(id) { idSet[String(id || '').trim()] = true; });
+    let movedCount = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+      const oid = String(rows[i][0] || '').trim();
+      if (!idSet[oid]) continue;
+      const folderId = String(rows[i][16] || '').trim();
+      if (folderId) {
+        try { DriveApp.getFolderById(folderId).moveTo(groupFolder); } catch (e) {}
+      }
+      sOrders.getRange(i + 1, 20, 1, 3).setValues([[groupId, groupName, 'Asal: ' + groupName]]);
+      if (typeof appendActivityLog_ === 'function') {
+        appendActivityLog_(session, oid, 'GABUNG KE GRUP', 'Dimasukkan ke "' + groupName + '" (folder Drive dipindah ke dalam folder grup).');
+      }
+      movedCount++;
+    }
+
+    return {
+      success: true,
+      count: movedCount,
+      groupId: groupId,
+      groupName: groupName,
+      message: movedCount + ' order berhasil dimasukkan ke "' + groupName + '".'
+    };
+  });
+}

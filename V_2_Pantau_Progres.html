@@ -237,6 +237,37 @@
   </div>
 </div>
 
+<!-- MODAL PINDAH / GABUNG ORDER KE GRUP (MENU 2) -->
+<div id="m2-move-group-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+      <div>
+        <h4 class="text-sm font-extrabold">Gabung / Kembalikan ke Grup</h4>
+        <p id="m2-mg-subtitle" class="text-[11px] text-slate-300">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m2-move-group-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-4 space-y-3 text-xs">
+      <input type="hidden" id="m2-mg-order-id" value="" />
+      <div>
+        <label class="block font-bold mb-1">Pilih Grup Tujuan</label>
+        <select id="m2-mg-group-select" onchange="toggleM2MoveGroupNewInput_()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold outline-none"></select>
+      </div>
+      <div id="m2-mg-new-name-wrap" class="hidden">
+        <label class="block font-bold mb-1">Nama Grup Baru *</label>
+        <input type="text" id="m2-mg-new-name" placeholder="Mis: Grup Akad Bank Jatim Des 2026" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 font-bold outline-none" />
+      </div>
+      <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-200">
+        Folder Google Drive order ini akan otomatis dipindahkan ke dalam <strong>Folder Grup</strong> tujuan &amp; tercatat di riwayat aktivitas.
+      </div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 text-xs">
+      <button type="button" onclick="closeModal('m2-move-group-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
+      <button type="button" id="m2-mg-confirm-btn" onclick="confirmMoveOrderToGroupM2()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Masukkan ke Grup</button>
+    </div>
+  </div>
+</div>
+
 <script>
   let m2ActiveOrder = null;
   let m2IsDirty = false;
@@ -339,7 +370,8 @@
       return;
     }
 
-    tbody.innerHTML = list.map(o => {
+    const canEditM2 = hasPermAction('canEdit');
+    const buildOrderRowM2 = (o, inGroup) => {
       const scopes = o.scopes || [];
       const doneCount = scopes.filter(s => s.status === 'selesai').length;
       const issueCount = scopes.filter(s => s.status === 'kendala').length;
@@ -364,10 +396,11 @@
       }).join(' ') + (scopes.length > 4 ? ` <span class="text-[10px] text-slate-400">+${scopes.length - 4}</span>` : '');
 
       return `
-        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-          <td class="py-3.5 px-4 align-top">
+        <tr class="${inGroup ? 'bg-indigo-50/25 dark:bg-indigo-950/15' : ''} hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+          <td class="py-3.5 ${inGroup ? 'pl-8 pr-4 border-l-4 border-indigo-400' : 'px-4'} align-top">
             <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(o.konsumen)}</div>
             <div class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 text-[11px] font-bold">${escapeHtml(o.kategoriTipe || 'Mitra')} — ${escapeHtml(o.kategoriNama || '-')}</div>
+            ${(!inGroup && o.groupNote) ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold">${escapeHtml(o.groupNote)}</div>` : ''}
           </td>
           <td class="py-3.5 px-4 align-top"><div class="font-bold text-slate-700 dark:text-slate-300">${escapeHtml(o.id)}</div><div class="text-[11px] text-slate-500 mt-0.5">Akad: ${escapeHtml(o.tglAkad || '-')}</div></td>
           <td class="py-3.5 px-4 align-top"><div class="font-semibold">${escapeHtml(o.jenisAkta)}</div><div class="text-[11px] text-slate-500 mt-0.5">SHGB: ${escapeHtml(o.noShgb || '-')}</div></td>
@@ -379,11 +412,57 @@
           <td class="py-3.5 px-4 align-top"><div class="font-extrabold">${formatRupiah(totalCost)}</div><div class="text-[11px] ${paidCost >= totalCost && totalCost > 0 ? 'text-emerald-600 font-bold' : 'text-amber-600'} mt-0.5">Terbayar: ${formatRupiah(paidCost)}</div></td>
           <td class="py-3.5 px-4 align-top text-right space-x-1 whitespace-nowrap">
             <button type="button" onclick="openOrderDetailM2('${o.id}')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold">Detail / Edit</button>
+            ${(inGroup && canEditM2) ? `<button type="button" onclick="splitOrdersGroupM2(['${o.id}'], '${escapeHtml(o.konsumen)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold">Pisah</button>` : ''}
+            ${(!inGroup && canEditM2) ? `<button type="button" onclick="openMoveOrderToGroupModalM2('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold">Gabung Grup</button>` : ''}
             ${canPdf ? `<button type="button" onclick="openMenu2PdfModal('tagihan', '${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Tagihan</button>` : ''}
           </td>
         </tr>
       `;
+    };
+
+    const groups = {};
+    const groupOrder = [];
+    const singles = [];
+    list.forEach(o => {
+      const gid = String(o.groupId || '').trim();
+      if (gid) {
+        if (!groups[gid]) {
+          groups[gid] = { id: gid, name: String(o.groupName || ('Grup ' + gid)), items: [] };
+          groupOrder.push(gid);
+        }
+        groups[gid].items.push(o);
+      } else {
+        singles.push(o);
+      }
+    });
+
+    if (!window._openM2Groups) window._openM2Groups = {};
+    const groupsHtml = groupOrder.map(gid => {
+      const g = groups[gid];
+      const isOpen = window._openM2Groups[gid] === true;
+      const idsJson = JSON.stringify(g.items.map(x => x.id)).replace(/"/g, '&quot;');
+      const gTotalCost = g.items.reduce((acc, o) => acc + (o.scopes || []).reduce((a, s) => a + (Number(s.cost) || 0), 0), 0);
+      const headerRow = `
+        <tr class="bg-indigo-100/70 dark:bg-indigo-950/50 border-t-2 border-indigo-300 dark:border-indigo-700">
+          <td colspan="4" class="py-2.5 px-4">
+            <button type="button" onclick="toggleM2GroupOpen('${gid}')" class="flex items-center gap-2.5 text-left">
+              <span class="px-2 py-0.5 rounded-lg bg-indigo-700 text-white text-xs font-extrabold">📁 ${g.items.length}</span>
+              <div>
+                <div class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-indigo-100">${escapeHtml(g.name)}</div>
+                <div class="text-[10px] text-indigo-700 dark:text-indigo-300">${escapeHtml(g.id)} • Klik untuk ${isOpen ? 'tutup' : 'buka'} daftar order dalam grup</div>
+              </div>
+            </button>
+          </td>
+          <td class="py-2.5 px-4 font-extrabold text-indigo-900 dark:text-indigo-200 text-xs">${formatRupiah(gTotalCost)}</td>
+          <td class="py-2.5 px-4 text-right whitespace-nowrap">
+            ${canEditM2 ? `<button type="button" onclick="splitOrdersGroupM2(${idsJson}, 'semua isi ${escapeHtml(g.name)}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">Pisah Semua</button>` : ''}
+          </td>
+        </tr>
+      `;
+      return headerRow + (isOpen ? g.items.map(o => buildOrderRowM2(o, true)).join('') : '');
     }).join('');
+
+    tbody.innerHTML = groupsHtml + singles.map(o => buildOrderRowM2(o, false)).join('');
     lucide.createIcons();
   }
 
@@ -1042,5 +1121,86 @@
       };
     }
     document.getElementById('quotation-modal').classList.remove('hidden');
+  }
+
+  function toggleM2GroupOpen(gid) {
+    if (!window._openM2Groups) window._openM2Groups = {};
+    window._openM2Groups[gid] = !window._openM2Groups[gid];
+    renderMenu2();
+  }
+
+  function splitOrdersGroupM2(orderIds, label) {
+    showAppConfirm(
+      'Pisahkan dari Folder Grup?',
+      'Keluarkan ' + label + ' dari folder grup menjadi order mandiri? Folder Google Drive konsumen juga akan dipindahkan keluar dari folder grup.',
+      function() {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            showToast(res.message || 'Berhasil dipisahkan dari grup.', 'success');
+            loadInitialWorkspaceData();
+          })
+          .withFailureHandler(function(err) {
+            showAppAlert('Gagal Memisahkan', (err && err.message) || 'Terjadi kesalahan.', 'error');
+          })
+          .splitOrdersFromGroupMenu2GAS(window.DN_SESSION.token, orderIds);
+      },
+      { confirmText: 'Ya, Pisahkan' }
+    );
+  }
+
+  function openMoveOrderToGroupModalM2(orderId) {
+    const o = (window.DN_ORDERS || []).find(x => x.id === orderId);
+    if (!o) return;
+    document.getElementById('m2-mg-order-id').value = o.id;
+    document.getElementById('m2-mg-subtitle').textContent = o.id + ' • ' + o.konsumen;
+
+    const grpMap = {};
+    (window.DN_ORDERS || []).forEach(x => {
+      if (x.groupId) grpMap[x.groupId] = x.groupName || ('Grup ' + x.groupId);
+    });
+    const exOrigin = String(o.groupNote || '').startsWith('Ex-') ? String(o.groupNote).slice(3).trim() : '';
+    const sel = document.getElementById('m2-mg-group-select');
+    const opts = Object.keys(grpMap).map(gid => {
+      const selected = (exOrigin && grpMap[gid] === exOrigin) ? 'selected' : '';
+      return `<option value="${escapeHtml(gid)}" data-name="${escapeHtml(grpMap[gid])}" ${selected}>${escapeHtml(grpMap[gid])} (${escapeHtml(gid)})</option>`;
+    });
+    opts.push(`<option value="__NEW__">+ Buat Grup Baru...</option>`);
+    sel.innerHTML = opts.join('');
+    document.getElementById('m2-mg-new-name').value = exOrigin || '';
+    if (!Object.keys(grpMap).length) sel.value = '__NEW__';
+    toggleM2MoveGroupNewInput_();
+    document.getElementById('m2-move-group-modal').classList.remove('hidden');
+  }
+
+  function toggleM2MoveGroupNewInput_() {
+    const val = document.getElementById('m2-mg-group-select')?.value;
+    document.getElementById('m2-mg-new-name-wrap')?.classList.toggle('hidden', val !== '__NEW__');
+  }
+
+  function confirmMoveOrderToGroupM2() {
+    const oid = document.getElementById('m2-mg-order-id').value;
+    const sel = document.getElementById('m2-mg-group-select');
+    const isNew = sel.value === '__NEW__';
+    const targetGroup = isNew
+      ? { groupId: '', groupName: (document.getElementById('m2-mg-new-name').value || '').trim() }
+      : { groupId: sel.value, groupName: sel.options[sel.selectedIndex]?.dataset?.name || '' };
+    if (isNew && !targetGroup.groupName) return showToast('Isi nama grup baru terlebih dahulu.', 'error');
+
+    const btn = document.getElementById('m2-mg-confirm-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        closeModal('m2-move-group-modal');
+        showToast(res.message || 'Order masuk ke grup.', 'success');
+        if (!window._openM2Groups) window._openM2Groups = {};
+        if (res.groupId) window._openM2Groups[res.groupId] = true;
+        loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masukkan ke Grup'; }
+        showAppAlert('Gagal Gabung Grup', (err && err.message) || 'Terjadi kesalahan.', 'error');
+      })
+      .moveOrdersToGroupMenu2GAS(window.DN_SESSION.token, [oid], targetGroup);
   }
 </script>
