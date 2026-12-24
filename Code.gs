@@ -213,7 +213,7 @@ function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
       const rvPeriod = normalizePeriodCell_(vRows[i][3], rvType, tz);
       const rvNum = Number(vRows[i][4] || 0);
       const rvStatus = String(vRows[i][6] || '').trim().toUpperCase();
-      if (rvStatus === 'OPEN' && rvType === rType && rvAkta === aType && rvPeriod === rPeriod && rvNum > 0) {
+      if (rvStatus === 'OPEN' && rvType === rType && rvPeriod === rPeriod && rvNum > 0) {
         if (rvNum < bestNum) {
           bestNum = rvNum;
           bestRow = i + 1;
@@ -254,36 +254,52 @@ function getNextRegisterNumber_(masterSS, regType, aktaType, periodStr) {
 /**
  * Mengembalikan daftar nomor register dari order yang dihapus permanen ke Register_Void_Queue.
  */
-function recycleOrderRegisterNumbers_(masterSS, regItems, deletedOrderId) {
-  if (!regItems || !regItems.length) return 0;
+function recycleOrderRegisterNumbers_(masterSS, entries, deletedOrderId) {
+  if (!entries || !entries.length) return 0;
   const { sVoid } = ensureRegisterSheets_(masterSS);
   const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
-  const nowStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-  const toAppend = [];
-  regItems.forEach(function(item, idx) {
-    const num = Number(item.regNumber || 0);
-    if (!num) return;
-    toAppend.push([
-      'VOID-' + Date.now() + '-' + idx,
-      String(item.regType || 'NOTARIS').trim().toUpperCase(),
-      String(item.aktaType || 'UMUM').trim().toUpperCase(),
-      String(item.regPeriod || 'ALL').trim(),
-      num,
-      String(deletedOrderId || '-'),
-      'OPEN',
-      nowStr
-    ]);
+  const nowStr = Utilities.formatDate(new Date(), tz, 'dd MMM yyyy, HH:mm');
+  const existing = sVoid.getLastRow() > 1 ? sVoid.getDataRange().getValues() : [];
+  const rowsToAdd = [];
+
+  entries.forEach(function(it, idx) {
+    const num = Number(it.regNumber || 0);
+    if (num <= 0) return;
+    const rType = String(it.regType || 'NOTARIS').trim().toUpperCase();
+    if (rType === 'PERIZINAN') return;
+    const aType = 'ALL'; // Aturan resmi 4 buku paten bersama
+    const rPeriod = normalizePeriodCell_(it.regPeriod, rType, tz);
+    const safePer = /^\d{4}-\d{2}$/.test(rPeriod) ? ("'" + rPeriod) : rPeriod;
+
+    // Cegah duplikasi entri OPEN yang sama
+    let dup = false;
+    for (let i = 1; i < existing.length; i++) {
+      if (String(existing[i][6] || '').trim().toUpperCase() === 'OPEN' &&
+          String(existing[i][1] || '').trim().toUpperCase() === rType &&
+          String(existing[i][2] || '').trim().toUpperCase() === aType &&
+          normalizePeriodCell_(existing[i][3], rType, tz) === rPeriod &&
+          Number(existing[i][4] || 0) === num) {
+        dup = true;
+        break;
+      }
+    }
+    if (!dup) {
+      rowsToAdd.push([
+        'VOID-' + Date.now() + '-' + idx,
+        rType, aType, safePer, num,
+        String(deletedOrderId || ''), 'OPEN', nowStr
+      ]);
+    }
   });
-  if (toAppend.length > 0) {
-    sVoid.getRange(sVoid.getLastRow() + 1, 1, toAppend.length, 8).setValues(toAppend);
+
+  if (rowsToAdd.length > 0) {
+    const startR = sVoid.getLastRow() + 1;
+    sVoid.getRange(startR, 1, rowsToAdd.length, 8).setValues(rowsToAdd);
+    sVoid.getRange(startR, 4, rowsToAdd.length, 1).setNumberFormat('@');
   }
-  return toAppend.length;
+  return rowsToAdd.length;
 }
 
-/**
- * Membaca estimasi nomor register berikutnya TANPA mengubah counter / antrean batal.
- * Digunakan oleh Modal Preview Konfirmasi Submit di Menu 1 (Urutan 7C).
- */
 function peekNextRegisterNumber_(masterSS, regType, aktaType, periodStr, simState) {
   const rType = String(regType || 'NOTARIS').trim().toUpperCase();
   if (rType === 'PERIZINAN') {
@@ -302,8 +318,7 @@ function peekNextRegisterNumber_(masterSS, regType, aktaType, periodStr, simStat
       for (let i = 1; i < vRows.length; i++) {
         if (String(vRows[i][6] || '').trim().toUpperCase() === 'OPEN' &&
             String(vRows[i][1] || '').trim().toUpperCase() === rType &&
-            String(vRows[i][2] || '').trim().toUpperCase() === aType &&
-            String(vRows[i][3] || '').trim() === rPeriod) {
+            normalizePeriodCell_(vRows[i][3], String(vRows[i][1] || '').trim().toUpperCase(), tz) === rPeriod) {
           const vn = Number(vRows[i][4] || 0);
           if (vn > 0) voidNums.push(vn);
         }
@@ -317,7 +332,7 @@ function peekNextRegisterNumber_(masterSS, regType, aktaType, periodStr, simStat
       for (let i = 1; i < cRows.length; i++) {
         if (String(cRows[i][0] || '').trim().toUpperCase() === rType &&
             String(cRows[i][1] || '').trim().toUpperCase() === aType &&
-            String(cRows[i][2] || '').trim() === rPeriod) {
+            normalizePeriodCell_(cRows[i][2], String(cRows[i][0] || '').trim().toUpperCase(), tz) === rPeriod) {
           lastNum = Number(cRows[i][3] || 0);
           break;
         }

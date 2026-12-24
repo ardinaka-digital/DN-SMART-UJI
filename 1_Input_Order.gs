@@ -412,7 +412,7 @@ function submitFinalOrderGAS(token, payload, filesList) {
         const repRes = getNextRegisterNumber_(masterSS, repTypeKey, 'ALL', 'ALL');
         repNum = repRes.number;
         const fmtNo = (typeof formatRegisterNumber_ === 'function') ? formatRegisterNumber_(rType, regNum, regPer) : String(regNum);
-        allocatedRegs.push(aType + ' [' + rType + ' ' + fmtNo + ' | Rep ' + (rType === 'PPAT' ? 'PPAT' : 'Notaril') + ' #' + repNum + (regRes.recycled ? '♻' : '') + ']');
+        allocatedRegs.push(aType + ' [' + rType + ' ' + fmtNo + ' | Rep ' + (rType === 'PPAT' ? 'PPAT' : 'Notaril') + ' #' + repNum + ']');
       }
       if (picNm) picAssigned.push(sc.name + ' → ' + picNm);
       const safeRegPer = (regPer && /^\d{4}-\d{2}$/.test(String(regPer))) ? ("'" + regPer) : regPer;
@@ -581,7 +581,7 @@ function allocateRegisterNumbersForOrderGAS(token, orderId, scopeItems) {
 
     if (allocated.length && typeof appendActivityLog_ === 'function') {
       const summary = allocated.map(function(a) {
-        return a.aktaType + ' [' + a.regType + ' #' + a.regNumber + (a.recycled ? '♻' : '') + ']';
+        return a.aktaType + ' [' + a.regType + ' #' + a.regNumber + ']';
       }).join(', ');
       appendActivityLog_(session, cleanOid, 'ALOKASI NOMOR REGISTER', summary);
     }

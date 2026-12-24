@@ -101,20 +101,27 @@ function updateOrderDetailMenu2GAS(token, payload) {
     ]]);
     sOrders.getRange(foundRow, 19).setValue(nowTs);
 
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const curYm = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
     const sScopes = detailSS.getSheetByName('Order_Scopes');
-    const maxCol = Math.max(17, sScopes.getLastColumn() || 17);
+    const maxCol = Math.max(18, sScopes.getLastColumn() || 18);
     const scopeRows = sScopes.getLastRow() > 0 ? sScopes.getRange(1, 1, sScopes.getLastRow(), maxCol).getValues() : [];
-    const header17 = [
+    const header18 = [
       'scope_id', 'order_id', 'category', 'name', 'cost', 'status', 'is_paid', 'paid_at', 'note',
-      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period'
+      'pic_staff_id', 'pic_name', 'comment_count', 'reg_type', 'akta_type', 'objek_note', 'reg_number', 'reg_period', 'repertorium_no'
     ];
-    const keptScopes = [header17];
+    const keptScopes = [header18];
     const oldScopeMap = {};
     for (let i = 1; i < scopeRows.length; i++) {
       const row = scopeRows[i];
       if (String(row[1]) !== orderId) {
         const norm = [];
-        for (let c = 0; c < 17; c++) norm.push(row[c] !== undefined ? row[c] : '');
+        for (let c = 0; c < 18; c++) norm.push(row[c] !== undefined ? row[c] : '');
+        if (norm[16] && /^\d{4}-\d{2}$/.test(String(norm[16]).trim())) norm[16] = "'" + String(norm[16]).trim();
+        else if (norm[16] instanceof Date && typeof normalizePeriodCell_ === 'function') {
+          const np = normalizePeriodCell_(norm[16], String(norm[12] || ''), tz);
+          norm[16] = /^\d{4}-\d{2}$/.test(np) ? ("'" + np) : np;
+        }
         keptScopes.push(norm);
       } else {
         oldScopeMap[String(row[0] || '')] = row;
@@ -123,6 +130,9 @@ function updateOrderDetailMenu2GAS(token, payload) {
 
     const changeNotes = [];
     const seenNewIds = {};
+    const recycledFromEdit = [];
+    const reusedNotices = [];
+
     (payload.scopes || []).forEach((sc, idx) => {
       const sid = String(sc.id || ('SC-' + Date.now() + '-' + idx));
       seenNewIds[sid] = true;
@@ -131,13 +141,37 @@ function updateOrderDetailMenu2GAS(token, payload) {
       const picStaffId = (sc.picStaffId !== undefined && sc.picStaffId !== null) ? String(sc.picStaffId) : (oldR ? String(oldR[9] || '') : '');
       const picName = (sc.picName !== undefined && sc.picName !== null) ? String(sc.picName) : (oldR ? String(oldR[10] || '') : '');
       const commentCount = oldR ? Math.max(Number(oldR[11] || 0), Number(sc.commentCount || 0)) : Number(sc.commentCount || 0);
-      const regType = (sc.regType !== undefined && sc.regType !== null && sc.regType !== '') ? String(sc.regType) : (oldR ? String(oldR[12] || '') : '');
-      const aktaType = (sc.aktaType !== undefined && sc.aktaType !== null && sc.aktaType !== '') ? String(sc.aktaType) : (oldR ? String(oldR[13] || '') : '');
+      const rTypeRaw = String((sc.regType !== undefined && sc.regType !== null && sc.regType !== '') ? sc.regType : (oldR ? (oldR[12] || '') : '')).trim().toUpperCase();
+      const autoPpat = /\b(ajb|skmht|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
+      const regType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
+      const aktaType = (sc.aktaType !== undefined && sc.aktaType !== null && sc.aktaType !== '') ? String(sc.aktaType) : (oldR ? String(oldR[13] || '') : String(sc.name || 'UMUM').toUpperCase());
       const objekNote = (sc.objekNote !== undefined && sc.objekNote !== null) ? String(sc.objekNote) : (oldR ? String(oldR[14] || '') : '');
-      const regNumber = (sc.regNumber !== undefined && sc.regNumber !== null && sc.regNumber !== '') ? sc.regNumber : (oldR ? (oldR[15] || '') : '');
-      const regPeriod = (sc.regPeriod !== undefined && sc.regPeriod !== null && sc.regPeriod !== '') ? String(sc.regPeriod) : (oldR ? String(oldR[16] || '') : '');
+      let regNumber = (sc.regNumber !== undefined && sc.regNumber !== null && sc.regNumber !== '') ? sc.regNumber : (oldR ? (oldR[15] || '') : '');
+      let regPeriod = (sc.regPeriod !== undefined && sc.regPeriod !== null && sc.regPeriod !== '') ? String(sc.regPeriod) : (oldR ? String(oldR[16] || '') : '');
+      let repertoriumNo = (sc.repertoriumNo !== undefined && sc.repertoriumNo !== null && sc.repertoriumNo !== '') ? sc.repertoriumNo : (oldR ? (oldR[17] || '') : '');
 
-      if (!oldR) {
+      // Normalisasi regPeriod yang sudah ada
+      if (regPeriod && typeof normalizePeriodCell_ === 'function') {
+        regPeriod = normalizePeriodCell_(regPeriod, regType, tz);
+      }
+
+      // Jika baris akta BARU ditambahkan di Menu 2 dan belum punya nomor register -> otomatis alokasi (isi nomor kosong dulu!)
+      if (!oldR && (!regNumber || Number(regNumber) <= 0) && regType !== 'PERIZINAN' && typeof getNextRegisterNumber_ === 'function') {
+        const allocPer = (typeof resolveRegisterPeriod_ === 'function')
+          ? resolveRegisterPeriod_(regType, '', tz)
+          : (regType === 'PPAT' ? curYm.slice(0, 4) : curYm);
+        const regRes = getNextRegisterNumber_(masterSS, regType, 'ALL', allocPer);
+        regNumber = regRes.number;
+        regPeriod = regRes.period;
+        const repKey = regType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+        const repRes = getNextRegisterNumber_(masterSS, repKey, 'ALL', 'ALL');
+        repertoriumNo = repRes.number;
+        const fmtNo = (typeof formatRegisterNumber_ === 'function') ? formatRegisterNumber_(regType, regNumber, regPeriod) : String(regNumber);
+        if (regRes.recycled || repRes.recycled) {
+          reusedNotices.push((regType === 'PPAT' ? 'PPAT ' : 'NOTARIL ') + fmtNo + ' (Rep #' + repertoriumNo + ')');
+        }
+        changeNotes.push('Tambah: ' + (sc.name || '-') + ' [' + (regType === 'PPAT' ? 'PPAT ' : 'NOTARIL ') + fmtNo + ' | Rep #' + repertoriumNo + ']' + (picName ? ' (PIC: ' + picName + ')' : ''));
+      } else if (!oldR) {
         changeNotes.push('Tambah: ' + (sc.name || '-') + ' [' + (sc.category || 'Umum') + ']' + (picName ? ' (PIC: ' + picName + ')' : ''));
       } else {
         const oldPic = String(oldR[10] || '').trim();
@@ -153,21 +187,43 @@ function updateOrderDetailMenu2GAS(token, payload) {
         if (oldObj !== objekNote.trim()) changeNotes.push('Ket. Objek "' + (sc.name || '-') + '": ' + (oldObj || '-') + ' -> ' + (objekNote.trim() || '-'));
       }
 
+      const safeRegPer = (regPeriod && /^\d{4}-\d{2}$/.test(String(regPeriod))) ? ("'" + regPeriod) : regPeriod;
       keptScopes.push([
         sid, orderId, sc.category || 'Umum',
         sc.name || '', Number(sc.cost) || 0, sc.status || 'belum',
         Boolean(sc.isPaid), sc.paidAt || '', noteVal,
-        picStaffId, picName, commentCount, regType, aktaType, objekNote, regNumber, regPeriod
+        picStaffId, picName, commentCount, regType, aktaType, objekNote, regNumber, safeRegPer, repertoriumNo
       ]);
     });
+
+    // Lepaskan nomor register & repertorium dari baris akta tunggal yang dihapus di Menu 2
     Object.keys(oldScopeMap).forEach(oldId => {
       if (!seenNewIds[oldId]) {
         const dr = oldScopeMap[oldId];
+        const rTypeDel = String(dr[12] || 'NOTARIS').trim().toUpperCase();
+        const rNumDel = Number(dr[15] || 0);
+        const rRepDel = Number(dr[17] || 0);
+        const rPerDel = (typeof normalizePeriodCell_ === 'function') ? normalizePeriodCell_(dr[16], rTypeDel, tz) : String(dr[16] || 'ALL');
+        if (rTypeDel !== 'PERIZINAN' && rNumDel > 0) {
+          recycledFromEdit.push({ regType: rTypeDel, aktaType: 'ALL', regNumber: rNumDel, regPeriod: rPerDel });
+        }
+        if (rTypeDel !== 'PERIZINAN' && rRepDel > 0) {
+          const repKeyDel = rTypeDel === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+          recycledFromEdit.push({ regType: repKeyDel, aktaType: 'ALL', regNumber: rRepDel, regPeriod: 'ALL' });
+        }
         changeNotes.push('Hapus: ' + String(dr[3] || '-') + ' [' + String(dr[2] || 'Umum') + ']');
       }
     });
+
+    if (recycledFromEdit.length && typeof recycleOrderRegisterNumbers_ === 'function') {
+      recycleOrderRegisterNumbers_(masterSS, recycledFromEdit, orderId);
+    }
+
     sScopes.clearContents();
-    if (keptScopes.length > 0) sScopes.getRange(1, 1, keptScopes.length, 17).setValues(keptScopes);
+    if (keptScopes.length > 0) {
+      sScopes.getRange(1, 1, keptScopes.length, 18).setValues(keptScopes);
+      if (keptScopes.length > 1) sScopes.getRange(2, 17, keptScopes.length - 1, 1).setNumberFormat('@');
+    }
 
     // Sinkronisasi Menu 2 <-> Menu 3: simpan langsung ke 1 sumber utama Order_Akad_Docs
     if (Array.isArray(payload.akadBroughtDocs)) {
@@ -254,21 +310,25 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
       }
     }
 
-    // Kumpulkan nomor register dari Order_Scopes sebelum dihapus untuk di-recycle
+    // Kumpulkan nomor register (PPAT/NOTARIL) DAN Repertorium dari Order_Scopes sebelum dihapus untuk di-recycle
     const regToRecycle = [];
+    const tzDel = Session.getScriptTimeZone() || 'Asia/Jakarta';
     const sScopesPre = detailSS.getSheetByName('Order_Scopes');
     if (sScopesPre && sScopesPre.getLastRow() > 1 && sScopesPre.getLastColumn() >= 17) {
       const srPre = sScopesPre.getDataRange().getValues();
       for (let k = 1; k < srPre.length; k++) {
         if (String(srPre[k][1] || '').trim() === String(orderId).trim()) {
+          const rType = String(srPre[k][12] || 'NOTARIS').trim().toUpperCase();
+          if (rType === 'PERIZINAN') continue;
+          const rPer = (typeof normalizePeriodCell_ === 'function') ? normalizePeriodCell_(srPre[k][16], rType, tzDel) : String(srPre[k][16] || 'ALL');
           const rNum = Number(srPre[k][15] || 0);
+          const rRep = Number(srPre[k][17] || 0);
           if (rNum > 0) {
-            regToRecycle.push({
-              regType: String(srPre[k][12] || 'NOTARIS'),
-              aktaType: String(srPre[k][13] || 'UMUM'),
-              regNumber: rNum,
-              regPeriod: String(srPre[k][16] || 'ALL')
-            });
+            regToRecycle.push({ regType: rType, aktaType: 'ALL', regNumber: rNum, regPeriod: rPer });
+          }
+          if (rRep > 0) {
+            const repKey = rType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+            regToRecycle.push({ regType: repKey, aktaType: 'ALL', regNumber: rRep, regPeriod: 'ALL' });
           }
         }
       }
