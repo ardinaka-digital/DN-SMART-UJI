@@ -16,9 +16,15 @@
         </h3>
         <p class="text-xs text-slate-500 dark:text-slate-400">Isi data dari atas ke bawah dalam satu halaman, lalu pilih Simpan Pending atau Submit OK.</p>
       </div>
-      <button type="button" onclick="initInputFormMenu1()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg">
-        Kosongkan Form
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl p-1 bg-slate-200/80 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+          <button type="button" id="m1-mode-manual-btn" onclick="switchM1InputMode('manual')" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white shadow-xs transition">Input Manual</button>
+          <button type="button" id="m1-mode-bulk-btn" onclick="switchM1InputMode('bulk')" class="px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 transition">Upload Massal Excel</button>
+        </div>
+        <button type="button" id="m1-clear-manual-btn" onclick="initInputFormMenu1()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg">
+          Kosongkan Form
+        </button>
+      </div>
     </div>
 
     <div id="m1-draft-restore-banner" class="hidden mx-5 mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -28,6 +34,56 @@
         <button type="button" onclick="discardLocalDraftM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">Buang</button>
       </div>
     </div>
+    <!-- PANEL UPLOAD MASSAL EXCEL (URUTAN 8 / UPDATE 9) -->
+    <div id="m1-bulk-panel" class="hidden p-5 sm:p-6 space-y-5">
+      <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">1. Kategori Default &amp; Template Excel (.xlsx)</h4>
+            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300">Unduh template, isi daftar konsumen (multi jenis akta pisahkan dengan tanda <code>;</code>), lalu upload file Excel.</p>
+          </div>
+          <button type="button" onclick="downloadBulkTemplateM1()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5 shrink-0">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Unduh Template .xlsx</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div>
+            <label class="block font-bold mb-1">Jenis Kustomer Default</label>
+            <select id="m1-bulk-default-tipe" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 font-semibold outline-none">
+              <option value="Bank">Bank</option>
+              <option value="Developer">Developer</option>
+              <option value="PT">PT / Perusahaan</option>
+              <option value="Individu">Individu / Perorangan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Nama Bank / Mitra Default (Opsional)</label>
+            <input type="text" id="m1-bulk-default-mitra" placeholder="Mis: Bank Jatim" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">2. Upload File Excel (.xlsx / .xls / .csv)</label>
+            <input type="file" id="m1-bulk-file-input" accept=".xlsx,.xls,.csv" onchange="handleBulkExcelUploadM1(this)"
+              class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-indigo-400 text-[11px] font-semibold cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <div id="m1-bulk-summary-bar" class="hidden flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+        <div class="font-bold text-slate-800 dark:text-slate-100">
+          <span id="m1-bulk-count-text">0 order</span> siap ditinjau. <span class="text-slate-500 font-normal">Biaya boleh diisi sekarang lewat pop-up atau dilengkapi nanti di Menu 2.</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="clearBulkRowsM1()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200">Bersihkan Daftar</button>
+          <button type="button" id="m1-bulk-submit-btn" onclick="submitBulkOrdersM1()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md">Submit Semua ke Monitor</button>
+        </div>
+      </div>
+
+      <div id="m1-bulk-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data Excel di-upload. Unduh template atau pilih file .xlsx untuk mulai.</div>
+      </div>
+    </div>
+
     <form id="order-input-form" class="p-5 sm:p-6 space-y-6" onsubmit="return false;" oninput="markDirtyM1_()" onchange="markDirtyM1_()">
       <input type="hidden" id="editing-pending-id" value="" />
       <input type="hidden" id="editing-drive-folder-id" value="" />
@@ -214,6 +270,58 @@
     <div id="pending-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
 </section>
+
+<!-- MODAL BULK: BIAYA & PIC (DENGAN TERAPKAN KE SEMUA) -->
+<div id="m1-bulk-scope-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <h4 class="text-sm font-extrabold">Atur Pekerjaan, Biaya &amp; PIC</h4>
+        <p id="m1-bulk-scope-subtitle" class="text-[11px] text-slate-300">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m1-bulk-scope-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+      <div class="flex flex-wrap gap-1.5">
+        <input type="text" id="m1-bulk-add-sc-name" placeholder="Tambah pekerjaan baru..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
+        <input type="number" id="m1-bulk-add-sc-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
+        <button type="button" onclick="addScopeInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white font-bold">+ Tambah</button>
+      </div>
+      <div id="m1-bulk-scope-list" class="space-y-2"></div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2 shrink-0 text-xs">
+      <button type="button" onclick="applyBulkScopesToAllM1()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Terapkan ke Semua Order</button>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('m1-bulk-scope-modal')" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Selesai</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BULK: DOKUMEN AKAD (DENGAN TERAPKAN KE SEMUA) -->
+<div id="m1-bulk-docs-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[86vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <h4 class="text-sm font-extrabold">Atur Dokumen Akad Bawaan</h4>
+        <p id="m1-bulk-docs-subtitle" class="text-[11px] text-slate-300">-</p>
+      </div>
+      <button type="button" onclick="closeModal('m1-bulk-docs-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
+    </div>
+    <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+      <div class="flex gap-1.5">
+        <input type="text" id="m1-bulk-add-doc-name" placeholder="Tambah nama dokumen akad..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none" />
+        <button type="button" onclick="addDocInBulkModalM1()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white font-bold">+ Tambah</button>
+      </div>
+      <div id="m1-bulk-docs-list" class="space-y-1.5"></div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2 shrink-0 text-xs">
+      <button type="button" onclick="applyBulkDocsToAllM1()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Terapkan ke Semua Order</button>
+      <button type="button" onclick="closeModal('m1-bulk-docs-modal')" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Selesai</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- MODAL REVIEW & KONFIRMASI INPUT ORDER -->
 <div id="review-confirm-modal" class="hidden fixed inset-0 z-[85] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -1505,4 +1613,365 @@
         </div>`;
     }).join('');
   }
+
+  // =====================================================================
+  // URUTAN 8 (UPDATE 9): UPLOAD MASSAL EXCEL VIA SHEETJS DI MENU 1
+  // =====================================================================
+  var m1BulkRows = [];
+  var m1ActiveBulkIdx = -1;
+  var M1_BULK_DEFAULT_DOCS = ['KTP Suami / Istri', 'Kartu Keluarga (KK)', 'NPWP', 'Buku Nikah', 'Sertifikat Asli (SHGB/SHM)', 'SPPK / OL Bank', 'PBB & STTS Terbaru', 'IMB / PBG'];
+
+  function switchM1InputMode(mode) {
+    const isBulk = mode === 'bulk';
+    document.getElementById('order-input-form')?.classList.toggle('hidden', isBulk);
+    document.getElementById('m1-clear-manual-btn')?.classList.toggle('hidden', isBulk);
+    document.getElementById('m1-bulk-panel')?.classList.toggle('hidden', !isBulk);
+    document.getElementById('m1-draft-restore-banner')?.classList.toggle('hidden', isBulk || !document.getElementById('m1-draft-restore-banner')?.dataset?.hasDraft);
+
+    const bMan = document.getElementById('m1-mode-manual-btn');
+    const bBlk = document.getElementById('m1-mode-bulk-btn');
+    if (bMan && bBlk) {
+      bMan.className = !isBulk ? 'px-3 py-1.5 rounded-lg bg-blue-700 text-white shadow-xs transition' : 'px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 transition';
+      bBlk.className = isBulk ? 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white shadow-xs transition' : 'px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 transition';
+    }
+    const titleEl = document.getElementById('form-mode-title');
+    if (titleEl) titleEl.textContent = isBulk ? 'Upload Massal Order (Excel)' : 'Input Order Baru Notaris';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+
+  function ensureSheetJsLoadedM1_(callback) {
+    if (typeof XLSX !== 'undefined') return callback();
+    const urls = [
+      'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+      'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+    ];
+    let i = 0;
+    showToast('Memuat modul Excel...', 'info');
+    function tryNext() {
+      if (typeof XLSX !== 'undefined') return callback();
+      if (i >= urls.length) return showToast('Gagal memuat modul Excel (cek koneksi internet).', 'error');
+      const sc = document.createElement('script');
+      sc.src = urls[i++];
+      sc.onload = function() {
+        if (typeof XLSX !== 'undefined') callback();
+        else tryNext();
+      };
+      sc.onerror = tryNext;
+      document.head.appendChild(sc);
+    }
+    tryNext();
+  }
+
+  function parseExcelDateM1_(val) {
+    if (val === '' || val === null || val === undefined) return '';
+    if (val instanceof Date && !isNaN(val)) return val.toISOString().slice(0, 10);
+    if (typeof val === 'number' && val > 20000 && val < 90000) {
+      const utcDays = Math.floor(val - 25569);
+      const d = new Date(utcDays * 86400 * 1000);
+      if (!isNaN(d)) return d.toISOString().slice(0, 10);
+    }
+    return String(val).trim().slice(0, 10);
+  }
+
+  function downloadBulkTemplateM1() {
+    if (typeof XLSX === 'undefined') return ensureSheetJsLoadedM1_(function() { downloadBulkTemplateM1(); });
+    const defTipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
+    const defMitra = (document.getElementById('m1-bulk-default-mitra')?.value || 'Bank Jatim').trim();
+    const today = new Date().toISOString().slice(0, 10);
+    const wsData = [
+      ['Nama Konsumen', 'Jenis Kustomer', 'Nama Bank / Mitra', 'Cabang Bank', 'Kacab / PIC Bank', 'Jenis Akta (pisahkan ;)', 'Ket. Objek / SHGB/HM', 'Tanggal Akad (YYYY-MM-DD)', 'Rencana Selesai (YYYY-MM-DD)', 'No. Akad'],
+      ['Budi Santoso', defTipe, defMitra, 'Cabang Batam', 'Bpk. Andi', 'PK (Perjanjian Kredit); AJB (Akta Jual Beli); SKMHT; APHT', 'SHGB 1234', today, '', '001/PK/2026'],
+      ['Siti Aminah', defTipe, defMitra, 'Cabang Batam', 'Bpk. Andi', 'AJB (Akta Jual Beli); APHT', 'SHM 5678', today, '', '002/PK/2026']
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template_Order_Massal');
+    XLSX.writeFile(wb, 'Template_Order_Massal_DN_Smart.xlsx');
+    showToast('Template Excel berhasil diunduh.', 'success');
+  }
+
+  function handleBulkExcelUploadM1(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (typeof XLSX === 'undefined') return ensureSheetJsLoadedM1_(function() { handleBulkExcelUploadM1(inputEl); });
+    const defTipe = (document.getElementById('m1-bulk-default-tipe')?.value || 'Bank');
+    const defMitra = (document.getElementById('m1-bulk-default-mitra')?.value || '').trim();
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        if (rows.length < 2) return showToast('File Excel kosong atau tidak memiliki baris data.', 'error');
+
+        const parsed = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          const konsumen = String(r[0] || '').trim();
+          if (!konsumen) continue;
+          const tipe = String(r[1] || defTipe).trim() || defTipe;
+          const mitra = String(r[2] || defMitra).trim();
+          const cabang = String(r[3] || '').trim();
+          const kacab = String(r[4] || '').trim();
+          const rawAkta = String(r[5] || '').trim();
+          const rawObj = String(r[6] || '').trim();
+          const tglAkad = parseExcelDateM1_(r[7]);
+          const tglSelesai = parseExcelDateM1_(r[8]);
+          const noAkad = String(r[9] || '').trim();
+
+          const aktaParts = rawAkta ? rawAkta.split(/[;+]/).map(x => x.trim()).filter(Boolean) : ['AJB (Akta Jual Beli)'];
+          const objParts = rawObj ? rawObj.split('|').map(x => x.trim()) : [];
+          const scopes = aktaParts.map((nm, idx) => {
+            const rt = typeof guessRegType7C_ === 'function' ? guessRegType7C_(nm) : 'NOTARIS';
+            const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
+            return {
+              category: nm,
+              name: nm,
+              aktaType: nm,
+              cost: 0,
+              selected: true,
+              regType: rt,
+              objekNote: objParts[idx] || (objParts.length === 1 ? objParts[0] : ''),
+              picStaffId: defPic ? defPic.picStaffId : '',
+              picName: defPic ? defPic.picName : ''
+            };
+          });
+
+          parsed.push({
+            konsumen: konsumen,
+            kategoriTipe: tipe,
+            bankNama: tipe === 'Bank' ? mitra : '',
+            bankCabang: tipe === 'Bank' ? cabang : '',
+            bankKacab: tipe === 'Bank' ? kacab : '',
+            kategoriNama: tipe === 'Bank' ? [mitra, cabang].filter(Boolean).join(' - ') : mitra,
+            jenisAkta: aktaParts.join(' + '),
+            noShgb: rawObj,
+            tglAkad: tglAkad,
+            tglSelesai: tglSelesai,
+            noAkad: noAkad,
+            selectedScopes: scopes,
+            akadBroughtDocs: []
+          });
+        }
+
+        if (!parsed.length) return showToast('Tidak ada baris konsumen valid ditemukan.', 'error');
+        m1BulkRows = parsed;
+        renderBulkCardsM1();
+        showToast('Berhasil membaca ' + parsed.length + ' order dari Excel.', 'success');
+      } catch (err) {
+        showToast('Gagal membaca file Excel: ' + (err.message || err), 'error');
+      }
+      inputEl.value = '';
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderBulkCardsM1() {
+    const grid = document.getElementById('m1-bulk-cards-grid');
+    const bar = document.getElementById('m1-bulk-summary-bar');
+    const cnt = document.getElementById('m1-bulk-count-text');
+    if (!grid) return;
+
+    if (!m1BulkRows.length) {
+      bar?.classList.add('hidden');
+      grid.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">Belum ada data Excel di-upload. Unduh template atau pilih file .xlsx untuk mulai.</div>';
+      return;
+    }
+
+    bar?.classList.remove('hidden');
+    if (cnt) cnt.textContent = m1BulkRows.length + ' order';
+
+    grid.innerHTML = m1BulkRows.map((o, idx) => {
+      const scopes = o.selectedScopes || [];
+      const totalBiaya = scopes.reduce((a, s) => a + (Number(s.cost) || 0), 0);
+      const zeroCount = scopes.filter(s => (Number(s.cost) || 0) <= 0).length;
+      const docsCount = (o.akadBroughtDocs || []).length;
+      const badges = scopes.map(s => {
+        const cls = s.regType === 'PPAT' ? 'bg-indigo-100 text-indigo-800' : (s.regType === 'PERIZINAN' ? 'bg-amber-100 text-amber-900' : 'bg-purple-100 text-purple-800');
+        return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${cls}">${escapeHtml(s.name)}</span>`;
+      }).join(' ');
+      return `
+        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border ${zeroCount ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'} shadow-xs space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-extrabold text-sm text-slate-900 dark:text-white truncate">${idx + 1}. ${escapeHtml(o.konsumen)}</div>
+                <div class="text-[10px] text-slate-500 truncate">${escapeHtml(o.kategoriTipe)} • ${escapeHtml(o.kategoriNama || '-')}</div>
+              </div>
+              <button type="button" onclick="removeBulkRowM1(${idx})" title="Hapus" class="text-rose-500 hover:text-rose-700 font-bold text-xs shrink-0">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-1">${badges}</div>
+            <div class="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
+              <span class="font-extrabold ${totalBiaya > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}">${totalBiaya > 0 ? formatRupiah(totalBiaya) : '⚠ Biaya Rp0'}</span>
+              <span class="text-[10px] text-slate-500">${docsCount} dok. akad</span>
+            </div>
+          </div>
+          <div class="flex gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <button type="button" onclick="openBulkScopeModalM1(${idx})" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-200 font-bold text-[11px]">Biaya &amp; PIC</button>
+            <button type="button" onclick="openBulkDocsModalM1(${idx})" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-bold text-[11px]">Dokumen Akad</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function removeBulkRowM1(idx) {
+    const o = m1BulkRows[idx];
+    if (!o) return;
+    showAppConfirm('Hapus dari Daftar Massal?', 'Hapus "' + o.konsumen + '" dari antrean upload massal?', function() {
+      m1BulkRows.splice(idx, 1);
+      renderBulkCardsM1();
+    }, { isDanger: true, confirmText: 'Ya, Hapus' });
+  }
+
+  function clearBulkRowsM1() {
+    if (!m1BulkRows.length) return;
+    showAppConfirm('Bersihkan Semua?', 'Hapus seluruh ' + m1BulkRows.length + ' order dari daftar review massal?', function() {
+      m1BulkRows = [];
+      renderBulkCardsM1();
+    }, { isDanger: true, confirmText: 'Bersihkan' });
+  }
+
+  function openBulkScopeModalM1(idx) {
+    m1ActiveBulkIdx = idx;
+    const o = m1BulkRows[idx];
+    if (!o) return;
+    document.getElementById('m1-bulk-scope-subtitle').textContent = (idx + 1) + '. ' + o.konsumen;
+    renderBulkScopeListM1();
+    document.getElementById('m1-bulk-scope-modal').classList.remove('hidden');
+  }
+
+  function renderBulkScopeListM1() {
+    const box = document.getElementById('m1-bulk-scope-list');
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!box || !o) return;
+    box.innerHTML = (o.selectedScopes || []).map((s, si) => {
+      const picOpts = (window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${s.picStaffId === st.staffId ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('');
+      return `
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold">${escapeHtml(s.name)} <span class="text-[9px] px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${escapeHtml(s.regType === 'NOTARIS' ? 'NOTARIL' : s.regType)}</span></span>
+            <button type="button" onclick="m1BulkRows[m1ActiveBulkIdx].selectedScopes.splice(${si}, 1); renderBulkScopeListM1(); renderBulkCardsM1();" class="text-rose-500 font-bold text-[11px]">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" min="0" value="${Number(s.cost) || 0}" onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].cost=Number(this.value)||0; renderBulkCardsM1();" placeholder="Biaya (Rp)" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-bold text-right" />
+            <select onchange="m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picStaffId=this.value; m1BulkRows[m1ActiveBulkIdx].selectedScopes[${si}].picName=this.selectedIndex>0?this.options[this.selectedIndex].text:'';" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 font-semibold">
+              <option value="">-- Pilih PIC --</option>${picOpts}
+            </select>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addScopeInBulkModalM1() {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    const nm = (document.getElementById('m1-bulk-add-sc-name')?.value || '').trim();
+    const cost = Number(document.getElementById('m1-bulk-add-sc-cost')?.value || 0);
+    if (!o || !nm) return;
+    const rt = typeof guessRegType7C_ === 'function' ? guessRegType7C_(nm) : 'NOTARIS';
+    const defPic = typeof findDefaultPicM1_ === 'function' ? findDefaultPicM1_(nm, nm) : null;
+    o.selectedScopes.push({ category: nm, name: nm, aktaType: nm, cost: cost, selected: true, regType: rt, objekNote: '', picStaffId: defPic ? defPic.picStaffId : '', picName: defPic ? defPic.picName : '' });
+    document.getElementById('m1-bulk-add-sc-name').value = '';
+    document.getElementById('m1-bulk-add-sc-cost').value = '';
+    renderBulkScopeListM1();
+    renderBulkCardsM1();
+  }
+
+  function applyBulkScopesToAllM1() {
+    const src = m1BulkRows[m1ActiveBulkIdx];
+    if (!src) return;
+    const tpl = (src.selectedScopes || []).map(s => Object.assign({}, s, { objekNote: '' }));
+    m1BulkRows.forEach((o, i) => {
+      if (i === m1ActiveBulkIdx) return;
+      const keepObj = (o.selectedScopes && o.selectedScopes[0]) ? (o.selectedScopes[0].objekNote || '') : '';
+      o.selectedScopes = tpl.map(s => Object.assign({}, s, { objekNote: keepObj }));
+      o.jenisAkta = o.selectedScopes.map(s => s.name).join(' + ');
+    });
+    renderBulkCardsM1();
+    showToast('Template Biaya & PIC diterapkan ke seluruh ' + m1BulkRows.length + ' order.', 'success');
+  }
+
+  function openBulkDocsModalM1(idx) {
+    m1ActiveBulkIdx = idx;
+    const o = m1BulkRows[idx];
+    if (!o) return;
+    document.getElementById('m1-bulk-docs-subtitle').textContent = (idx + 1) + '. ' + o.konsumen;
+    renderBulkDocsListM1();
+    document.getElementById('m1-bulk-docs-modal').classList.remove('hidden');
+  }
+
+  function renderBulkDocsListM1() {
+    const box = document.getElementById('m1-bulk-docs-list');
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!box || !o) return;
+    const curDocs = o.akadBroughtDocs || [];
+    const allNames = Array.from(new Set(M1_BULK_DEFAULT_DOCS.concat(curDocs)));
+    box.innerHTML = allNames.map(dn => {
+      const checked = curDocs.includes(dn);
+      return `<label class="flex items-center gap-2 p-2 rounded-lg border ${checked ? 'bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:border-blue-700' : 'bg-slate-50 border-slate-200 dark:bg-slate-800/50 dark:border-slate-700'} cursor-pointer">
+        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkDocM1('${escapeHtml(dn)}', this.checked)" class="accent-blue-700" />
+        <span class="font-semibold">${escapeHtml(dn)}</span>
+      </label>`;
+    }).join('');
+  }
+
+  function toggleBulkDocM1(name, checked) {
+    const o = m1BulkRows[m1ActiveBulkIdx];
+    if (!o) return;
+    if (!Array.isArray(o.akadBroughtDocs)) o.akadBroughtDocs = [];
+    if (checked && !o.akadBroughtDocs.includes(name)) o.akadBroughtDocs.push(name);
+    if (!checked) o.akadBroughtDocs = o.akadBroughtDocs.filter(x => x !== name);
+    renderBulkCardsM1();
+  }
+
+  function addDocInBulkModalM1() {
+    const nm = (document.getElementById('m1-bulk-add-doc-name')?.value || '').trim();
+    if (!nm) return;
+    toggleBulkDocM1(nm, true);
+    document.getElementById('m1-bulk-add-doc-name').value = '';
+    renderBulkDocsListM1();
+  }
+
+  function applyBulkDocsToAllM1() {
+    const src = m1BulkRows[m1ActiveBulkIdx];
+    if (!src) return;
+    const tpl = (src.akadBroughtDocs || []).slice();
+    m1BulkRows.forEach((o, i) => {
+      if (i !== m1ActiveBulkIdx) o.akadBroughtDocs = tpl.slice();
+    });
+    renderBulkCardsM1();
+    showToast('Daftar Dokumen Akad diterapkan ke seluruh ' + m1BulkRows.length + ' order.', 'success');
+  }
+
+  function submitBulkOrdersM1() {
+    if (!hasPermAction('canEdit')) return showAppAlert('Akses Ditolak', 'Akun Anda tidak memiliki izin membuat order massal.', 'error');
+    if (!m1BulkRows.length) return showToast('Daftar order massal masih kosong.', 'error');
+    showAppConfirm(
+      'Submit ' + m1BulkRows.length + ' Order ke Monitor?',
+      'Sistem akan membuat folder Drive, menyimpan seluruh order ke Menu 2, dan mengalokasikan nomor register resmi (Buku PPAT / NOTARIL & Repertorium).',
+      function() {
+        const btn = document.getElementById('m1-bulk-submit-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Semua ke Monitor'; }
+            showToast(res.message || 'Upload massal berhasil.', 'success');
+            m1BulkRows = [];
+            renderBulkCardsM1();
+            loadInitialWorkspaceData();
+          })
+          .withFailureHandler(function(err) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Semua ke Monitor'; }
+            showAppAlert('Gagal Upload Massal', (err && err.message) || 'Terjadi kesalahan.', 'error');
+          })
+          .submitBulkOrdersGAS(window.DN_SESSION.token, m1BulkRows);
+      },
+      { confirmText: 'Ya, Submit Semua' }
+    );
+  }
+
 </script>

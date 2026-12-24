@@ -384,7 +384,7 @@ function submitFinalOrderGAS(token, payload, filesList) {
       const picId = String(sc.picStaffId || '').trim();
       const picNm = String(sc.picName || '').trim();
       const rTypeRaw = String(sc.regType || '').trim().toUpperCase();
-      const autoPpat = /\b(ajb|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
+      const autoPpat = /\b(ajb|skmht|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
       const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
       const aType = String(sc.aktaType || sc.name || 'UMUM').trim().toUpperCase();
       const objNote = String(sc.objekNote || '').trim();
@@ -406,13 +406,16 @@ function submitFinalOrderGAS(token, payload, filesList) {
         allocatedRegs.push(aType + ' [' + rType + ' ' + fmtNo + ' | Rep ' + (rType === 'PPAT' ? 'PPAT' : 'Notaril') + ' #' + repNum + (regRes.recycled ? '♻' : '') + ']');
       }
       if (picNm) picAssigned.push(sc.name + ' → ' + picNm);
+      const safeRegPer = (regPer && /^\d{4}-\d{2}$/.test(String(regPer))) ? ("'" + regPer) : regPer;
       return [
         sid, orderId, sc.category || 'Umum', sc.name || '-', Number(sc.cost) || 0,
-        'belum', false, '', '', picId, picNm, 0, rType, aType, objNote, regNum, regPer
+        'belum', false, '', '', picId, picNm, 0, rType, aType, objNote, regNum, safeRegPer, repNum
       ];
     });
     if (scopeRowsToWrite.length > 0) {
-      sScopes.getRange(sScopes.getLastRow() + 1, 1, scopeRowsToWrite.length, 17).setValues(scopeRowsToWrite);
+      const startRowSc = sScopes.getLastRow() + 1;
+      sScopes.getRange(startRowSc, 1, scopeRowsToWrite.length, 18).setValues(scopeRowsToWrite);
+      sScopes.getRange(startRowSc, 17, scopeRowsToWrite.length, 1).setNumberFormat('@');
     }
 
     let sAkad = detailSS.getSheetByName('Order_Akad_Docs') || detailSS.insertSheet('Order_Akad_Docs');
@@ -574,5 +577,145 @@ function allocateRegisterNumbersForOrderGAS(token, orderId, scopeItems) {
       appendActivityLog_(session, cleanOid, 'ALOKASI NOMOR REGISTER', summary);
     }
     return { success: true, allocated: allocated, message: allocated.length + ' nomor register berhasil dialokasikan.' };
+  });
+}
+
+
+/**
+ * URUTAN 8 (UPDATE 9): Submit Massal Order dari Upload Excel (SheetJS)
+ * Menggunakan aturan resmi 4 buku register: PPAT (tahunan), NOTARIL (bulanan),
+ * Repertorium PPAT (seumur hidup), Repertorium NOTARIL (seumur hidup).
+ */
+function submitBulkOrdersGAS(token, ordersList) {
+  const session = getSessionFromToken(token);
+  assertStaffPermissionGAS(session, 'menu1', 'canEdit');
+  if (!Array.isArray(ordersList) || ordersList.length === 0) {
+    throw new Error('Daftar order massal kosong.');
+  }
+
+  return runWithLock(function() {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const logsSS = SpreadsheetApp.openById(session.dbLogsId);
+    setupSheetMenu1(masterSS, detailSS);
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
+    const nowDate = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+    const nowTs = Utilities.formatDate(new Date(), tz, 'dd MMM yyyy, HH:mm');
+    const yearStr = Utilities.formatDate(new Date(), tz, 'yyyy');
+    const rootFolder = DriveApp.getFolderById(session.rootFolderId);
+
+    // Cari atau buat folder tahun
+    let yearFolder = null;
+    const yfIt = rootFolder.getFoldersByName(yearStr);
+    if (yfIt.hasNext()) yearFolder = yfIt.next();
+    else yearFolder = rootFolder.createFolder(yearStr);
+
+    const sOrders = masterSS.getSheetByName('Orders');
+    const sScopes = ensureOrderScopesRegisterCols_(detailSS);
+    let sAkad = detailSS.getSheetByName('Order_Akad_Docs') || detailSS.insertSheet('Order_Akad_Docs');
+    if (sAkad.getLastRow() === 0) {
+      sAkad.appendRow(['akad_doc_id', 'order_id', 'name', 'status', 'updated_at', 'note', 'fisik_status', 'doc_type', 'ref_number']);
+      sAkad.setFrozenRows(1);
+    } else if (sAkad.getLastColumn() < 9) {
+      sAkad.getRange(1, 7, 1, 3).setValues([['fisik_status', 'doc_type', 'ref_number']]);
+    }
+    let sLogs = logsSS.getSheetByName('Activity_Logs') || logsSS.getSheets()[0].setName('Activity_Logs');
+    if (sLogs.getLastRow() === 0) sLogs.appendRow(['log_id', 'order_id', 'timestamp', 'actor', 'action', 'note']);
+
+    const orderBatch = [];
+    const scopeBatch = [];
+    const akadBatch = [];
+    const logBatch = [];
+    const createdIds = [];
+    const actorLabel = (session.nama || session.namaNotaris || session.username) + ' (@' + session.username + ')';
+
+    for (let oi = 0; oi < ordersList.length; oi++) {
+      const payload = ordersList[oi] || {};
+      const konsumen = String(payload.konsumen || '').trim();
+      if (!konsumen) continue;
+
+      const orderId = 'ORD-' + Math.floor(10000 + Math.random() * 89999) + (oi > 0 ? oi : '');
+      const safeName = konsumen.replace(/[\\/:*?"<>|]/g, '_');
+      const orderFolder = yearFolder.createFolder(orderId + ' - ' + safeName);
+
+      const tipe = String(payload.kategoriTipe || 'Bank').trim();
+      const bankNama = tipe === 'Bank' ? String(payload.bankNama || '').trim() : '';
+      const bankCabang = tipe === 'Bank' ? String(payload.bankCabang || '').trim() : '';
+      const bankKacab = tipe === 'Bank' ? String(payload.bankKacab || '').trim() : '';
+      const kategoriNama = String(payload.kategoriNama || (tipe === 'Bank' ? [bankNama, bankCabang].filter(Boolean).join(' - ') : '')).trim();
+      const scopes = Array.isArray(payload.selectedScopes) ? payload.selectedScopes : [];
+      const jenisAkta = String(payload.jenisAkta || scopes.map(s => s.name).filter(Boolean).join(' + ')).trim();
+      const noShgb = String(payload.noShgb || scopes.map(s => s.objekNote).filter(Boolean).join(' | ')).trim();
+
+      orderBatch.push([
+        orderId, konsumen, tipe, bankNama, bankCabang, bankKacab,
+        kategoriNama, jenisAkta, String(payload.tglAkad || ''), String(payload.noAkad || ''),
+        noShgb, String(payload.tglSelesai || ''), String(payload.tglAkta || ''), String(payload.noAkta || ''),
+        false, '', orderFolder.getId(), nowDate, nowTs
+      ]);
+
+      const allocatedRegs = [];
+      scopes.forEach(function(sc, idx) {
+        const sid = 'SC-' + Date.now() + '-' + oi + '-' + idx;
+        const rTypeRaw = String(sc.regType || '').trim().toUpperCase();
+        const autoPpat = /\b(ajb|skmht|apht|aphb|hibah|waris|tukar)\b/i.test(String(sc.name || ''));
+        const rType = (rTypeRaw === 'PPAT' || rTypeRaw === 'NOTARIS' || rTypeRaw === 'PERIZINAN') ? rTypeRaw : (autoPpat ? 'PPAT' : 'NOTARIS');
+        const aType = String(sc.aktaType || sc.name || 'UMUM').trim().toUpperCase();
+        const objNote = String(sc.objekNote || '').trim();
+        const period = (typeof resolveRegisterPeriod_ === 'function')
+          ? resolveRegisterPeriod_(rType, '', tz)
+          : (rType === 'PPAT' ? yearStr : (rType === 'NOTARIS' ? Utilities.formatDate(new Date(), tz, 'yyyy-MM') : 'NONE'));
+        let regNum = '';
+        let regPer = period;
+        let repNum = '';
+        if (rType !== 'PERIZINAN' && typeof getNextRegisterNumber_ === 'function') {
+          const regRes = getNextRegisterNumber_(masterSS, rType, 'ALL', period);
+          regNum = regRes.number;
+          regPer = regRes.period;
+          const repTypeKey = rType === 'PPAT' ? 'REPERTORIUM_PPAT' : 'REPERTORIUM_NOTARIS';
+          const repRes = getNextRegisterNumber_(masterSS, repTypeKey, 'ALL', 'ALL');
+          repNum = repRes.number;
+          const fmtNo = (typeof formatRegisterNumber_ === 'function') ? formatRegisterNumber_(rType, regNum, regPer) : String(regNum);
+          allocatedRegs.push(aType + ' [' + (rType === 'NOTARIS' ? 'NOTARIL' : 'PPAT') + ' ' + fmtNo + ' | Rep #' + repNum + ']');
+        }
+        const safeRegPer = (regPer && /^\d{4}-\d{2}$/.test(String(regPer))) ? ("'" + regPer) : regPer;
+        scopeBatch.push([
+          sid, orderId, String(sc.category || sc.name || 'Umum'), String(sc.name || '-'), Number(sc.cost) || 0,
+          'belum', false, '', '', String(sc.picStaffId || ''), String(sc.picName || ''), 0,
+          rType, aType, objNote, regNum, safeRegPer, repNum
+        ]);
+      });
+
+      const akadDocs = Array.isArray(payload.akadBroughtDocs) ? payload.akadBroughtDocs : [];
+      akadDocs.forEach(function(docName, dIdx) {
+        const cleanDoc = String(docName || '').trim();
+        if (!cleanDoc) return;
+        akadBatch.push(['AD-' + Date.now() + '-' + oi + '-' + dIdx, orderId, cleanDoc, 'di_mitra', nowDate, 'Dibawa saat akad (Upload Massal).', 'belum', 'awal', '']);
+      });
+
+      logBatch.push([
+        'LOG-' + Date.now() + '-' + oi, orderId, nowTs, actorLabel,
+        'INPUT ORDER MASSAL EXCEL',
+        'Upload massal ' + konsumen + (allocatedRegs.length ? (' • ' + allocatedRegs.join(', ')) : '')
+      ]);
+      createdIds.push(orderId);
+    }
+
+    if (orderBatch.length > 0) sOrders.getRange(sOrders.getLastRow() + 1, 1, orderBatch.length, 19).setValues(orderBatch);
+    if (scopeBatch.length > 0) {
+      const startSc = sScopes.getLastRow() + 1;
+      sScopes.getRange(startSc, 1, scopeBatch.length, 18).setValues(scopeBatch);
+      sScopes.getRange(startSc, 17, scopeBatch.length, 1).setNumberFormat('@');
+    }
+    if (akadBatch.length > 0) sAkad.getRange(sAkad.getLastRow() + 1, 1, akadBatch.length, 9).setValues(akadBatch);
+    if (logBatch.length > 0) sLogs.getRange(sLogs.getLastRow() + 1, 1, logBatch.length, 6).setValues(logBatch);
+
+    return {
+      success: true,
+      count: createdIds.length,
+      orderIds: createdIds,
+      message: createdIds.length + ' order massal berhasil masuk ke Monitor beserta folder Drive & nomor register.'
+    };
   });
 }
