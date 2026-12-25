@@ -256,11 +256,45 @@ function getInitialWorkspaceData(token) {
       }
     }
   }
+  const reportPpatMap = {};
+  const sRepPpat = detailSS.getSheetByName('Report_PPAT_Data');
+  if (sRepPpat && sRepPpat.getLastRow() > 1) {
+    const pr = sRepPpat.getDataRange().getValues();
+    for (let i = 1; i < pr.length; i++) {
+      const sid = String(pr[i][1] || '').trim();
+      if (!sid) continue;
+      reportPpatMap[sid] = {
+        reportId: String(pr[i][0] || ''), scopeId: sid, orderId: String(pr[i][2] || ''), periode: String(pr[i][3] || ''), noUrut: String(pr[i][4] || ''),
+        noAkta: String(pr[i][5] || ''), tglAkta: formatCellStringMenu1_(pr[i][6], tz, 'yyyy-MM-dd'), bentukPerbuatan: String(pr[i][7] || ''),
+        pihakMengalihkan: String(pr[i][8] || ''), pihakMenerima: String(pr[i][9] || ''), jenisNomorHak: String(pr[i][10] || ''),
+        letakTanah: String(pr[i][11] || ''), luasTanah: String(pr[i][12] || ''), luasBangunan: String(pr[i][13] || ''),
+        nilaiTransaksi: String(pr[i][14] || ''), nopSppt: String(pr[i][15] || ''), njop: String(pr[i][16] || ''),
+        tglSsb: formatCellStringMenu1_(pr[i][17], tz, 'yyyy-MM-dd'), nilaiSsb: String(pr[i][18] || ''), updatedAt: String(pr[i][19] || '')
+      };
+    }
+  }
+  const reportNotMap = {};
+  const sRepNot = detailSS.getSheetByName('Report_Notaris_Data');
+  if (sRepNot && sRepNot.getLastRow() > 1) {
+    const nr = sRepNot.getDataRange().getValues();
+    for (let i = 1; i < nr.length; i++) {
+      const sid = String(nr[i][1] || '').trim();
+      if (!sid) continue;
+      reportNotMap[sid] = {
+        reportId: String(nr[i][0] || ''), scopeId: sid, orderId: String(nr[i][2] || ''), periode: String(nr[i][3] || ''), noUrut: String(nr[i][4] || ''),
+        noRepertorium: String(nr[i][5] || ''), tglAkta: formatCellStringMenu1_(nr[i][6], tz, 'yyyy-MM-dd'), sifatAkta: String(nr[i][7] || ''),
+        namaPenghadap: String(nr[i][8] || ''), jenisDokumen: String(nr[i][9] || ''), nilaiBiaya: String(nr[i][10] || ''),
+        statusLapor: String(nr[i][11] || 'Belum'), keterangan: String(nr[i][12] || ''), updatedAt: String(nr[i][13] || '')
+      };
+    }
+  }
   return {
     picDefaults: m1PicDefaults,
     staffPics: m1StaffPics,
     orders: ordersList.reverse(),
     pendingOrders: pendingList.reverse(),
+    reportPpatMap: reportPpatMap,
+    reportNotMap: reportNotMap,
     storageInfo: { usedBytes: usedBytes, usedMb: usedMb, quotaLimitMb: quotaLimitMb, usagePct: usagePct }
   };
 }

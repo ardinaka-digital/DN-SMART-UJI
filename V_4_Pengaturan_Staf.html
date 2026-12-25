@@ -97,7 +97,7 @@
       </div>
     </div>
 
-    <div id="m4-staff-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    <div id="m4-staff-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4 max-h-[420px] overflow-y-auto pr-1"></div>
   </div>
 
   <!-- BAGIAN 3: MAPPING DEFAULT PIC PER PEKERJAAN -->
@@ -280,6 +280,7 @@
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu2" class="accent-blue-700" /> Menu 2 (Pantau Progres)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" id="m4-perm-menu3" class="accent-blue-700" /> Menu 3 (Dokumen &amp; Box)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer sm:col-span-2 text-indigo-700 dark:text-indigo-300"><input type="checkbox" id="m4-perm-menu5" class="accent-indigo-600" /> Menu Pekerjaan &amp; Progres (Tampil #4 di Staf)</label>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer sm:col-span-2 text-emerald-700 dark:text-emerald-300"><input type="checkbox" id="m4-perm-menu6" class="accent-emerald-600" /> Menu Laporan PPAT &amp; Notaris (Menu 6)</label>
           <label class="flex items-center gap-2 font-semibold cursor-pointer text-emerald-700 dark:text-emerald-300"><input type="checkbox" id="m4-perm-pic-progress" class="accent-emerald-600" /> Peran PIC Progres</label>
         </div>
         <div class="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider pt-2 border-t border-slate-200 dark:border-slate-700">2. Hak Aksi &amp; Keamanan Dokumen</div>
@@ -487,6 +488,7 @@
     document.getElementById('m4-perm-menu2').checked = Boolean(p.menus?.menu2);
     document.getElementById('m4-perm-menu3').checked = Boolean(p.menus?.menu3);
     document.getElementById('m4-perm-menu5').checked = Boolean(p.menus?.menu5);
+    const m6El = document.getElementById('m4-perm-menu6'); if (m6El) m6El.checked = Boolean(p.menus?.menu6);
     document.getElementById('m4-perm-pic-progress').checked = Boolean(p.isPicProgress);
     document.getElementById('m4-perm-view').checked = Boolean(p.actions?.canView);
     document.getElementById('m4-perm-edit').checked = Boolean(p.actions?.canEdit);
@@ -544,7 +546,8 @@
           menu2: document.getElementById('m4-perm-menu2').checked,
           menu3: document.getElementById('m4-perm-menu3').checked,
           menu4: false,
-          menu5: document.getElementById('m4-perm-menu5').checked
+          menu5: document.getElementById('m4-perm-menu5').checked,
+          menu6: Boolean(document.getElementById('m4-perm-menu6')?.checked)
         },
         actions: {
           canView: document.getElementById('m4-perm-view').checked,

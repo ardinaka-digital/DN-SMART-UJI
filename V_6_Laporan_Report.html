@@ -38,9 +38,9 @@
             <button type="button" onclick="loadSelectedIntoM6Detail()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-xs">Muat ke Detail Laporan →</button>
           </div>
         </div>
-        <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+        <div class="overflow-x-auto overflow-y-auto max-h-[440px] border border-slate-200 dark:border-slate-700 rounded-xl">
           <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            <thead class="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-300 shadow-2xs">
               <tr>
                 <th class="p-2.5 w-10 text-center">Pilih</th>
                 <th class="p-2.5">No. Buku Resmi</th>
@@ -67,7 +67,7 @@
             <button type="button" onclick="switchM6Tab(3)" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Preview &amp; Export →</button>
           </div>
         </div>
-        <div id="m6-detail-table-wrap" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl"></div>
+        <div id="m6-detail-table-wrap" class="overflow-x-auto overflow-y-auto max-h-[440px] border border-slate-200 dark:border-slate-700 rounded-xl"></div>
       </div>
 
       <!-- TAB 3: PREVIEW & EXPORT EXCEL -->
@@ -79,7 +79,7 @@
           </div>
           <button type="button" onclick="exportM6ReportExcel()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md">Unduh Laporan .xlsx</button>
         </div>
-        <div id="m6-preview-wrap" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl"></div>
+        <div id="m6-preview-wrap" class="overflow-x-auto overflow-y-auto max-h-[440px] border border-slate-200 dark:border-slate-700 rounded-xl"></div>
       </div>
     </div>
   </div>
@@ -92,10 +92,58 @@
   var m6WorkingRows = [];
   var m6NamaNotaris = '';
 
-  function loadMenu6Workspace() {
+  function buildM6ItemsFromMemory_() {
+    const orders = Array.isArray(window.DN_ORDERS) ? window.DN_ORDERS : [];
+    const ppatMap = window.DN_REPORT_PPAT || {};
+    const notMap = window.DN_REPORT_NOTARIS || {};
+    const list = [];
+    orders.forEach(o => {
+      (o.scopes || []).forEach(sc => {
+        const rType = String(sc.regType || '').trim().toUpperCase();
+        if (rType === 'PERIZINAN' || !rType) return;
+        const regNum = sc.regNumber !== undefined && sc.regNumber !== null ? String(sc.regNumber).trim() : '';
+        const regPer = String(sc.regPeriod || '').trim();
+        let regDisp = regNum;
+        if (regNum) {
+          const pad2 = String(Number(regNum) || 0).padStart(2, '0');
+          if (rType === 'PPAT') regDisp = pad2 + '/' + (regPer.slice(0, 4) || new Date().getFullYear());
+          else regDisp = pad2;
+        }
+        const tgl = o.tglAkta || o.tglAkad || o.createdAt || '';
+        list.push({
+          scopeId: sc.id,
+          orderId: o.id,
+          konsumen: o.konsumen || '-',
+          mitra: o.kategoriNama || o.kategoriTipe || '-',
+          name: sc.name || '',
+          cost: Number(sc.cost || 0),
+          status: sc.status || 'belum',
+          regType: rType,
+          regNumber: regNum,
+          regPeriod: regPer,
+          regDisplay: regDisp,
+          repertoriumNo: String(sc.repertoriumNo || ''),
+          objekNote: sc.objekNote || o.noShgb || '',
+          tglAkta: tgl,
+          periodeYm: tgl.slice(0, 7),
+          savedPpat: ppatMap[sc.id] || null,
+          savedNot: notMap[sc.id] || null
+        });
+      });
+    });
+    return list;
+  }
+
+  function loadMenu6Workspace(forceServer) {
     if (!window.DN_SESSION) return;
+    m6NamaNotaris = window.DN_SESSION.namaNotaris || window.DN_SESSION.nama || '';
+    if (!forceServer && Array.isArray(window.DN_ORDERS) && window.DN_ORDERS.length >= 0) {
+      m6AllItems = buildM6ItemsFromMemory_();
+      renderM6SourceList();
+      return;
+    }
     const tb = document.getElementById('m6-source-tbody');
-    if (tb) tb.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuat data akta dari server...</td></tr>';
+    if (tb) tb.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Menyinkronkan data laporan...</td></tr>';
     google.script.run
       .withSuccessHandler(function(res) {
         m6AllItems = (res && Array.isArray(res.items)) ? res.items : [];
@@ -263,7 +311,7 @@
       return `<td class="p-1"><input type="${type}" value="${escapeHtml(row[k] || '')}" onchange="m6WorkingRows[${ri}]['${k}']=this.value;" class="${w} px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] outline-none" /></td>`;
     }).join('') + '</tr>').join('');
 
-    wrap.innerHTML = `<table class="text-left border-collapse"><thead class="bg-slate-100 dark:bg-slate-800 text-[10px] uppercase">${thead}</thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${tbody}</tbody></table>`;
+    wrap.innerHTML = `<table class="text-left border-collapse"><thead class="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase shadow-2xs">${thead}</thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${tbody}</tbody></table>`;
   }
 
   function saveM6ReportRows() {
@@ -273,7 +321,7 @@
       .withSuccessHandler(function(res) {
         if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!');
         showToast(res.message || 'Laporan berhasil disimpan.', 'success');
-        loadMenu6Workspace();
+        if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData(function(){ loadMenu6Workspace(false); }); else loadMenu6Workspace(true);
       })
       .withFailureHandler(function(err) {
         if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
@@ -297,7 +345,7 @@
       : ['noUrut', 'noRepertorium', 'tglAkta', 'sifatAkta', 'namaPenghadap', 'jenisDokumen', 'nilaiBiaya', 'statusLapor', 'keterangan'];
 
     wrap.innerHTML = `<table class="w-full text-left border-collapse text-[11px]">
-      <thead class="bg-slate-800 text-white"><tr>${headers.map(h => `<th class="p-2 whitespace-nowrap">${h}</th>`).join('')}</tr></thead>
+      <thead class="sticky top-0 z-10 bg-slate-800 text-white shadow-2xs"><tr>${headers.map(h => `<th class="p-2 whitespace-nowrap">${h}</th>`).join('')}</tr></thead>
       <tbody class="divide-y divide-slate-200 dark:divide-slate-700">${m6WorkingRows.map(r => `<tr>${keys.map(k => `<td class="p-2 whitespace-nowrap">${escapeHtml(r[k] || '-')}</td>`).join('')}</tr>`).join('')}</tbody>
     </table>`;
   }

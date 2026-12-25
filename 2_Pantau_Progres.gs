@@ -353,6 +353,7 @@ function deleteOrderMenu2GAS(token, orderId, deleteReason) {
       try {
         const folder = DriveApp.getFolderById(targetFolderId);
         folder.setTrashed(true);
+        if (typeof invalidateStorageCache_ === 'function') invalidateStorageCache_(session);
       } catch (e) {}
     }
 

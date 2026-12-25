@@ -191,6 +191,7 @@ function getDeveloperDashboard(token, forceRefresh) {
 
   return {
     totalTenants: Number(tenants.length) || 0,
+    totalUsedBytes: totalUsedBytesAll,
     totalUsedLabel: String(formatUkuranMemori(totalUsedBytesAll) || '0 B'),
     devUsername: String(getScriptProp('DN_SMART_DEV_USER') || session.username || ''),
     devEmail: String(getScriptProp('DN_SMART_DEV_EMAIL') || 'ardinaka.digital@gmail.com'),
@@ -1238,3 +1239,40 @@ function getEmailAttachmentPreviewDevGAS(token, fileId) {
   };
 }
 
+
+/**
+ * Hitung ulang pemakaian penyimpanan cloud 1 akun Notaris secara REAL-TIME dari panel Developer.
+ */
+function devRefreshNotarisStorageGAS(token, notarisId) {
+  const session = getSessionFromToken(token);
+  if (!session || !session.isDeveloper) throw new Error('Akses khusus Developer.');
+  const master = SpreadsheetApp.openById(MASTER_SHEET_ID);
+  const sNot = master.getSheetByName('Notaris_Accounts');
+  if (!sNot || sNot.getLastRow() <= 1) throw new Error('Data akun Notaris tidak ditemukan.');
+  const rows = sNot.getDataRange().getValues();
+  const target = String(notarisId || '').trim();
+  let rootFolderId = '';
+  let quotaMb = 1024;
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === target) {
+      rootFolderId = String(rows[i][6] || '').trim();
+      quotaMb = Number(rows[i][11] || 1024);
+      break;
+    }
+  }
+  if (!rootFolderId) throw new Error('Folder penyimpanan akun Notaris tidak ditemukan.');
+  const cache = CacheService.getScriptCache();
+  try { cache.remove('DN_STORAGE_' + rootFolderId); } catch (e) {}
+  try { cache.remove('DEV_BYTES_' + rootFolderId); } catch (e) {}
+  const usedBytes = hitungUkuranFolderBytes(DriveApp.getFolderById(rootFolderId));
+  try { cache.put('DN_STORAGE_' + rootFolderId, String(usedBytes), 300); } catch (e) {}
+  const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
+  return {
+    success: true,
+    notarisId: target,
+    usedBytes: usedBytes,
+    usedMb: usedMb,
+    quotaLimitMb: quotaMb,
+    usagePct: quotaMb > 0 ? Math.min(100, Math.round((usedMb / quotaMb) * 100)) : 0
+  };
+}

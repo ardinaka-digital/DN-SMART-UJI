@@ -65,9 +65,16 @@
         <div class="text-xs text-slate-400 font-semibold">Total Kantor Notaris Terdaftar</div>
         <div id="dev-total-tenants" class="text-2xl font-extrabold text-white mt-1">0</div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-        <div class="text-xs text-slate-400 font-semibold">Total Penyimpanan Cloud Terpakai (Semua Notaris)</div>
-        <div id="dev-total-storage" class="text-2xl font-extrabold text-amber-300 mt-1">0 MB</div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-slate-400 font-semibold">Total Penyimpanan Cloud Terpakai (Semua Notaris)</div>
+          <div id="dev-total-storage" class="text-2xl font-extrabold text-amber-300 mt-1">0 MB</div>
+        </div>
+        <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl text-[11px] font-extrabold">
+          <button type="button" id="dev-unit-KB" onclick="setDevStorageUnit('KB')" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition">KB</button>
+          <button type="button" id="dev-unit-MB" onclick="setDevStorageUnit('MB')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 transition">MB</button>
+          <button type="button" id="dev-unit-GB" onclick="setDevStorageUnit('GB')" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition">GB</button>
+        </div>
       </div>
     </div>
 
@@ -705,7 +712,8 @@
         document.getElementById('dev-active-username').textContent = 'User: @' + devCachedUsername;
         document.getElementById('dev-active-email').textContent = 'Email: ' + devCachedEmail;
         document.getElementById('dev-total-tenants').textContent = (data.totalTenants || 0) + ' Kantor';
-        document.getElementById('dev-total-storage').textContent = data.totalUsedLabel || '0 MB';
+        devLastTotalBytes = Number(data.totalUsedBytes || 0);
+        document.getElementById('dev-total-storage').textContent = formatDevBytesUnit_(devLastTotalBytes, devStorageUnit);
 
         if (!data.tenants.length) {
           tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada akun Notaris terdaftar.</td></tr>';
@@ -1673,12 +1681,61 @@
     document.getElementById('developer-screen').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
   }
+
+  var devStorageUnit = 'MB';
+  var devLastTotalBytes = 0;
+
+  function formatDevBytesUnit_(bytes, unit) {
+    const b = Math.max(0, Number(bytes) || 0);
+    const u = unit || devStorageUnit || 'MB';
+    const fmt = (n, d) => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (u === 'KB') return fmt(b / 1024, 1) + ' KB';
+    if (u === 'GB') return fmt(b / (1024 * 1024 * 1024), 3) + ' GB';
+    return fmt(b / (1024 * 1024), 2) + ' MB';
+  }
+
+  function setDevStorageUnit(unit) {
+    devStorageUnit = unit || 'MB';
+    ['KB', 'MB', 'GB'].forEach(u => {
+      const btn = document.getElementById('dev-unit-' + u);
+      if (btn) {
+        btn.className = u === devStorageUnit
+          ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 transition'
+          : 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition';
+      }
+    });
+    const totEl = document.getElementById('dev-total-storage');
+    if (totEl) totEl.textContent = formatDevBytesUnit_(devLastTotalBytes, devStorageUnit);
+    document.querySelectorAll('.dev-tenant-used-cell').forEach(el => {
+      const b = Number(el.getAttribute('data-bytes') || 0);
+      el.textContent = formatDevBytesUnit_(b, devStorageUnit);
+    });
+  }
+
+  function refreshSingleDevTenantStorage(notarisId, btnEl) {
+    const tank = (btnEl && typeof window.dnStartTankProgress === 'function') ? window.dnStartTankProgress(btnEl, 'Hitung...') : null;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (tank) window.dnFinishTankProgress(tank, 'OK!');
+        if (res && typeof res.usedBytes === 'number') {
+          const cell = document.querySelector('.dev-tenant-used-cell[data-notaris="' + res.notarisId + '"]');
+          if (cell) {
+            cell.setAttribute('data-bytes', String(res.usedBytes));
+            cell.textContent = formatDevBytesUnit_(res.usedBytes, devStorageUnit);
+          }
+          // Hitung ulang total semua baris di tabel
+          let sum = 0;
+          document.querySelectorAll('.dev-tenant-used-cell').forEach(el => { sum += Number(el.getAttribute('data-bytes') || 0); });
+          devLastTotalBytes = sum;
+          const totEl = document.getElementById('dev-total-storage');
+          if (totEl) totEl.textContent = formatDevBytesUnit_(sum, devStorageUnit);
+        }
+        showToast('Ukuran penyimpanan berhasil diperbarui secara real-time.', 'success');
+      })
+      .withFailureHandler(function(err) {
+        if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
+        showToast((err && err.message) || 'Gagal menghitung ulang.', 'error');
+      })
+      .devRefreshNotarisStorageGAS(window.DN_SESSION.token, notarisId);
+  }
 </script>
-
-
-
-
-
-
-
-

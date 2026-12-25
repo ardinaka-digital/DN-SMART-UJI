@@ -56,7 +56,7 @@
     </div>
   </div>
 
-  <div id="m3-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+  <div id="m3-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4 max-h-[480px] overflow-y-auto pr-1"></div>
 </section>
 
 <!-- MODAL KELOLA DOKUMEN AKAD, LANGKAH KANTOR & BOX ARSIP -->
@@ -195,7 +195,7 @@
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <a id="m3-preview-download-link" href="#" target="_blank" rel="noopener" onclick="logActionM3_(m3ActiveOrder ? m3ActiveOrder.id : '-', 'DOWNLOAD FILE', 'Mengunduh: ' + (document.getElementById('m3-preview-title').textContent || 'file'))" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Download File</a>
-        <a id="m3-preview-drive-btn" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Buka Drive</a>
+        <a id="m3-preview-drive-btn" href="#" target="_blank" rel="noopener" class="hidden"></a>
         <button type="button" onclick="closeFilePreviewM3()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">✕</button>
       </div>
     </div>
@@ -879,7 +879,7 @@
               : '') +
             (!m3EditFilesMode && r.fileId && canView ? '<button type="button" onclick="openFilePreviewM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold">Preview</button>' : '') +
             (!m3EditFilesMode && canDl && (r.fileId || r.url) ? '<a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener" onclick="logFileDownloadM3(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Download</a>' : '') +
-            (!m3EditFilesMode && r.url ? '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold">Buka Drive</a>' : '') +
+            
           '</div>' +
         '</div>'
       );

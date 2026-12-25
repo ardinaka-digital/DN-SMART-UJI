@@ -16,7 +16,7 @@ function getDefaultOwnerPermissions() {
     isOwner: true,
     rolePreset: 'Owner',
     isPicProgress: true,
-    menus: { menu1: true, menu2: true, menu3: true, menu4: true, menu5: true },
+    menus: { menu1: true, menu2: true, menu3: true, menu4: true, menu5: true, menu6: true },
     actions: {
       canView: true,
       canEdit: true,
@@ -35,7 +35,7 @@ function getDefaultStaffPermissions() {
     isOwner: false,
     rolePreset: 'Custom',
     isPicProgress: false,
-    menus: { menu1: true, menu2: true, menu3: true, menu4: false, menu5: false },
+    menus: { menu1: true, menu2: true, menu3: true, menu4: false, menu5: false, menu6: false },
     actions: {
       canView: true,
       canEdit: true,
@@ -67,7 +67,8 @@ function normalizePermissions(rawPerms, isOwner) {
       menu2: m.menu2 !== undefined ? Boolean(m.menu2) : base.menus.menu2,
       menu3: m.menu3 !== undefined ? Boolean(m.menu3) : base.menus.menu3,
       menu4: false,
-      menu5: m.menu5 !== undefined ? Boolean(m.menu5) : isPicProg
+      menu5: m.menu5 !== undefined ? Boolean(m.menu5) : isPicProg,
+      menu6: m.menu6 !== undefined ? Boolean(m.menu6) : false
     },
     actions: {
       canView: canView,

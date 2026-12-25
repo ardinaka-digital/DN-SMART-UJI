@@ -890,7 +890,7 @@
     <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
         <div>
-          <h4 class="text-sm font-extrabold">Detail Penyimpanan Google Drive</h4>
+          <h4 class="text-sm font-extrabold">Detail Penyimpanan Cloud</h4>
           <p class="text-[11px] text-slate-300">Pemakaian riil folder akun Notaris Anda.</p>
         </div>
         <button type="button" onclick="closeModal('dn-storage-detail-modal')" class="p-1 rounded-lg bg-white/10 hover:bg-white/20">✕</button>
@@ -1874,17 +1874,20 @@
       if (!window.DN_SESSION) { if (typeof onDoneCallback === 'function') onDoneCallback(false); return; }
       updateSidebarAccountMeta(window.DN_STORAGE_INFO);
 
-      showToast('Menghubungkan ke server cloud...', 'info');
+      showToast('Menyinkronkan data...', 'info');
       google.script.run
         .withSuccessHandler(function(res) {
           window.DN_ORDERS = res.orders || [];
           window.DN_PIC_DEFAULTS = res.picDefaults || [];
           window.DN_STAFF_PICS = res.staffPics || [];
           window.DN_PENDING = res.pendingOrders || [];
+          window.DN_REPORT_PPAT = res.reportPpatMap || {};
+          window.DN_REPORT_NOTARIS = res.reportNotMap || {};
           window.DN_STORAGE_INFO = res.storageInfo || window.DN_STORAGE_INFO || { usagePct: 0, quotaLimitMb: window.DN_SESSION.quotaLimitMb || 1024 };
           updateSidebarAccountMeta(window.DN_STORAGE_INFO);
           if (typeof renderMaintenanceAndQuotaAlerts === 'function') renderMaintenanceAndQuotaAlerts();
           renderAllWorkspace();
+          preloadAllWorkspaceTabs();
           if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
           showToast('Data berhasil dimuat (' + window.DN_ORDERS.length + ' Order).', 'success');
           if (typeof onDoneCallback === 'function') onDoneCallback(true);
@@ -2193,6 +2196,21 @@
       document.getElementById('kpi-detail-body').innerHTML = html;
       document.getElementById('kpi-detail-modal').classList.remove('hidden');
       if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function preloadAllWorkspaceTabs() {
+      if (!window.DN_SESSION) return;
+      var perms = window.DN_SESSION.permissions || {};
+      var isOwner = !!window.DN_SESSION.isOwner;
+      if (isOwner && typeof loadMenu4StaffDashboard === 'function') {
+        try { loadMenu4StaffDashboard(); } catch (e) {}
+      }
+      if ((isOwner || perms.menu5 !== false) && typeof loadMenu5Workspace === 'function') {
+        try { loadMenu5Workspace(); } catch (e) {}
+      }
+      if ((isOwner || perms.menu6 !== false) && typeof loadMenu6Workspace === 'function') {
+        try { loadMenu6Workspace(false); } catch (e) {}
+      }
     }
 
     function renderAllWorkspace() {
