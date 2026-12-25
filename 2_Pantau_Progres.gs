@@ -74,6 +74,7 @@ function getOrderActivityLogsGAS(token, orderId) {
 function updateOrderDetailMenu2GAS(token, payload) {
   const session = getSessionFromToken(token);
   assertStaffPermissionGAS(session, 'menu2', 'canEdit');
+  verifySessionPassword_(session, (payload && payload.confirmPassword) || '');
   if (!payload || !payload.orderId) throw new Error('Order ID tidak valid.');
 
   return runWithLock(function() {
@@ -282,9 +283,10 @@ function updateOrderDetailMenu2GAS(token, payload) {
   });
 }
 
-function deleteOrderMenu2GAS(token, orderId, deleteReason) {
+function deleteOrderMenu2GAS(token, orderId, deleteReason, confirmPassword) {
   const session = getSessionFromToken(token);
   assertStaffPermissionGAS(session, 'menu2', 'canDeletePermanent');
+  verifySessionPassword_(session, confirmPassword || '');
   const reason = String(deleteReason || '').trim();
   if (!reason) throw new Error('Alasan penghapusan wajib diisi.');
 

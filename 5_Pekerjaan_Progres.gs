@@ -486,3 +486,76 @@ function saveScopeStepsBatchMenu5GAS(token, orderId, scopeId, stepsPayload) {
     };
   });
 }
+
+
+/**
+ * Toggle status Ada Kendala & catatan kendala dari Menu 5 (Pekerjaan & Progres).
+ * Jika hasIssue = true, status scope menjadi 'kendala', catatan kendala tersimpan di kolom note,
+ * dan langkah yang sudah tercentang selesai otomatis dibuka kembali (unchecked) agar terpantau di Menu 2.
+ */
+function toggleScopeKendalaMenu5GAS(token, orderId, scopeId, hasIssue, issueNote) {
+  const session = getSessionFromToken(token);
+  const oid = String(orderId || '').trim();
+  const sid = String(scopeId || '').trim();
+  if (!oid || !sid) throw new Error('Order atau pekerjaan tidak valid.');
+  const flagIssue = Boolean(hasIssue);
+  const noteText = String(issueNote || '').trim();
+
+  return runWithLock(function() {
+    const detailSS = SpreadsheetApp.openById(session.dbDetailId);
+    const sScopes = detailSS.getSheetByName('Order_Scopes');
+    if (!sScopes || sScopes.getLastRow() <= 1) throw new Error('Sheet Order_Scopes tidak ditemukan.');
+
+    let scopeStepRows = [];
+    const sSteps = detailSS.getSheetByName('Notary_Steps');
+    if (sSteps && sSteps.getLastRow() > 1) {
+      const stVals = sSteps.getDataRange().getValues();
+      for (let i = 1; i < stVals.length; i++) {
+        if (String(stVals[i][1] || '').trim() === oid && String(stVals[i][5] || '').trim() === sid) {
+          scopeStepRows.push(i + 1);
+          if (flagIssue && (String(stVals[i][4]).toLowerCase() === 'true' || stVals[i][4] === true)) {
+            sSteps.getRange(i + 1, 5).setValue(false);
+          }
+        }
+      }
+    }
+
+    const scVals = sScopes.getDataRange().getValues();
+    let scopeName = sid;
+    let found = false;
+    let nextStatus = flagIssue ? 'kendala' : (scopeStepRows.length > 0 ? 'proses' : 'belum');
+    for (let i = 1; i < scVals.length; i++) {
+      if (String(scVals[i][0] || '').trim() === sid && String(scVals[i][1] || '').trim() === oid) {
+        scopeName = String(scVals[i][3] || sid);
+        sScopes.getRange(i + 1, 6).setValue(nextStatus);
+        if (flagIssue) {
+          sScopes.getRange(i + 1, 9).setValue(noteText || 'Ada kendala (dilaporkan PIC).');
+        } else if (noteText) {
+          sScopes.getRange(i + 1, 9).setValue(noteText);
+        }
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw new Error('Pekerjaan tidak ditemukan.');
+
+    if (typeof appendActivityLog_ === 'function') {
+      appendActivityLog_(
+        session,
+        oid,
+        flagIssue ? 'Kendala Pekerjaan (Menu 5)' : 'Kendala Selesai (Menu 5)',
+        scopeName + (flagIssue ? (' — Kendala: ' + (noteText || '-')) : ' — Status dikembalikan ke ' + nextStatus)
+      );
+    }
+
+    return {
+      success: true,
+      status: nextStatus,
+      note: flagIssue ? (noteText || 'Ada kendala (dilaporkan PIC).') : noteText,
+      uncheckedSteps: flagIssue ? scopeStepRows.length : 0,
+      message: flagIssue
+        ? ('Kendala pada "' + scopeName + '" disimpan & langsung tampil di Menu 2.')
+        : ('Status kendala pada "' + scopeName + '" dicabut.')
+    };
+  });
+}

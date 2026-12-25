@@ -268,6 +268,27 @@
   </div>
 </div>
 
+<!-- MODAL KONFIRMASI PASSWORD MASUK (MENU 2) -->
+<div id="m2-password-modal" class="hidden fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+      <h3 id="m2-pw-title" class="text-xs font-extrabold">Konfirmasi Password Masuk</h3>
+      <button type="button" onclick="closeM2PasswordModal()" class="text-slate-300 hover:text-white font-bold">✕</button>
+    </div>
+    <div class="p-5 space-y-3 text-xs">
+      <p id="m2-pw-desc" class="text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Password Masuk Akun Anda</label>
+        <input type="password" id="m2-pw-input" placeholder="Masukkan password login..." onkeydown="if(event.key==='Enter') submitM2PasswordModal();" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 outline-none font-bold" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeM2PasswordModal()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold">Batal</button>
+        <button type="button" id="m2-pw-submit-btn" onclick="submitM2PasswordModal()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold">Konfirmasi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   let m2ActiveOrder = null;
   let m2IsDirty = false;
@@ -587,20 +608,59 @@
     }
   }
 
+  let m2PwCallback = null;
+  function askM2LoginPassword(title, desc, onVerified, requireServerVerify) {
+    m2PwCallback = { fn: onVerified, verifyServer: requireServerVerify !== false };
+    document.getElementById('m2-pw-title').textContent = title || 'Konfirmasi Password Masuk';
+    document.getElementById('m2-pw-desc').textContent = desc || 'Masukkan password login akun Anda untuk melanjutkan. Aksi ini tercatat di Log Aktivitas.';
+    const inp = document.getElementById('m2-pw-input');
+    inp.value = '';
+    document.getElementById('m2-password-modal').classList.remove('hidden');
+    setTimeout(() => inp.focus(), 60);
+  }
+  function closeM2PasswordModal() {
+    m2PwCallback = null;
+    document.getElementById('m2-password-modal')?.classList.add('hidden');
+  }
+  function submitM2PasswordModal() {
+    const pw = (document.getElementById('m2-pw-input')?.value || '');
+    if (!pw) return showToast('Password masuk wajib diisi.', 'error');
+    const cb = m2PwCallback;
+    if (!cb) return closeM2PasswordModal();
+    if (!cb.verifyServer) {
+      closeM2PasswordModal();
+      if (typeof cb.fn === 'function') cb.fn(pw);
+      return;
+    }
+    const btn = document.getElementById('m2-pw-submit-btn');
+    if (btn) btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function() {
+        if (btn) btn.disabled = false;
+        closeM2PasswordModal();
+        if (typeof cb.fn === 'function') cb.fn(pw);
+      })
+      .withFailureHandler(function(err) {
+        if (btn) btn.disabled = false;
+        showToast((err && err.message) || 'Password masuk salah.', 'error');
+      })
+      .verifyCurrentPasswordGAS(window.DN_SESSION.token, pw);
+  }
+
   function removeScopeItemM2(idx) {
     const item = (m2ActiveOrder && m2ActiveOrder.scopes) ? m2ActiveOrder.scopes[idx] : null;
     if (!item) return;
-    const msg = `Apakah Anda yakin menghapus rincian pekerjaan "${item.name || 'Item ini'}"?`;
-    const runDelete = () => {
-      m2ActiveOrder.scopes.splice(idx, 1);
-      markM2Dirty();
-      renderM2ScopesEditor();
-    };
-    if (typeof showAppConfirm === 'function') {
-      showAppConfirm('Hapus Rincian Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
-    } else if (confirm(msg)) {
-      runDelete();
-    }
+    askM2LoginPassword(
+      'Hapus Rincian Pekerjaan',
+      `Masukkan password masuk untuk menghapus "${item.name || 'Item ini'}". Penghapusan dicatat atas nama akun Anda.`,
+      () => {
+        m2ActiveOrder.scopes.splice(idx, 1);
+        markM2Dirty();
+        renderM2ScopesEditor();
+        showToast('Item dihapus dari draft. Klik Simpan Perubahan untuk memproses.', 'info');
+      },
+      true
+    );
   }
 
   function removeNotaryDocM2(idx) {
@@ -749,11 +809,30 @@
                       ` : ''}
                     </div>
                   </div>
-                  ${s.status === 'proses' || s.status === 'kendala' ? `
-                    <input type="text" value="${escapeHtml(s.status === 'kendala' ? (s.issueNote || '') : (s.processNote || ''))}"
-                      oninput="updateM2ScopeNote(${idx}, this.value)" placeholder="${s.status === 'kendala' ? 'Catat kendala secara rinci...' : 'Catat progres terkini...'}"
-                      class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-xs outline-none" />
+                  ${(s.status === 'proses' || hasKendalaDetail) ? `
+                    <input type="text" value="${escapeHtml(hasKendalaDetail ? (s.issueNote || s.note || '') : (s.processNote || ''))}"
+                      oninput="updateM2ScopeNote(${idx}, this.value)" placeholder="${hasKendalaDetail ? 'Catatan kendala...' : 'Catat progres terkini...'}"
+                      class="w-full px-3 py-1.5 rounded-lg border ${hasKendalaDetail ? 'border-rose-300 dark:border-rose-700 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800'} text-xs outline-none" />
                   ` : ''}
+                  <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">Langkah Progres (${sDoneSteps}/${sLinkedSteps.length})</span>
+                      <button type="button" onclick="saveM2ScopeSteps('${escapeHtml(s.id)}')" class="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Simpan Langkah</button>
+                    </div>
+                    <div class="space-y-1">
+                      ${sLinkedSteps.map((st) => `
+                        <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/70 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                          <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleM2Step('${escapeHtml(s.id)}', '${escapeHtml(st.id || st.stepId)}', this.checked)" class="w-3.5 h-3.5 accent-emerald-600 shrink-0" />
+                          <input type="text" value="${escapeHtml(st.label || '')}" oninput="renameM2Step('${escapeHtml(s.id)}', '${escapeHtml(st.id || st.stepId)}', this.value)" class="flex-1 min-w-0 bg-transparent outline-none text-[11px] ${st.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}" />
+                          <button type="button" onclick="deleteM2Step('${escapeHtml(s.id)}', '${escapeHtml(st.id || st.stepId)}')" title="Hapus langkah" class="text-rose-500 hover:text-rose-700 font-bold text-[11px] px-1">✕</button>
+                        </div>
+                      `).join('')}
+                    </div>
+                    <div class="flex gap-1.5">
+                      <input type="text" id="m2-newstep-${escapeHtml(s.id)}" placeholder="Tambah langkah baru..." class="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] outline-none" />
+                      <button type="button" onclick="addM2Step('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold shrink-0">+ Langkah</button>
+                    </div>
+                  </div>
                 </div>
               `;
             }).join('') : '<div class="text-[11px] text-slate-400 italic py-1">Belum ada rincian di kategori ini.</div>'}
@@ -882,7 +961,67 @@
     closeModal('order-detail-modal');
   }
 
+  function ensureM2StepsArr() {
+    if (!m2ActiveOrder) return [];
+    if (!m2ActiveOrder.notaryProgress) m2ActiveOrder.notaryProgress = { steps: [] };
+    if (!Array.isArray(m2ActiveOrder.notaryProgress.steps)) m2ActiveOrder.notaryProgress.steps = [];
+    return m2ActiveOrder.notaryProgress.steps;
+  }
+  function addM2Step(scopeId) {
+    const inp = document.getElementById('m2-newstep-' + scopeId);
+    const label = (inp ? inp.value : '').trim();
+    if (!label) return showToast('Tulis nama langkah dulu.', 'error');
+    const arr = ensureM2StepsArr();
+    arr.push({ id: 'TMP-' + Date.now() + '-' + Math.floor(Math.random()*999), stepId: 'TMP-' + Date.now(), label: label, done: false, scopeId: scopeId });
+    if (inp) inp.value = '';
+    renderM2ScopesEditor();
+  }
+  function toggleM2Step(scopeId, stepId, done) {
+    const st = ensureM2StepsArr().find(x => String(x.scopeId) === String(scopeId) && String(x.id || x.stepId) === String(stepId));
+    if (st) { st.done = !!done; renderM2ScopesEditor(); }
+  }
+  function renameM2Step(scopeId, stepId, val) {
+    const st = ensureM2StepsArr().find(x => String(x.scopeId) === String(scopeId) && String(x.id || x.stepId) === String(stepId));
+    if (st) st.label = val;
+  }
+  function deleteM2Step(scopeId, stepId) {
+    askM2LoginPassword('Hapus Langkah Progres', 'Masukkan password masuk untuk menghapus langkah progres ini.', () => {
+      const arr = ensureM2StepsArr();
+      const idx = arr.findIndex(x => String(x.scopeId) === String(scopeId) && String(x.id || x.stepId) === String(stepId));
+      if (idx >= 0) arr.splice(idx, 1);
+      renderM2ScopesEditor();
+      showToast('Langkah dihapus dari draft. Klik Simpan Langkah untuk menyimpan.', 'info');
+    }, true);
+  }
+  function saveM2ScopeSteps(scopeId) {
+    if (!m2ActiveOrder) return;
+    const stepsPayload = ensureM2StepsArr().filter(st => String(st.scopeId) === String(scopeId)).map(st => ({
+      stepId: String(st.id || st.stepId || '').startsWith('TMP-') ? '' : String(st.id || st.stepId || ''),
+      label: String(st.label || '').trim(),
+      done: !!st.done
+    })).filter(st => st.label);
+    showToast('Menyimpan langkah progres...', 'info');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showToast((res && res.message) || 'Langkah progres tersimpan.', 'success');
+        if (typeof loadMenu5Workspace === 'function') loadMenu5Workspace(true);
+        if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) { showToast((err && err.message) || 'Gagal menyimpan langkah.', 'error'); })
+      .saveScopeStepsBatchMenu5GAS(window.DN_SESSION.token, m2ActiveOrder.id, scopeId, stepsPayload);
+  }
+
   function saveOrderDetailM2() {
+    if (!m2ActiveOrder || !hasPermAction('canEdit')) return;
+    askM2LoginPassword(
+      'Konfirmasi Simpan Perubahan',
+      'Masukkan password masuk akun Anda untuk menyimpan edit/penambahan data. Perubahan dicatat di Log Aktivitas.',
+      (pw) => executeSaveOrderDetailM2_(pw),
+      false
+    );
+  }
+
+  function executeSaveOrderDetailM2_(confirmPassword) {
     if (!m2ActiveOrder || !hasPermAction('canEdit')) return;
     const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m2-btn-save-detail', 'Menyimpan...') : null;
     const payload = {
@@ -907,8 +1046,9 @@
       noAkta: document.getElementById('m2-edit-no-akta').value.trim(),
       scopes: m2ActiveOrder.scopes || [],
       akadBroughtDocs: m2ActiveOrder.akadBroughtDocs || [],
+      confirmPassword: confirmPassword,
       logAction: 'Update Progres & Biaya (Menu 2)',
-      logNote: 'Data diperbarui melalui Pantau Progres.'
+      logNote: 'Data diperbarui melalui Pantau Progres (terkonfirmasi password masuk).'
     };
     google.script.run
       .withSuccessHandler(function(res) { if (tank) window.dnFinishTankProgress(tank, 'Tersimpan!'); markM2Dirty(false); showToast(res.message, 'success'); closeModal('order-detail-modal'); loadInitialWorkspaceData(); })
@@ -939,7 +1079,15 @@
     if (!m2ActiveOrder || !hasPermAction('canDeletePermanent')) return;
     const reason = (document.getElementById('m2-delete-reason')?.value || '').trim();
     if (!reason) return showAppAlert('Alasan Wajib Diisi', 'Silakan ketik alasan penghapusan agar tercatat di Log Owner.', 'error');
+    askM2LoginPassword(
+      'Konfirmasi Hapus Permanen Order',
+      'Masukkan password masuk akun Anda untuk menghapus permanen order ini. Aksi dicatat di Log Owner.',
+      (pw) => executeDeleteOrderM2_(reason, pw),
+      false
+    );
+  }
 
+  function executeDeleteOrderM2_(reason, confirmPassword) {
     const tank = typeof window.dnStartTankProgress === 'function' ? window.dnStartTankProgress('m2-confirm-delete-btn', 'Menghapus...') : null;
     google.script.run
       .withSuccessHandler(function(res) {
@@ -954,7 +1102,7 @@
         if (tank) window.dnFinishTankProgress(tank, 'Gagal', true);
         showAppAlert('Gagal Menghapus', err.message || 'Gagal menghapus order.', 'error');
       })
-      .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id, reason);
+      .deleteOrderMenu2GAS(window.DN_SESSION.token, m2ActiveOrder.id, reason, confirmPassword);
   }
 
   // LAPORAN PDF MENU 2 BERLOGO KANTOR NOTARIS/PPAT

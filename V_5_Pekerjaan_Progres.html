@@ -261,8 +261,24 @@
             (isDirty ? '<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-1">• Perubahan draft belum disimpan. Klik Simpan Perubahan untuk menyimpan.</div>' : '')
           : '';
 
+        var isKendalaScope = String(sc.status || '').toLowerCase() === 'kendala';
+        var kendalaBoxHtml = isKendalaScope
+          ? '<div class="mt-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-700 space-y-1.5">' +
+              '<div class="text-[10px] font-black text-rose-800 dark:text-rose-200">⚠ Kendala Dilaporkan (tampil otomatis di Menu 2)</div>' +
+              '<div class="flex flex-wrap gap-1.5 items-center">' +
+                '<input type="text" id="m5-kendala-note-' + escapeHtml(sc.scopeId) + '" value="' + escapeHtml(sc.note || '') + '" placeholder="Tulis kendalanya apa..." class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-600 text-[11px] outline-none" />' +
+                '<button type="button" onclick="saveKendalaM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\', true)" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shrink-0">Simpan Kendala</button>' +
+              '</div>' +
+            '</div>'
+          : '';
+        var kendalaToggleHtml = canUpdateStep
+          ? '<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cursor-pointer text-[11px] font-bold ' + (isKendalaScope ? 'bg-rose-100 border-rose-400 text-rose-900 dark:bg-rose-950/50 dark:text-rose-200' : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200') + '">' +
+              '<input type="checkbox" ' + (isKendalaScope ? 'checked ' : '') + 'onchange="onToggleKendalaM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\', this.checked)" class="w-3.5 h-3.5 accent-rose-600" />' +
+              '<span>Ada Kendala</span>' +
+            '</label>'
+          : (isKendalaScope ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-black">⚠ Ada Kendala</span>' : '');
         return (
-          '<div class="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">' +
+          '<div class="p-3.5 rounded-xl ' + (isKendalaScope ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-300 dark:border-rose-700' : 'bg-slate-50/90 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700') + ' border space-y-2">' +
             '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
               '<div class="min-w-0 flex-1 space-y-1">' +
                 '<div class="font-bold text-slate-900 dark:text-white text-xs flex flex-wrap items-center gap-1.5">' +
@@ -274,9 +290,11 @@
               '</div>' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 picControl +
+                kendalaToggleHtml +
                 '<button type="button" onclick="openCommentModalM5(\'' + escapeHtml(o.id) + '\', \'' + escapeHtml(sc.scopeId) + '\')" class="px-2.5 py-1 rounded-lg ' + ((sc.commentCount || 0) > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200') + ' text-[11px] font-bold">Komentar (' + (sc.commentCount || 0) + ')</button>' +
               '</div>' +
             '</div>' +
+            kendalaBoxHtml +
             (stepsHtml ? '<div class="space-y-1.5 pt-1">' + stepsHtml + '</div>' : '') +
             addStepRow +
           '</div>'
@@ -395,6 +413,46 @@
       .addScopeCommentMenu5GAS(window.DN_SESSION.token, m5ActiveCommentTarget.orderId, m5ActiveCommentTarget.scopeId, msg);
   }
 
+  function onToggleKendalaM5(orderId, scopeId, checked) {
+    var o = (m5Data.orders || []).find(function(x) { return x.id === orderId; });
+    if (!o) return;
+    var sc = (o.scopes || []).find(function(x) { return x.scopeId === scopeId; });
+    if (!sc) return;
+    if (checked) {
+      sc.status = 'kendala';
+      (o.steps || []).forEach(function(st) { if (st.scopeId === scopeId) st.done = false; });
+      renderMenu5();
+      var inp = document.getElementById('m5-kendala-note-' + scopeId);
+      if (inp) inp.focus();
+    } else {
+      saveKendalaM5(orderId, scopeId, false);
+    }
+  }
+
+  function saveKendalaM5(orderId, scopeId, hasIssue) {
+    var inp = document.getElementById('m5-kendala-note-' + scopeId);
+    var note = inp ? inp.value.trim() : '';
+    if (hasIssue && !note) {
+      if (typeof showToast === 'function') showToast('Tulis kendalanya terlebih dahulu sebelum menyimpan.', 'error');
+      if (inp) inp.focus();
+      return;
+    }
+    if (typeof showToast === 'function') showToast(hasIssue ? 'Menyimpan kendala...' : 'Mencabut status kendala...', 'info');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (typeof showToast === 'function') showToast((res && res.message) || 'Status kendala diperbarui.', 'success');
+        loadMenu5Workspace(true);
+        if (typeof loadInitialWorkspaceData === 'function') loadInitialWorkspaceData();
+      })
+      .withFailureHandler(function(err) {
+        if (typeof showToast === 'function') showToast((err && err.message) || 'Gagal menyimpan kendala.', 'error');
+        loadMenu5Workspace(true);
+      })
+      .toggleScopeKendalaMenu5GAS(window.DN_SESSION.token, orderId, scopeId, !!hasIssue, note);
+  }
+
+  window.onToggleKendalaM5 = onToggleKendalaM5;
+  window.saveKendalaM5 = saveKendalaM5;
   window.loadMenu5Workspace = loadMenu5Workspace;
   window.openMenu5WithFilter = function(picFilterVal) {
     if (typeof switchMenu === 'function') switchMenu('menu5');

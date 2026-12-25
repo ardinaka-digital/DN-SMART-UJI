@@ -27,6 +27,44 @@ function setScriptProp(key, val) {
   PropertiesService.getScriptProperties().setProperty(key, String(val));
 }
 
+/**
+ * Verifikasi password login user aktif terhadap database (Owner & Staf).
+ */
+function verifySessionPassword_(session, plainPassword) {
+  const pw = String(plainPassword || '');
+  if (!pw) throw new Error('Password masuk wajib diisi untuk konfirmasi.');
+  if (!session || !session.notarisId) throw new Error('Sesi tidak valid. Silakan login ulang.');
+  const targetHash = hashPassword(pw);
+  if (!session.isOwner && session.dbMasterId) {
+    const masterSS = SpreadsheetApp.openById(session.dbMasterId);
+    const sStaff = ensureStaffUsersSheet(masterSS);
+    const sRows = sStaff.getDataRange().getValues();
+    for (let i = 1; i < sRows.length; i++) {
+      if (String(sRows[i][0]) === String(session.notarisId)) {
+        if (String(sRows[i][3]) !== targetHash) throw new Error('Password masuk salah. Aksi dibatalkan.');
+        return true;
+      }
+    }
+  }
+  const authDbId = getScriptProp('DN_SMART_AUTH_DB_ID');
+  if (!authDbId) throw new Error('Database autentikasi tidak ditemukan.');
+  const sheet = SpreadsheetApp.openById(authDbId).getSheetByName('Users_Notaris');
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(session.notarisId)) {
+      if (String(rows[i][3]) !== targetHash) throw new Error('Password masuk salah. Aksi dibatalkan.');
+      return true;
+    }
+  }
+  throw new Error('Akun pengguna tidak ditemukan.');
+}
+
+function verifyCurrentPasswordGAS(token, plainPassword) {
+  const session = getSessionFromToken(token);
+  verifySessionPassword_(session, plainPassword);
+  return { success: true };
+}
+
 function hashPassword(plainText) {
   const rawHash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(plainText || ''));
   return rawHash.map(b => ('0' + ((b < 0 ? b + 256 : b)).toString(16)).slice(-2)).join('');
