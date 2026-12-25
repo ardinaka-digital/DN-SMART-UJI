@@ -300,7 +300,7 @@
       if (mitra !== 'ALL' && o.kategoriNama !== mitra) return false;
       const scopes = o.scopes || [];
       if (status === 'berjalan' && !scopes.some(s => s.status !== 'selesai')) return false;
-      if (status === 'kendala' && !scopes.some(s => s.status === 'kendala')) return false;
+      if (status === 'kendala' && !scopes.some(s => Number(s.commentCount || 0) > 0 || s.status === 'kendala')) return false;
       if (status === 'selesai' && !(scopes.length > 0 && scopes.every(s => s.status === 'selesai'))) return false;
       if (status === 'belum_lunas' && !scopes.some(s => !s.isPaid && (Number(s.cost) || 0) > 0)) return false;
       if (q) {
@@ -316,11 +316,14 @@
     if (!box) return;
     let belum = 0, proses = 0, kendala = 0, selesai = 0, lunas = 0, piutang = 0;
     (window.DN_ORDERS || []).forEach(o => {
+      const oSteps = (o.notaryProgress && Array.isArray(o.notaryProgress.steps)) ? o.notaryProgress.steps : [];
       (o.scopes || []).forEach(s => {
-        if (s.status === 'selesai') selesai++;
-        else if (s.status === 'proses') proses++;
-        else if (s.status === 'kendala') kendala++;
+        const hasSteps = oSteps.some(st => st.scopeId && String(st.scopeId) === String(s.id));
+        const effStatus = s.status === 'selesai' ? 'selesai' : ((s.status === 'proses' || hasSteps) ? 'proses' : 'belum');
+        if (effStatus === 'selesai') selesai++;
+        else if (effStatus === 'proses') proses++;
         else belum++;
+        if (Number(s.commentCount || 0) > 0 || s.status === 'kendala') kendala++;
         if (s.isPaid) lunas += (Number(s.cost) || 0);
         else piutang += (Number(s.cost) || 0);
       });
@@ -374,9 +377,9 @@
     const buildOrderRowM2 = (o, inGroup) => {
       const scopes = o.scopes || [];
       const doneCount = scopes.filter(s => s.status === 'selesai').length;
-      const issueCount = scopes.filter(s => s.status === 'kendala').length;
-      const zeroCostCount = scopes.filter(s => (Number(s.cost) || 0) <= 0 && !s.isPaid).length;
       const orderSteps = (o.notaryProgress && Array.isArray(o.notaryProgress.steps)) ? o.notaryProgress.steps : [];
+      const issueCount = scopes.filter(s => Number(s.commentCount || 0) > 0 || s.status === 'kendala').length;
+      const zeroCostCount = scopes.filter(s => (Number(s.cost) || 0) <= 0 && !s.isPaid).length;
       const sumProgress = scopes.reduce((acc, s) => {
         if (s.status === 'selesai') return acc + 1;
         const stList = orderSteps.filter(st => st.scopeId && String(st.scopeId) === String(s.id));
@@ -388,11 +391,14 @@
       const paidCost = scopes.filter(s => s.isPaid).reduce((a, s) => a + (Number(s.cost) || 0), 0);
 
       const badges = scopes.slice(0, 4).map(s => {
-        const clr = s.status === 'selesai' ? 'bg-emerald-100 text-emerald-800'
-          : s.status === 'kendala' ? 'bg-rose-100 text-rose-800'
-          : s.status === 'proses' ? 'bg-blue-100 text-blue-800'
+        const hasSteps = orderSteps.some(st => st.scopeId && String(st.scopeId) === String(s.id));
+        const hasKendala = Number(s.commentCount || 0) > 0 || s.status === 'kendala';
+        const effStatus = s.status === 'selesai' ? 'selesai' : ((s.status === 'proses' || hasSteps) ? 'proses' : 'belum');
+        const clr = effStatus === 'selesai' ? 'bg-emerald-100 text-emerald-800'
+          : hasKendala ? 'bg-rose-100 text-rose-800 border border-rose-300'
+          : effStatus === 'proses' ? 'bg-blue-100 text-blue-800'
           : 'bg-slate-100 text-slate-700';
-        return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${clr}">${escapeHtml(s.name)}</span>`;
+        return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${clr}">${escapeHtml(s.name)}${hasKendala ? ' • Kendala' : ''}</span>`;
       }).join(' ') + (scopes.length > 4 ? ` <span class="text-[10px] text-slate-400">+${scopes.length - 4}</span>` : '');
 
       return `
@@ -705,6 +711,8 @@
               const sLinkedSteps = ((m2ActiveOrder.notaryProgress && m2ActiveOrder.notaryProgress.steps) || []).filter(st => st.scopeId && String(st.scopeId) === String(s.id));
               const sDoneSteps = sLinkedSteps.filter(st => st.done).length;
               const sPctSteps = sLinkedSteps.length ? Math.round((sDoneSteps / sLinkedSteps.length) * 100) : (s.status === 'selesai' ? 100 : 0);
+              const effStatusDetail = s.status === 'selesai' ? 'selesai' : ((s.status === 'proses' || sLinkedSteps.length > 0) ? 'proses' : 'belum');
+              const hasKendalaDetail = Number(s.commentCount || 0) > 0 || s.status === 'kendala';
               return `
                 <div class="p-3 rounded-xl border ${((Number(s.cost) || 0) <= 0 && !s.isPaid) ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/25' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'} space-y-2 text-xs">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -717,16 +725,15 @@
                         ${(window.DN_STAFF_PICS || []).map(st => `<option value="${escapeHtml(st.staffId)}" ${(String(s.picStaffId || '') === String(st.staffId) || (!s.picStaffId && s.picName && s.picName === st.nama)) ? 'selected' : ''}>${escapeHtml(st.nama)}</option>`).join('')}
                         ${s.picStaffId && !(window.DN_STAFF_PICS || []).some(st => String(st.staffId) === String(s.picStaffId)) ? `<option value="${escapeHtml(s.picStaffId)}" selected>${escapeHtml(s.picName || s.picStaffId)}</option>` : ''}
                       </select>
-                      ${Number(s.commentCount || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200">${Number(s.commentCount)} Catatan</span>` : ''}
+                      ${hasKendalaDetail ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-900/50 dark:text-rose-200">⚠ Ada Kendala${Number(s.commentCount || 0) > 0 ? ' (' + Number(s.commentCount) + ' catatan)' : ''}</span>` : ''}
                       <button type="button" onclick="removeScopeItemM2(${idx});" title="Hapus rincian" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
                       ${s.objekNote ? `<div class="w-full text-[10px] font-normal text-slate-500 dark:text-slate-400">Ket. Objek: ${escapeHtml(s.objekNote)}</div>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                       <select onchange="updateM2ScopeField(${idx}, 'status', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-bold">
-                        <option value="belum" ${s.status === 'belum' ? 'selected' : ''}>Belum Mulai</option>
-                        <option value="proses" ${s.status === 'proses' ? 'selected' : ''}>Sedang Proses</option>
-                        <option value="kendala" ${s.status === 'kendala' ? 'selected' : ''}>Ada Kendala</option>
-                        <option value="selesai" ${s.status === 'selesai' ? 'selected' : ''}>Selesai</option>
+                        <option value="belum" ${effStatusDetail === 'belum' ? 'selected' : ''}>Belum Mulai</option>
+                        <option value="proses" ${effStatusDetail === 'proses' ? 'selected' : ''}>Sedang Diproses</option>
+                        <option value="selesai" ${effStatusDetail === 'selesai' ? 'selected' : ''}>Selesai</option>
                       </select>
                       <div class="flex items-center gap-1">
                         ${((Number(s.cost) || 0) <= 0 && !s.isPaid) ? `<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 text-[9px] font-black">⚠ Belum ada biaya</span>` : `<span class="text-[10px] font-bold text-slate-500">${formatRupiah(s.cost)}</span>`}

@@ -571,20 +571,8 @@
         class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
         <i id="floating-theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
       </button>
-      <!-- LONCENG KUNING: Pekerjaan Staf Belum Dikerjakan (0% / Belum Ada Langkah) - Khusus Staf -->
-      <button type="button" id="dn-staff-todo-bell-btn" onclick="openNotifPanelWithFilter('todo')" title="Pekerjaan Saya Belum Dikerjakan (0% / Belum Ada Langkah)"
-        class="hidden relative p-1.5 rounded-full bg-yellow-400 hover:bg-yellow-500 text-yellow-950 transition shadow-xs">
-        <i data-lucide="bell" class="w-3.5 h-3.5"></i>
-        <span id="dn-staff-todo-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-yellow-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
-      </button>
-      <!-- LONCENG ORANYE: Pekerjaan Belum Ada PIC - Staf & Notaris -->
-      <button type="button" id="dn-nopic-bell-btn" onclick="openNotifPanelWithFilter('nopic')" title="Pekerjaan Belum Ada PIC"
-        class="hidden relative p-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white transition shadow-xs">
-        <i data-lucide="bell" class="w-3.5 h-3.5"></i>
-        <span id="dn-nopic-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-orange-800 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
-      </button>
       <div class="relative">
-        <button type="button" id="dn-notif-bell-btn" onclick="toggleNotifPanel()" title="Pusat Notifikasi (Kuning: Biaya 0 / Tugas 0%, Oranye: Belum Ada PIC, Hijau: Berhasil, Merah: Hapus)"
+        <button type="button" id="dn-notif-bell-btn" onclick="toggleNotifPanel()" title="Pusat Notifikasi"
           class="relative p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
           <i data-lucide="bell" class="w-3.5 h-3.5"></i>
           <span id="dn-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center shadow">0</span>
@@ -617,8 +605,8 @@
       </div>
       <div class="px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-1.5 text-[10px] font-bold shrink-0">
         <button type="button" onclick="setNotifFilter('ALL')" id="dn-nf-ALL" class="px-2 py-1 rounded-lg bg-slate-900 text-white">Semua</button>
-        <button type="button" onclick="setNotifFilter('todo')" id="dn-nf-todo" class="hidden px-2 py-1 rounded-lg bg-yellow-300 text-yellow-950">Kuning (Tugas 0%)</button>
-        <button type="button" onclick="setNotifFilter('nopic')" id="dn-nf-nopic" class="px-2 py-1 rounded-lg bg-orange-200 text-orange-950">Oranye (Belum PIC)</button>
+        <button type="button" onclick="setNotifFilter('todo')" id="dn-nf-todo" class="hidden px-2 py-1 rounded-lg bg-yellow-300 text-yellow-950">Tugas 0%</button>
+        <button type="button" onclick="setNotifFilter('nopic')" id="dn-nf-nopic" class="px-2 py-1 rounded-lg bg-orange-200 text-orange-950">Belum Ada PIC</button>
         <button type="button" onclick="setNotifFilter('warning')" id="dn-nf-warning" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900">Biaya 0</button>
         <button type="button" onclick="setNotifFilter('success')" id="dn-nf-success" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900">Berhasil</button>
         <button type="button" onclick="setNotifFilter('danger')" id="dn-nf-danger" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900">Hapus</button>
@@ -841,7 +829,7 @@
             <span>Rekap PDF Rentang Waktu</span>
           </button>
         </div>
-        <div id="kpi-tab-panel-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        <div id="kpi-tab-panel-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
         <div id="kpi-tab-panel-scopes" class="hidden"><div id="kpi-scope-breakdown" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div></div>
         <div id="kpi-tab-panel-docs" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
       </section>
@@ -1278,7 +1266,7 @@
               msg: kons + ' — ' + scName,
               orderId: oid,
               m5Filter: 'UNASSIGNED',
-              time: 'Oranye'
+              time: ''
             });
           }
           if (!isOwner) {
@@ -1293,7 +1281,7 @@
                   msg: kons + ' — ' + scName,
                   orderId: oid,
                   m5Filter: 'MINE',
-                  time: 'Kuning'
+                  time: ''
                 });
               }
             }
@@ -1374,7 +1362,7 @@
 
       // Lonceng Kuning: KHUSUS STAF (Tugas 0% / Belum Ada Langkah)
       if (todoTab) todoTab.classList.toggle('hidden', isOwner);
-      if (todoTab && !isOwner) todoTab.textContent = 'Kuning (Tugas 0%: ' + todoAlerts.length + ')';
+      if (todoTab && !isOwner) todoTab.textContent = 'Tugas 0% (' + todoAlerts.length + ')';
       if (todoBtn) {
         todoBtn.classList.toggle('hidden', isOwner || todoAlerts.length === 0);
         if (todoBadge) {
@@ -1384,7 +1372,7 @@
       }
 
       // Lonceng Oranye: STAF & NOTARIS (Belum Ada PIC)
-      if (noPicTab) noPicTab.textContent = 'Oranye (Belum PIC: ' + noPicAlerts.length + ')';
+      if (noPicTab) noPicTab.textContent = 'Belum Ada PIC (' + noPicAlerts.length + ')';
       if (noPicBtn) {
         noPicBtn.classList.toggle('hidden', noPicAlerts.length === 0);
         if (noPicBadge) {
@@ -2088,16 +2076,21 @@
     function renderKPIs() {
       const orders = getKpiFilteredOrders();
       const total = orders.length;
+      const pendingCount = (window.DN_PENDING || []).length;
       const berjalan = orders.filter(o => (o.scopes || []).some(s => s.status !== 'selesai')).length;
       const selesai = orders.filter(o => (o.scopes || []).length > 0 && (o.scopes || []).every(s => s.status === 'selesai')).length;
 
-      document.getElementById('badge-pending-count').textContent = window.DN_PENDING.length;
+      document.getElementById('badge-pending-count').textContent = pendingCount;
       document.getElementById('badge-orders-count').textContent = (window.DN_ORDERS || []).length;
 
       document.getElementById('kpi-tab-panel-summary').innerHTML = `
         <button type="button" onclick="openKpiDetailModal('summary', 'all')" class="text-left p-3.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:shadow-md hover:border-blue-400 transition cursor-pointer">
           <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-blue-800 dark:text-blue-300">Total Order Masuk</span><span class="text-[10px] font-bold text-blue-600">Intip &rarr;</span></div>
           <div class="text-2xl font-extrabold mt-0.5">${total} <span class="text-xs font-medium text-slate-500">Order</span></div>
+        </button>
+        <button type="button" onclick="if(typeof switchMenu==='function') switchMenu('menu1'); setTimeout(function(){ var el=document.getElementById('pending-orders-list'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'}); }, 120);" class="text-left p-3.5 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50/70 dark:bg-orange-950/35 hover:shadow-md hover:border-orange-400 transition cursor-pointer">
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-orange-800 dark:text-orange-300">Total Pending</span><span class="text-[10px] font-bold text-orange-600">Lihat &rarr;</span></div>
+          <div class="text-2xl font-extrabold mt-0.5">${pendingCount} <span class="text-xs font-medium text-slate-500">Pending</span></div>
         </button>
         <button type="button" onclick="openKpiDetailModal('summary', 'berjalan')" class="text-left p-3.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35 hover:shadow-md hover:border-amber-400 transition cursor-pointer">
           <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase text-amber-800 dark:text-amber-300">Order Masih Berjalan</span><span class="text-[10px] font-bold text-amber-600">Intip &rarr;</span></div>
