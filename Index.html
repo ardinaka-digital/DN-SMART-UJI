@@ -1689,8 +1689,8 @@
       toggleMobileSidebar(false);
       if (key === 'menu2' && typeof renderMenu2 === 'function') renderMenu2();
       if (key === 'menu3' && typeof renderMenu3 === 'function') renderMenu3();
-      if (key === 'menu4' && typeof loadMenu4StaffDashboard === 'function') loadMenu4StaffDashboard();
-      if (key === 'menu5' && typeof loadMenu5Workspace === 'function') loadMenu5Workspace();
+      if (key === 'menu4' && typeof loadMenu4StaffDashboard === 'function') loadMenu4StaffDashboard(false);
+      if (key === 'menu5' && typeof loadMenu5Workspace === 'function') loadMenu5Workspace(false);
       if (key === 'menu6' && typeof loadMenu6Workspace === 'function') loadMenu6Workspace();
       lucide.createIcons();
     }
@@ -2203,10 +2203,10 @@
       var perms = window.DN_SESSION.permissions || {};
       var isOwner = !!window.DN_SESSION.isOwner;
       if (isOwner && typeof loadMenu4StaffDashboard === 'function') {
-        try { loadMenu4StaffDashboard(); } catch (e) {}
+        try { loadMenu4StaffDashboard(true); } catch (e) {}
       }
       if ((isOwner || perms.menu5 !== false) && typeof loadMenu5Workspace === 'function') {
-        try { loadMenu5Workspace(); } catch (e) {}
+        try { loadMenu5Workspace(true); } catch (e) {}
       }
       if ((isOwner || perms.menu6 !== false) && typeof loadMenu6Workspace === 'function') {
         try { loadMenu6Workspace(false); } catch (e) {}

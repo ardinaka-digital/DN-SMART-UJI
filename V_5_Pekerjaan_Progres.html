@@ -95,19 +95,33 @@
     return String(n);
   }
 
-  function loadMenu5Workspace() {
+  var m5Loaded = false;
+  var m5Loading = false;
+
+  function loadMenu5Workspace(forceRefresh) {
     if (!window.DN_SESSION || !window.DN_SESSION.token) return;
+    if (forceRefresh === undefined) forceRefresh = true;
+    if (!forceRefresh && m5Loaded) {
+      populateM5PicFilter();
+      renderMenu5();
+      return;
+    }
+    if (!forceRefresh && m5Loading) return;
+    m5Loading = true;
     var box = document.getElementById('m5-cards-container');
-    if (box) box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400 italic">Memuat data pekerjaan &amp; progres PIC...</div>';
+    if (box && !m5Loaded) box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400 italic">Memuat data pekerjaan &amp; progres PIC...</div>';
 
     google.script.run
       .withSuccessHandler(function(res) {
+        m5Loading = false;
+        m5Loaded = true;
         m5Data = res || { orders: [], staffList: [], currentUser: {}, isOwner: false };
         m5DirtyScopes = {};
         populateM5PicFilter();
         renderMenu5();
       })
       .withFailureHandler(function(err) {
+        m5Loading = false;
         if (box) box.innerHTML = '<div class="p-6 text-center text-xs text-rose-600 bg-white dark:bg-slate-900 rounded-2xl border border-rose-200">' + escapeHtml((err && err.message) || 'Gagal memuat Menu 5.') + '</div>';
       })
       .getMenu5WorkspaceGAS(window.DN_SESSION.token);

@@ -326,10 +326,18 @@
   let m4RegConfigsCache = [];
   let m4VoidQueueCache = [];
 
-  function loadMenu4StaffDashboard() {
+  let m4Loaded = false;
+  let m4Loading = false;
+
+  function loadMenu4StaffDashboard(forceRefresh) {
     if (!window.DN_SESSION || !window.DN_SESSION.isOwner) return;
+    if (forceRefresh === undefined) forceRefresh = true;
+    if (!forceRefresh && (m4Loaded || m4Loading)) return;
+    m4Loading = true;
     google.script.run
       .withSuccessHandler(function(res) {
+        m4Loading = false;
+        m4Loaded = true;
         const off = res.office || {};
         document.getElementById('m4-off-nama').value = off.namaNotaris || '';
         document.getElementById('m4-off-ppat').value = off.namaNotarisPpat || '';
@@ -354,7 +362,7 @@
         renderM4PicDefaults();
         renderM4RegisterConfigs();
       })
-      .withFailureHandler(err => showToast(err.message, 'error'))
+      .withFailureHandler(err => { m4Loading = false; showToast(err.message, 'error'); })
       .getStaffAndOfficeMenu4GAS(window.DN_SESSION.token);
   }
 
