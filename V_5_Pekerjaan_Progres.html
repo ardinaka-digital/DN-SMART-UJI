@@ -116,9 +116,11 @@
         m5Loading = false;
         m5Loaded = true;
         m5Data = res || { orders: [], staffList: [], currentUser: {}, isOwner: false };
+        window.DN_M5_DATA = m5Data;
         m5DirtyScopes = {};
         populateM5PicFilter();
         renderMenu5();
+        if (typeof refreshAppNotifBell === 'function') refreshAppNotifBell();
       })
       .withFailureHandler(function(err) {
         m5Loading = false;
@@ -394,6 +396,14 @@
   }
 
   window.loadMenu5Workspace = loadMenu5Workspace;
+  window.openMenu5WithFilter = function(picFilterVal) {
+    if (typeof switchMenu === 'function') switchMenu('menu5');
+    setTimeout(function() {
+      var sel = document.getElementById('m5-filter-pic');
+      if (sel && picFilterVal) sel.value = picFilterVal;
+      if (typeof renderMenu5 === 'function') renderMenu5();
+    }, 120);
+  };
   window.renderMenu5 = renderMenu5;
   window.changeScopePicM5 = changeScopePicM5;
   

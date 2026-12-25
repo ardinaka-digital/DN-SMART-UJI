@@ -571,8 +571,20 @@
         class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 transition">
         <i id="floating-theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
       </button>
+      <!-- LONCENG KUNING: Pekerjaan Staf Belum Dikerjakan (0% / Belum Ada Langkah) - Khusus Staf -->
+      <button type="button" id="dn-staff-todo-bell-btn" onclick="openNotifPanelWithFilter('todo')" title="Pekerjaan Saya Belum Dikerjakan (0% / Belum Ada Langkah)"
+        class="hidden relative p-1.5 rounded-full bg-yellow-400 hover:bg-yellow-500 text-yellow-950 transition shadow-xs">
+        <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+        <span id="dn-staff-todo-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-yellow-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
+      </button>
+      <!-- LONCENG ORANYE: Pekerjaan Belum Ada PIC - Staf & Notaris -->
+      <button type="button" id="dn-nopic-bell-btn" onclick="openNotifPanelWithFilter('nopic')" title="Pekerjaan Belum Ada PIC"
+        class="hidden relative p-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white transition shadow-xs">
+        <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+        <span id="dn-nopic-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-orange-800 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
+      </button>
       <div class="relative">
-        <button type="button" id="dn-notif-bell-btn" onclick="toggleNotifPanel()" title="Pusat Notifikasi (Kuning: Biaya 0, Hijau: Berhasil, Merah: Hapus)"
+        <button type="button" id="dn-notif-bell-btn" onclick="toggleNotifPanel()" title="Pusat Notifikasi (Kuning: Biaya 0 / Tugas 0%, Oranye: Belum Ada PIC, Hijau: Berhasil, Merah: Hapus)"
           class="relative p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
           <i data-lucide="bell" class="w-3.5 h-3.5"></i>
           <span id="dn-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center shadow">0</span>
@@ -605,9 +617,11 @@
       </div>
       <div class="px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-1.5 text-[10px] font-bold shrink-0">
         <button type="button" onclick="setNotifFilter('ALL')" id="dn-nf-ALL" class="px-2 py-1 rounded-lg bg-slate-900 text-white">Semua</button>
-        <button type="button" onclick="setNotifFilter('warning')" id="dn-nf-warning" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900">Kuning (Biaya 0)</button>
-        <button type="button" onclick="setNotifFilter('success')" id="dn-nf-success" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900">Hijau (Berhasil)</button>
-        <button type="button" onclick="setNotifFilter('danger')" id="dn-nf-danger" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900">Merah (Hapus)</button>
+        <button type="button" onclick="setNotifFilter('todo')" id="dn-nf-todo" class="hidden px-2 py-1 rounded-lg bg-yellow-300 text-yellow-950">Kuning (Tugas 0%)</button>
+        <button type="button" onclick="setNotifFilter('nopic')" id="dn-nf-nopic" class="px-2 py-1 rounded-lg bg-orange-200 text-orange-950">Oranye (Belum PIC)</button>
+        <button type="button" onclick="setNotifFilter('warning')" id="dn-nf-warning" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900">Biaya 0</button>
+        <button type="button" onclick="setNotifFilter('success')" id="dn-nf-success" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900">Berhasil</button>
+        <button type="button" onclick="setNotifFilter('danger')" id="dn-nf-danger" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900">Hapus</button>
       </div>
       <div id="dn-notif-list" class="p-3 overflow-y-auto flex-1 space-y-2 text-xs"></div>
     </div>
@@ -1238,6 +1252,71 @@
       return alerts;
     }
 
+    function getProgressNotifs() {
+      const session = window.DN_SESSION || {};
+      const isOwner = !!session.isOwner;
+      const m5 = window.DN_M5_DATA;
+      const orders = (m5 && Array.isArray(m5.orders)) ? m5.orders : (window.DN_ORDERS || []);
+      const meId = String((m5 && m5.currentUser && m5.currentUser.staffId) || session.staffId || '');
+      const meName = String((m5 && m5.currentUser && m5.currentUser.nama) || session.nama || '').trim().toLowerCase();
+      const todoAlerts = [];
+      const noPicAlerts = [];
+      orders.forEach(o => {
+        const oid = String(o.orderId || '');
+        const kons = o.konsumen || oid;
+        const stepsArr = Array.isArray(o.steps) ? o.steps : [];
+        (o.scopes || []).forEach(sc => {
+          const scId = String(sc.scopeId || '');
+          const scName = sc.name || sc.category || 'Pekerjaan';
+          const pId = String(sc.picStaffId || '');
+          const pName = String(sc.picName || '').trim();
+          const isUnassigned = !pId && !pName;
+          if (isUnassigned) {
+            noPicAlerts.push({
+              level: 'nopic',
+              title: 'Belum Ada PIC',
+              msg: kons + ' — ' + scName,
+              orderId: oid,
+              m5Filter: 'UNASSIGNED',
+              time: 'Oranye'
+            });
+          }
+          if (!isOwner) {
+            const isMine = (meId && pId === meId) || (meName && pName && pName.toLowerCase() === meName);
+            if (isMine && m5) {
+              const scSteps = stepsArr.filter(st => String(st.scopeId || '') === scId);
+              const doneCount = scSteps.filter(st => !!st.done).length;
+              if (scSteps.length === 0 || doneCount === 0) {
+                todoAlerts.push({
+                  level: 'todo',
+                  title: scSteps.length === 0 ? 'Belum Ada Langkah (0%)' : 'Progres Masih 0%',
+                  msg: kons + ' — ' + scName,
+                  orderId: oid,
+                  m5Filter: 'MINE',
+                  time: 'Kuning'
+                });
+              }
+            }
+          }
+        });
+      });
+      return { todoAlerts, noPicAlerts };
+    }
+
+    function openNotifPanelWithFilter(f) {
+      toggleNotifPanel(true);
+      setNotifFilter(f);
+    }
+
+    function openM5FromNotif(m5Filter) {
+      toggleNotifPanel(false);
+      if (typeof openMenu5WithFilter === 'function') {
+        openMenu5WithFilter(m5Filter);
+      } else if (typeof switchMenu === 'function') {
+        switchMenu('menu5');
+      }
+    }
+
     function toggleNotifPanel(forceState) {
       const panel = document.getElementById('dn-notif-panel');
       if (!panel) return;
@@ -1248,7 +1327,7 @@
 
     function setNotifFilter(f) {
       window.DN_NOTIF_FILTER = f || 'ALL';
-      ['ALL', 'warning', 'success', 'danger'].forEach(k => {
+      ['ALL', 'todo', 'nopic', 'warning', 'success', 'danger'].forEach(k => {
         const btn = document.getElementById('dn-nf-' + k);
         if (!btn) return;
         const active = k === window.DN_NOTIF_FILTER;
@@ -1277,14 +1356,46 @@
     }
 
     function refreshAppNotifBell() {
+      const isOwner = !!(window.DN_SESSION && window.DN_SESSION.isOwner);
       const badge = document.getElementById('dn-notif-badge');
       const listEl = document.getElementById('dn-notif-list');
+      const todoBtn = document.getElementById('dn-staff-todo-bell-btn');
+      const todoBadge = document.getElementById('dn-staff-todo-badge');
+      const todoTab = document.getElementById('dn-nf-todo');
+      const noPicBtn = document.getElementById('dn-nopic-bell-btn');
+      const noPicBadge = document.getElementById('dn-nopic-badge');
+      const noPicTab = document.getElementById('dn-nf-nopic');
+
+      const prog = getProgressNotifs();
+      const todoAlerts = prog.todoAlerts || [];
+      const noPicAlerts = prog.noPicAlerts || [];
       const zeroAlerts = getZeroCostNotifs();
       const hist = window.DN_NOTIF_HISTORY || [];
-      const all = zeroAlerts.concat(hist);
+
+      // Lonceng Kuning: KHUSUS STAF (Tugas 0% / Belum Ada Langkah)
+      if (todoTab) todoTab.classList.toggle('hidden', isOwner);
+      if (todoTab && !isOwner) todoTab.textContent = 'Kuning (Tugas 0%: ' + todoAlerts.length + ')';
+      if (todoBtn) {
+        todoBtn.classList.toggle('hidden', isOwner || todoAlerts.length === 0);
+        if (todoBadge) {
+          todoBadge.classList.toggle('hidden', todoAlerts.length === 0);
+          todoBadge.textContent = todoAlerts.length > 99 ? '99+' : String(todoAlerts.length);
+        }
+      }
+
+      // Lonceng Oranye: STAF & NOTARIS (Belum Ada PIC)
+      if (noPicTab) noPicTab.textContent = 'Oranye (Belum PIC: ' + noPicAlerts.length + ')';
+      if (noPicBtn) {
+        noPicBtn.classList.toggle('hidden', noPicAlerts.length === 0);
+        if (noPicBadge) {
+          noPicBadge.classList.toggle('hidden', noPicAlerts.length === 0);
+          noPicBadge.textContent = noPicAlerts.length > 99 ? '99+' : String(noPicAlerts.length);
+        }
+      }
+
+      const all = todoAlerts.concat(noPicAlerts, zeroAlerts, hist);
       const countWarn = zeroAlerts.length + hist.filter(x => x.level === 'warning').length;
       const countDanger = hist.filter(x => x.level === 'danger').length;
-      const countSuccess = hist.filter(x => x.level === 'success').length;
       const total = all.length;
 
       if (badge) {
@@ -1292,7 +1403,7 @@
           badge.classList.remove('hidden');
           badge.textContent = total > 99 ? '99+' : String(total);
           badge.className = 'absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center shadow ' +
-            (countWarn > 0 ? 'bg-amber-400 text-slate-950' : (countDanger > 0 ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'));
+            (noPicAlerts.length > 0 ? 'bg-orange-500 text-white' : (todoAlerts.length > 0 ? 'bg-yellow-400 text-yellow-950' : (countWarn > 0 ? 'bg-amber-400 text-slate-950' : (countDanger > 0 ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'))));
         } else {
           badge.classList.add('hidden');
         }
@@ -1305,20 +1416,29 @@
         return;
       }
       listEl.innerHTML = shown.map(n => {
-        const cls = n.level === 'warning'
+        const cls = n.level === 'todo'
+          ? 'bg-yellow-50 dark:bg-yellow-950/40 border-yellow-400 dark:border-yellow-600 text-yellow-950 dark:text-yellow-100'
+          : n.level === 'nopic'
+          ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-400 dark:border-orange-600 text-orange-950 dark:text-orange-100'
+          : n.level === 'warning'
           ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100'
           : n.level === 'danger'
           ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-rose-950 dark:text-rose-100'
           : 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100';
-        const dot = n.level === 'warning' ? 'bg-amber-500' : n.level === 'danger' ? 'bg-rose-600' : 'bg-emerald-600';
-        const clickAttr = n.orderId ? `onclick="openOrderFromNotif('${escapeHtml(n.orderId)}')" style="cursor:pointer"` : '';
+        const dot = n.level === 'todo' ? 'bg-yellow-400' : n.level === 'nopic' ? 'bg-orange-500' : n.level === 'warning' ? 'bg-amber-500' : n.level === 'danger' ? 'bg-rose-600' : 'bg-emerald-600';
+        const clickAttr = n.m5Filter
+          ? `onclick="openM5FromNotif('${escapeHtml(n.m5Filter)}')" style="cursor:pointer"`
+          : (n.orderId ? `onclick="openOrderFromNotif('${escapeHtml(n.orderId)}')" style="cursor:pointer"` : '');
+        const actionText = n.m5Filter
+          ? (n.m5Filter === 'MINE' ? 'Klik untuk buka Tugas Saya di Pekerjaan & Progres →' : 'Klik untuk tetapkan PIC di Pekerjaan & Progres →')
+          : (n.orderId ? 'Klik untuk buka Order ' + escapeHtml(n.orderId) + ' →' : '');
         return `<div ${clickAttr} class="p-2.5 rounded-xl border ${cls} space-y-0.5 hover:opacity-90 transition">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 font-extrabold text-[11px]"><span class="w-2 h-2 rounded-full ${dot} shrink-0"></span><span>${escapeHtml(n.title)}</span></div>
             <span class="text-[9px] opacity-70 shrink-0">${escapeHtml(n.time)}</span>
           </div>
           <div class="text-[11px] opacity-90 pl-3.5">${escapeHtml(n.msg)}</div>
-          ${n.orderId ? `<div class="text-[9px] font-bold underline pl-3.5 pt-0.5">Klik untuk buka Order ${escapeHtml(n.orderId)} →</div>` : ''}
+          ${actionText ? `<div class="text-[9px] font-bold underline pl-3.5 pt-0.5">${actionText}</div>` : ''}
         </div>`;
       }).join('');
     }
