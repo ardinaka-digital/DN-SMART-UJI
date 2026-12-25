@@ -168,7 +168,12 @@
           <div class="lg:col-span-7 flex flex-wrap sm:flex-nowrap gap-1.5">
             <select id="m2-new-scope-cat" class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-bold outline-none"></select>
             <input type="text" id="m2-new-scope-name" placeholder="Tambah rincian pekerjaan..." class="flex-1 min-w-[140px] px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
-            <input type="number" id="m2-new-scope-cost" placeholder="Biaya (Rp)" class="w-28 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
+            <select id="m2-new-scope-regtype" title="Tipe Buku Register" class="px-2 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-700 rounded-lg font-bold text-indigo-900 dark:text-indigo-200 outline-none">
+              <option value="PPAT">PPAT (+ Rep PPAT)</option>
+              <option value="NOTARIS">NOTARIL (+ Rep Notaril)</option>
+              <option value="PERIZINAN">PERIZINAN</option>
+            </select>
+            <input type="number" id="m2-new-scope-cost" placeholder="Biaya (Rp)" class="w-24 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg outline-none" />
             <button type="button" onclick="addScopeInM2Modal()" class="px-3 py-1.5 bg-blue-700 text-white font-bold rounded-lg shrink-0">+ Rincian</button>
           </div>
         </div>
@@ -264,6 +269,45 @@
     <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 text-xs">
       <button type="button" onclick="closeModal('m2-move-group-modal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">Batal</button>
       <button type="button" id="m2-mg-confirm-btn" onclick="confirmMoveOrderToGroupM2()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Masukkan ke Grup</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL REVIEW & KONFIRMASI SIMPAN PERUBAHAN (MENU 2) -->
+<div id="m2-review-save-modal" class="hidden fixed inset-0 z-[94] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden fade-in">
+    <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <h3 class="text-sm font-extrabold">Review &amp; Konfirmasi Simpan</h3>
+        <p class="text-[10px] text-slate-300">Periksa kembali daftar pekerjaan, tipe buku (PPAT/NOTARIL), dan estimasi nomor register sebelum menyimpan.</p>
+      </div>
+      <button type="button" onclick="closeM2ReviewSaveModal()" class="text-slate-300 hover:text-white font-bold px-1.5">✕</button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+      <div id="m2-review-meta" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"></div>
+      <div class="overflow-x-auto max-h-[260px] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+        <table class="w-full text-left border-collapse text-[11px]">
+          <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 uppercase text-[10px] text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="p-2">Kategori</th>
+              <th class="p-2">Rincian</th>
+              <th class="p-2">Tipe</th>
+              <th class="p-2">No. Buku / Rep</th>
+              <th class="p-2 text-right">Biaya</th>
+            </tr>
+          </thead>
+          <tbody id="m2-review-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+        </table>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-2">
+        <div class="font-extrabold text-amber-900 dark:text-amber-200">Apakah Anda yakin menyimpan perubahan ini?</div>
+        <p class="text-[10px] text-amber-800/90 dark:text-amber-300">Masukkan password masuk akun Anda. Perubahan akan tercatat di Log Aktivitas atas nama akun Anda.</p>
+        <input type="password" id="m2-review-pw-input" placeholder="Masukkan password masuk..." onkeydown="if(event.key==='Enter') confirmM2ReviewSave();" class="w-full px-3 py-2 rounded-lg border border-amber-400 dark:border-amber-600 bg-white dark:bg-slate-900 font-bold outline-none" />
+      </div>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2 shrink-0">
+      <button type="button" onclick="closeM2ReviewSaveModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-xs">Kembali</button>
+      <button type="button" id="m2-review-confirm-btn" onclick="confirmM2ReviewSave()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs">Ya, Simpan Sekarang</button>
     </div>
   </div>
 </div>
@@ -572,12 +616,21 @@
   function addCategoryM2() {
     const inp = document.getElementById('m2-new-cat-name');
     const name = (inp?.value || '').trim();
-    if (!name) return;
-    if (!m2ExtraCategories.includes(name)) m2ExtraCategories.push(name);
-    inp.value = '';
-    renderM2ScopesEditor();
-    const sel = document.getElementById('m2-new-scope-cat');
-    if (sel) sel.value = name;
+    if (!name) return showToast('Tulis nama kategori baru terlebih dahulu.', 'error');
+    askM2LoginPassword(
+      'Tambah Kategori Pekerjaan',
+      `Masukkan password masuk untuk menambahkan kategori "${name}".`,
+      () => {
+        if (!m2ExtraCategories.includes(name)) m2ExtraCategories.push(name);
+        if (inp) inp.value = '';
+        markM2Dirty();
+        renderM2ScopesEditor();
+        const sel = document.getElementById('m2-new-scope-cat');
+        if (sel) sel.value = name;
+        showToast(`Kategori "${name}" ditambahkan ke draft.`, 'success');
+      },
+      true
+    );
   }
 
   function renameCategoryM2(oldName) {
@@ -592,20 +645,21 @@
 
   function deleteCategoryM2(catName) {
     const count = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') === catName).length;
-    const msg = count > 0
-      ? `Apakah Anda yakin menghapus kategori "${catName}" beserta ${count} rincian pekerjaan di dalamnya?`
-      : `Apakah Anda yakin menghapus kategori "${catName}"?`;
-    const runDelete = () => {
-      m2ExtraCategories = m2ExtraCategories.filter(c => c !== catName);
-      m2ActiveOrder.scopes = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') !== catName);
-      markM2Dirty();
-      renderM2ScopesEditor();
-    };
-    if (typeof showAppConfirm === 'function') {
-      showAppConfirm('Hapus Kategori Pekerjaan', msg, runDelete, { isDanger: true, confirmText: 'Ya, Hapus' });
-    } else if (confirm(msg)) {
-      runDelete();
-    }
+    const desc = count > 0
+      ? `Masukkan password masuk untuk menghapus kategori "${catName}" beserta ${count} rincian pekerjaan di dalamnya.`
+      : `Masukkan password masuk untuk menghapus kategori "${catName}".`;
+    askM2LoginPassword(
+      'Hapus Kategori Pekerjaan',
+      desc,
+      () => {
+        m2ExtraCategories = m2ExtraCategories.filter(c => c !== catName);
+        m2ActiveOrder.scopes = (m2ActiveOrder.scopes || []).filter(s => (s.category || 'Umum') !== catName);
+        markM2Dirty();
+        renderM2ScopesEditor();
+        showToast(`Kategori "${catName}" dihapus dari draft. Klik Simpan Perubahan untuk memproses.`, 'info');
+      },
+      true
+    );
   }
 
   let m2PwCallback = null;
@@ -859,19 +913,41 @@
     const catEl = document.getElementById('m2-new-scope-cat');
     const nameEl = document.getElementById('m2-new-scope-name');
     const costEl = document.getElementById('m2-new-scope-cost');
-    if (!nameEl.value.trim()) return;
-    m2ActiveOrder.scopes.push({
-      id: 'SC-' + Date.now(),
-      category: (catEl && catEl.value) ? catEl.value : 'Umum',
-      name: nameEl.value.trim(),
-      cost: Number(costEl.value) || 0,
-      status: 'belum',
-      isPaid: false,
-      paidAt: '',
-      processNote: '',
-      issueNote: ''
-    });
-    nameEl.value = ''; costEl.value = ''; markM2Dirty(); renderM2ScopesEditor();
+    const regEl = document.getElementById('m2-new-scope-regtype');
+    const sName = (nameEl && nameEl.value || '').trim();
+    if (!sName) return showToast('Tulis nama rincian pekerjaan terlebih dahulu.', 'error');
+    const sCat = (catEl && catEl.value) ? catEl.value : 'Umum';
+    const sCost = Number(costEl && costEl.value) || 0;
+    const sRegType = (regEl && regEl.value) ? regEl.value : 'NOTARIS';
+    const regLbl = sRegType === 'PPAT' ? 'PPAT (+ Rep PPAT)' : (sRegType === 'NOTARIS' ? 'NOTARIL (+ Rep Notaril)' : 'PERIZINAN');
+    askM2LoginPassword(
+      'Tambah Rincian Pekerjaan',
+      `Masukkan password masuk untuk menambahkan "${sName}" (${regLbl}) di kategori "${sCat}". Nomor register/repertorium otomatis dicek saat Review & Simpan.`,
+      () => {
+        m2ActiveOrder.scopes.push({
+          id: 'SC-' + Date.now(),
+          category: sCat,
+          name: sName,
+          aktaType: sName,
+          regType: sRegType,
+          regNumber: '',
+          regPeriod: '',
+          repertoriumNo: '',
+          cost: sCost,
+          status: 'belum',
+          isPaid: false,
+          paidAt: '',
+          processNote: '',
+          issueNote: ''
+        });
+        if (nameEl) nameEl.value = '';
+        if (costEl) costEl.value = '';
+        markM2Dirty();
+        renderM2ScopesEditor();
+        showToast(`Rincian "${sName}" (${regLbl}) ditambahkan. Klik Simpan Perubahan untuk review & simpan.`, 'success');
+      },
+      true
+    );
   }
 
   function renderM2NotaryDocs() {
@@ -1011,14 +1087,65 @@
       .saveScopeStepsBatchMenu5GAS(window.DN_SESSION.token, m2ActiveOrder.id, scopeId, stepsPayload);
   }
 
+  function closeM2ReviewSaveModal() {
+    document.getElementById('m2-review-save-modal')?.classList.add('hidden');
+  }
+  function confirmM2ReviewSave() {
+    const pw = (document.getElementById('m2-review-pw-input')?.value || '');
+    if (!pw) return showToast('Password masuk wajib diisi untuk menyimpan.', 'error');
+    closeM2ReviewSaveModal();
+    executeSaveOrderDetailM2_(pw);
+  }
+  function renderM2ReviewRows(scopes, previewRegs) {
+    const tbody = document.getElementById('m2-review-tbody');
+    if (!tbody) return;
+    let pIdx = 0;
+    let total = 0;
+    tbody.innerHTML = (scopes || []).map(sc => {
+      total += Number(sc.cost) || 0;
+      const rType = sc.regType || '';
+      const rLbl = rType === 'NOTARIS' ? 'NOTARIL' : (rType || '-');
+      let regCell = '';
+      if (sc.regNumber) {
+        regCell = escapeHtml(rLbl + ' ' + formatRegNoDisplayM2(rType, sc.regNumber, sc.regPeriod) + (sc.repertoriumNo ? ' • Rep #' + sc.repertoriumNo : ''));
+      } else if (rType === 'PPAT' || rType === 'NOTARIS') {
+        const est = previewRegs && previewRegs[pIdx++];
+        regCell = est && est.label
+          ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200 font-bold">${escapeHtml(est.label)}</span>`
+          : `<span class="text-indigo-600 italic">Otomatis saat disimpan</span>`;
+      } else {
+        regCell = '<span class="text-slate-400">Tanpa Register</span>';
+      }
+      return `<tr>
+        <td class="p-2 font-semibold">${escapeHtml(sc.category || 'Umum')}</td>
+        <td class="p-2 font-bold">${escapeHtml(sc.name || '-')}</td>
+        <td class="p-2">${escapeHtml(rLbl)}</td>
+        <td class="p-2">${regCell}</td>
+        <td class="p-2 text-right font-bold">${formatRupiah(sc.cost)}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400 italic">Tidak ada rincian pekerjaan.</td></tr>';
+    const meta = document.getElementById('m2-review-meta');
+    if (meta) {
+      meta.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div><strong>${escapeHtml(document.getElementById('m2-edit-konsumen')?.value || m2ActiveOrder.konsumen || '-')}</strong> • ${escapeHtml(m2ActiveOrder.id)}</div><div class="font-extrabold text-emerald-700 dark:text-emerald-300">Total: ${formatRupiah(total)} (${(scopes || []).length} item)</div></div>`;
+    }
+  }
+
   function saveOrderDetailM2() {
     if (!m2ActiveOrder || !hasPermAction('canEdit')) return;
-    askM2LoginPassword(
-      'Konfirmasi Simpan Perubahan',
-      'Masukkan password masuk akun Anda untuk menyimpan edit/penambahan data. Perubahan dicatat di Log Aktivitas.',
-      (pw) => executeSaveOrderDetailM2_(pw),
-      false
-    );
+    const scopes = m2ActiveOrder.scopes || [];
+    const unnumbered = scopes.filter(sc => !sc.regNumber && (sc.regType === 'PPAT' || sc.regType === 'NOTARIS'));
+    document.getElementById('m2-review-pw-input').value = '';
+    renderM2ReviewRows(scopes, []);
+    document.getElementById('m2-review-save-modal').classList.remove('hidden');
+    if (unnumbered.length > 0) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          const regs = (res && res[0] && Array.isArray(res[0].regs)) ? res[0].regs : [];
+          renderM2ReviewRows(scopes, regs);
+        })
+        .previewBulkRegisterNumbersGAS(window.DN_SESSION.token, [{ selectedScopes: unnumbered }]);
+    }
+    setTimeout(() => document.getElementById('m2-review-pw-input')?.focus(), 80);
   }
 
   function executeSaveOrderDetailM2_(confirmPassword) {
